@@ -113,10 +113,16 @@ class OptimizeSettingsSubState extends BaseOptionsMenu
 			BOOL);
 		addOption(option);
 
-        var option:Option = new Option('Spawning Time Limit',
-			"If checked, the note spawn loop cancels if the time limit is exceeded.\nIt may boost performance on some scenarios.",
+        var option:Option = new Option('Spawning Time Limit:',
+			"Max time per frame spent spawning notes (in ms).\nSet to 0 to disable the limit.",
 			'breakTimeLimit',
-			BOOL);
+			FLOAT);
+		option.displayFormat = "%v ms";
+		option.scrollSpeed = 10.0;
+		option.minValue = 0.0;
+		option.maxValue = 50.0;
+		option.changeValue = 0.5;
+		option.decimals = 1;
 		addOption(option);
 
         var option:Option = new Option('Insta-Check Spawned Notes',
@@ -158,6 +164,18 @@ class OptimizeSettingsSubState extends BaseOptionsMenu
         var option:Option = new Option('Disable Garbage Collector',
 			"If checked, You can play the main game without GC lag.\nIt only works on loading/playing charts.",
 			'disableGC',
+			BOOL);
+		addOption(option);
+
+        var option:Option = new Option('Smooth Song Position',
+			'If enabled, it reduces stuttering in gameplay,\nin exchange for possibly causing problems with scripts.',
+			'vsliceSongPosition',
+			BOOL);
+		addOption(option);
+
+        var option:Option = new Option('Preview Whole Song in New Freeplay',
+			'If enabled, it will load the ENTIRE instrumental of every song in the new Freeplay State.\nVery CPU Intensive.',
+			'vsliceLoadInstAll',
 			BOOL);
 		addOption(option);
 

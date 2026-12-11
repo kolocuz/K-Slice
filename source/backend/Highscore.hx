@@ -171,7 +171,7 @@ class Highscore
 	public static function getWeekFC(week:String, diff:Int):Bool
 	{
 		var daWeek:String = formatSong(week, diff);
-		if (!weekScores.exists(daWeek))
+		if (!weekFCState.exists(daWeek))
 			setWeekFC(daWeek, false);
 
 		return weekFCState.get(daWeek);

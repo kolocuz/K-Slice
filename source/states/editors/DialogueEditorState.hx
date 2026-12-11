@@ -232,12 +232,12 @@ class DialogueEditorState extends MusicBeatState implements PsychUIEventHandler.
 
 		if(character.animation.curAnim != null && character.jsonFile.animations != null) {
 			if (controls.mobileC) {
-			animText.text = 'Animation: ' + character.jsonFile.animations[curAnim].anim + ' (' + (curAnim + 1) +' / ' + character.jsonFile.animations.length + ') - Press UP or DOWN to scroll';
+			animText.text = Language.getPhrase('animation_label', 'Animation: ') + character.jsonFile.animations[curAnim].anim + ' (' + (curAnim + 1) +' / ' + character.jsonFile.animations.length + ') - Press UP or DOWN to scroll';
 			} else {
-			animText.text = 'Animation: ' + character.jsonFile.animations[curAnim].anim + ' (' + (curAnim + 1) +' / ' + character.jsonFile.animations.length + ') - Press W or S to scroll';
+			animText.text = Language.getPhrase('animation_label', 'Animation: ') + character.jsonFile.animations[curAnim].anim + ' (' + (curAnim + 1) +' / ' + character.jsonFile.animations.length + ') - Press W or S to scroll';
 			}
 		} else {
-			animText.text = 'ERROR! NO ANIMATIONS FOUND';
+			animText.text = Language.getPhrase('error_no_animations', 'ERROR! NO ANIMATIONS FOUND');
 		}
 	}
 

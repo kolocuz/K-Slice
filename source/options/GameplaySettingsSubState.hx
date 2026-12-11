@@ -11,7 +11,6 @@ class GameplaySettingsSubState extends BaseOptionsMenu
 	var hitVolume:Option;
 	var rateHold:Float;
 	var stepRate:Option;
-	var ghostRate:Option;
 	public static final defaultBPM:Float = 15;
 
 	public function new()
@@ -85,34 +84,6 @@ class GameplaySettingsSubState extends BaseOptionsMenu
 			BOOL);
 		addOption(option);
 
-		var option:Option = new Option('Remove Overlapped Notes',
-			"If checked, the game skips loading notes which are hidden behind the others.",
-			'skipGhostNotes',
-			BOOL);
-		addOption(option);
-
-		var option:Option = new Option('- Threshold:',
-			"Threshold of the option above.\nDisplayed in milliseconds, but configurable in microseconds.",
-			'ghostRange',
-			FLOAT);
-		option.displayFormat = '%v ms';
-		option.scrollSpeed = 0.1;
-		option.minValue = 0.001;
-		option.maxValue = 1000;
-		option.changeValue = 0.001;
-		option.decimals = 3;
-		addOption(option);
-		option.onChange = onRangeUpdateRate;
-		ghostRate = option;
-		
-		// It should never happen in the first place...
-		var option:Option = new Option('Overlapped Density',
-			"Gives overlapped notes a density value, at the cost of breaking the rendering counter's consistency.\nCAUTION: If this option is changed, going back to PlayState will reload the entire chart!",
-			'ghostDensity',
-			BOOL);
-		addOption(option);
-		option.onChange = onChangeSimulation;
-		
 		var option:Option = new Option('Auto Pause',
 			"If checked, the game automatically pauses if the screen isn't on focus.",
 			'autoPause',
@@ -307,10 +278,6 @@ class GameplaySettingsSubState extends BaseOptionsMenu
 		super();
 	}
 
-	function onChangeSimulation() {
-		PlayState.loaded = false;
-	}
-
 	function onStepUpdateRate(){
 		stepRate.scrollSpeed = interpolate(20.0, 1000.0, (holdTime - 0.5) / 3.0, 3.0);
 		descText.text = stepRate.description = 
@@ -318,10 +285,6 @@ class GameplaySettingsSubState extends BaseOptionsMenu
 			stepRate.getValue() != 0 ?
 			Std.string(stepRate.getValue() * defaultBPM * ClientPrefs.data.framerate) : "Infinite"
 		} BPM.';
-	}
-
-	function onRangeUpdateRate(){
-		ghostRate.scrollSpeed = interpolate(0.1, 1000.0, (holdTime - 0.5) / 8.0, 5.0);
 	}
 
 	function onAccuracyUpdateRate(){

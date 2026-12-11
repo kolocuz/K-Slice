@@ -1,6 +1,6 @@
 <?xml version='1.0' encoding='utf-8'?>
 <TextureAtlas imagePath="NOTE_assets-hrk.png">
-<SubTexture name="arrowDOWN0000" x="749" y="0" width="154" height="154" frameX="0" frameY="0" frameWidth="154" frameHeight="154" />
+<SubTexture name="arrowDOWN0000" x="749" y="0" width="154" height="153" frameX="0" frameY="0" frameWidth="154" frameHeight="154" />
 <SubTexture name="arrowLEFT0000" x="749" y="154" width="154" height="154" frameX="0" frameY="0" frameWidth="154" frameHeight="154" />
 <SubTexture name="arrowRIGHT0000" x="749" y="308" width="154" height="154" frameX="0" frameY="0" frameWidth="154" frameHeight="154" />
 <SubTexture name="arrowUP0000" x="749" y="462" width="154" height="154" frameX="0" frameY="0" frameWidth="154" frameHeight="154" />

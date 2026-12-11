@@ -349,8 +349,8 @@ class ResetAchievementSubstate extends MusicBeatSubstate
 				Achievements.achievementsUnlocked.remove(option.name);
 				option.unlocked = false;
 				option.curProgress = 0;
-				option.name = state.nameText.text = '???';
-				if(option.maxProgress > 0) state.progressTxt.text = '0 / ' + option.maxProgress;
+				option.name = state.nameText.text = Language.getPhrase('question_mark', '???');
+				if(option.maxProgress > 0) state.progressTxt.text = Language.getPhrase('progress_0', '0 / ') + option.maxProgress;
 				state.grpOptions.members[state.curSelected].loadGraphic(Paths.image('achievements/lockedachievement'));
 				state.grpOptions.members[state.curSelected].antialiasing = ClientPrefs.data.antialiasing;
 

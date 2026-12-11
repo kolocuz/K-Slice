@@ -8,13 +8,10 @@ import backend.Song;
 
 import openfl.Lib;
 import openfl.utils.Assets;
-import openfl.display.BitmapData;
 import flixel.FlxBasic;
 import flixel.FlxObject;
-import flixel.FlxState;
 
 #if (!flash && sys)
-import flixel.addons.display.FlxRuntimeShader;
 #end
 
 
@@ -35,11 +32,7 @@ import psychlua.LuaUtils.LuaTweenOptions;
 #if HSCRIPT_ALLOWED
 import psychlua.HScript;
 #end
-import psychlua.DebugLuaText;
 import psychlua.ModchartSprite;
-
-import flixel.input.keyboard.FlxKey;
-import flixel.input.gamepad.FlxGamepadInputID;
 
 import haxe.Json;
 import shaders.WiggleEffect;
@@ -393,7 +386,7 @@ class FunkinLua {
 				difficultyNum = PlayState.storyDifficulty;
 
 			var poop = Highscore.formatSong(name, difficultyNum);
-			Song.loadFromJson(poop, false, name);
+			Song.loadFromJson(poop, true, name);
 			PlayState.storyDifficulty = difficultyNum;
 			FlxG.state.persistentUpdate = false;
 			LoadingState.loadAndSwitchState(new PlayState());

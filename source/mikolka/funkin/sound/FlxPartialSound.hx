@@ -384,11 +384,12 @@ class FlxPartialSound
 
 		function doWork(state:Dynamic)
 		{
-			if ((!FileSystem.exists(path) && !Assets.exists(path)) || path == null)
+			var fileExists:Bool = FileSystem.exists(path);
+			if ((!fileExists && !Assets.exists(path)) || path == null)
 				threadPool.sendError({path: path, promise: promise, error: "ERROR: Failed to load bytes for Asset " + path + " Because it dosen't exist."});
 			else
 			{
-				if (FileSystem.exists(path))
+				if (fileExists)
 				{
 					bytes = File.getBytes(path);
 				}

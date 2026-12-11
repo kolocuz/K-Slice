@@ -358,7 +358,7 @@ class PauseSubState extends MusicBeatSubstate
 				{
 					if (menuItems.length - 1 != curSelected && difficultyChoices.contains(selectedOption))
 					{
-						Song.loadFromJson(poop, false, songLowercase);
+						Song.loadFromJson(poop, true, songLowercase);
 						PlayState.storyDifficulty = curSelected;
 						MusicBeatState.resetState();
 						FlxG.sound.music.volume = 0;
@@ -630,10 +630,14 @@ class PauseSubState extends MusicBeatSubstate
 	}
 
 	function updateSkipTimeText() {
-		skipTimeText.text = FlxStringUtil.formatTime(Math.max(0, Math.floor(curTime / 1000)), false)
+		var formatted:String = FlxStringUtil.formatTime(Math.max(0, Math.floor(curTime / 1000)), false)
 			 + ' / '
 			 + FlxStringUtil.formatTime(Math.max(0, Math.floor(FlxG.sound.music.length / 1000)), false);
+		if (formatted == _lastSkipTimeText) return;
+		_lastSkipTimeText = formatted;
+		skipTimeText.text = formatted;
 	}
+	var _lastSkipTimeText:String = null;
 }
 
 enum PauseSpecialAction

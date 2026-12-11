@@ -105,7 +105,8 @@ class GameOverSubstate extends MusicBeatSubstate
 	{
 		super.update(elapsed);
 
-		PlayState.instance.callOnScripts('onUpdate', [elapsed]);
+		_updateArgs[0] = elapsed;
+		PlayState.instance.callOnScripts('onUpdate', _updateArgs);
 
 		var justPlayedLoop:Bool = false;
 		if (!boyfriend.isAnimationNull() && boyfriend.getAnimationName() == 'firstDeath' && boyfriend.isAnimationFinished())
@@ -176,10 +177,15 @@ class GameOverSubstate extends MusicBeatSubstate
 				Conductor.songPosition = FlxG.sound.music.time;
 			}
 		}
-		PlayState.instance.callOnScripts('onUpdatePost', [elapsed]);
+		_updatePostArgs[0] = elapsed;
+		PlayState.instance.callOnScripts('onUpdatePost', _updatePostArgs);
 	}
 
 	var isEnding:Bool = false;
+
+	// Reused argument arrays (avoids allocating a new array every frame in update())
+	var _updateArgs:Array<Dynamic> = [0.0];
+	var _updatePostArgs:Array<Dynamic> = [0.0];
 	function coolStartDeath(?volume:Float = 1):Void
 	{
 		FlxG.sound.music.play(true);

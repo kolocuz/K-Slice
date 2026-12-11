@@ -64,10 +64,13 @@ class FreeplaySongData extends SngCapsuleData
 		{
 			if (NativeFileSystem.exists(sngDataPath))
 			{
-				var chartFiles = NativeFileSystem.readDirectory(sngDataPath).filter(s -> s.toLowerCase().startsWith(fileSngName)
-					&& s.endsWith(".json"));
-
-				var diffNames = chartFiles.map(s -> s.substring(fileSngName.length + 1, s.length - 5));
+				var diffNames:Array<String> = [];
+				for (s in NativeFileSystem.readDirectory(sngDataPath))
+				{
+					var lower = s.toLowerCase();
+					if (lower.startsWith(fileSngName) && lower.endsWith(".json"))
+						diffNames.push(s.substring(fileSngName.length + 1, s.length - 5));
+				}
 				// Regrouping difficulties
 				if (diffNames.remove("."))
 					diffNames.insert(1, "normal");

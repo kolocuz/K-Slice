@@ -22,7 +22,7 @@ class LegacyScoreBars extends BaseStage {
 
     public function updateScoreText() {
         if(game.cpuControlled) game.scoreTxt.text = "Bot Play enabled";
-        else game.scoreTxt.text = 'Score: ${FlxStringUtil.formatMoney(game.songScore, false, true)}';
+        else game.scoreTxt.text = backend.Language.getPhrase('score', 'Score: {1}', [FlxStringUtil.formatMoney(game.songScore, false, true)]);
     }
     #if LEGACY_PSYCH
     public function updateScore(miss:Bool = false){

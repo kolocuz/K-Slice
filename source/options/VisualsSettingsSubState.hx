@@ -4,7 +4,6 @@ import objects.HealthIcon;
 import objects.Note;
 import objects.StrumNote;
 import objects.NoteSplash;
-import objects.Alphabet;
 import options.Option;
 
 import debug.FPSCounter;
@@ -381,6 +380,39 @@ class VisualsSettingsSubState extends BaseOptionsMenu
 			"If checked, makes rating/combo popups mirror their Y offset when Downscroll is enabled. (I don't think anyone uses this..)",
 			'flipPopupY',
 			BOOL);
+		addOption(option);
+
+		var option:Option = new Option('Smooth Health Bar',
+			'If enabled, the health bar will move smoothly.',
+			'vsliceSmoothBar',
+			BOOL);
+		addOption(option);
+
+		var option:Option = new Option('- Smoothness Speed',
+			'Change the speed of the Health Bar smoothness.\n0 = Disabled.',
+			'vsliceSmoothNess',
+			PERCENT);
+		option.scrollSpeed = 1.6;
+		option.minValue = 0.0;
+		option.maxValue = 1.0;
+		option.changeValue = 0.01;
+		option.decimals = 2;
+		addOption(option);
+
+		var option:Option = new Option('Use legacy bar',
+			'Makes the health bar and score text much simpler.',
+			'vsliceLegacyBar',
+			BOOL);
+		addOption(option);
+
+		var option:Option = new Option('Botplay Text Location: ',
+			'Changes the location of the Botplay text.',
+			'vsliceBotPlayPlace',
+			STRING,
+			[
+				"Time Bar",
+				"Health Bar",
+			]);
 		addOption(option);
 
 		super();

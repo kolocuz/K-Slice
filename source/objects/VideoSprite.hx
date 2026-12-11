@@ -1,7 +1,6 @@
 package objects;
 
 import substates.PauseSubState;
-import flixel.addons.display.FlxPieDial;
 
 #if hxvlc
 import hxvlc.flixel.FlxVideoSprite;

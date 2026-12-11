@@ -1,6 +1,5 @@
 package mobile.objects;
 import flixel.input.touch.FlxTouch;
-import flixel.math.FlxRect;
 #if TOUCH_CONTROLS_ALLOWED
 import flixel.util.FlxSignal;
 import flixel.FlxObject;

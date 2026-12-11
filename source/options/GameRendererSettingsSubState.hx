@@ -1,9 +1,7 @@
 package options;
 
 import objects.CheckboxThingie;
-import flixel.system.ui.FlxSoundTray;
 import backend.FFMpeg;
-import flixel.input.gamepad.FlxGamepad;
 
 class GameRendererSettingsSubState extends BaseOptionsMenu
 {

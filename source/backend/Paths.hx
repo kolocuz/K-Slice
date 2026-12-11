@@ -72,7 +72,7 @@ class Paths
 		{
 			//trace(key);
 			// if it is not currently contained within the used local assets
-			if (!localTrackedAssets.contains(key) && !dumpExclusions.contains(key))
+			if (!localTrackedAssets.exists(key) && !dumpExclusions.contains(key))
 			{
 				destroyGraphic(currentTrackedAssets.get(key)); // get rid of the graphic
 				currentTrackedAssets.remove(key); // and remove the key from local cache map
@@ -100,8 +100,8 @@ class Paths
 		#end
 	}
 
-	// define the locally tracked assets
-	public static var localTrackedAssets:Array<String> = [];
+	// define the locally tracked assets (Map keeps lookups O(1) and dedupes pushes)
+	public static var localTrackedAssets:Map<String, Bool> = new Map();
 
 	@:access(flixel.system.frontEnds.BitmapFrontEnd._cache)
 	public static function clearStoredMemory()
@@ -117,7 +117,7 @@ class Paths
 		// clear all sounds that are cached
 		for (key => asset in currentTrackedSounds)
 		{
-			if (!localTrackedAssets.contains(key) && !dumpExclusions.contains(key) && asset != null)
+			if (!localTrackedAssets.exists(key) && !dumpExclusions.contains(key) && asset != null)
 			{
 				Assets.cache.clear(key);
 				currentTrackedSounds.remove(key);
@@ -125,7 +125,10 @@ class Paths
 		}
 
 		// flags everything to be cleared out next unused memory clear
-		localTrackedAssets = [];
+		localTrackedAssets.clear();
+		_soundPathCache.clear();
+		_pathCache.clear();
+		_pathCacheMod = null;
 		#if !html5 openfl.Assets.cache.clear("songs"); #end
 	}
 
@@ -226,7 +229,29 @@ class Paths
 	static public function setCurrentLevel(name:String)
 		currentLevel = name.toLowerCase();
 
+	// Resolved asset paths, keyed by request and bound to the active mod so two mods
+	// with identically named files can never collide.
+	static var _pathCache:Map<String, String> = new Map();
+	static var _pathCacheMod:String = null;
+
+	public static function clearPathCache()
+	{
+		_pathCache.clear();
+		_pathCacheMod = null;
+	}
+
 	public static function getPath(file:String, ?type:AssetType = TEXT, ?parentfolder:String, ?modsAllowed:Bool = true):String
+	{
+		var cacheKey:String = (Mods.currentModDirectory ?? '') + '|' + file + '|' + (parentfolder == null ? '' : parentfolder) + '|' + modsAllowed;
+		var cached:String = _pathCache.get(cacheKey);
+		if (cached != null) return cached;
+
+		var result:String = resolvePath(file, type, parentfolder, modsAllowed);
+		_pathCache.set(cacheKey, result);
+		return result;
+	}
+
+	static function resolvePath(file:String, ?type:AssetType = TEXT, ?parentfolder:String, ?modsAllowed:Bool = true):String
 	{
 		#if MODS_ALLOWED
 		if(modsAllowed)
@@ -310,11 +335,12 @@ class Paths
 	public static var currentTrackedAssets:Map<String, FlxGraphic> = [];
 	static public function image(key:String, ?parentFolder:String = null, ?allowGPU:Bool = true):FlxGraphic
 	{
-		key = Language.getFileTranslation('images/$key') + '.png';
+		var translatedKey:String = (key == 'alphabet') ? 'images/alphabet' : Language.getFileTranslation('images/$key');
+		key = translatedKey + '.png';
 		var bitmap:BitmapData = null;
 		if (currentTrackedAssets.exists(key))
 		{
-			localTrackedAssets.push(key);
+			localTrackedAssets.set(key, true);
 			return currentTrackedAssets.get(key);
 		}
 		return cacheBitmap(key, parentFolder, bitmap, allowGPU);
@@ -340,7 +366,9 @@ class Paths
 				bitmap = NativeFileSystem.getBitmap(file);
 				if (bitmap == null)
 				{
+					#if debug
 					trace('Bitmap not found: $file');
+					#end
 					// trace('Bitmap not found: $file | key: $key');
 					return null;
 				}
@@ -367,7 +395,7 @@ class Paths
 		graph.destroyOnNoUse = false;
 
 		currentTrackedAssets.set(key, graph);
-		localTrackedAssets.push(key);
+		localTrackedAssets.set(key, true);
 		return graph;
 	}
 
@@ -415,6 +443,11 @@ class Paths
 		var useMod = false;
 		var imageLoaded:FlxGraphic = image(key, parentFolder, allowGPU);
 
+		// Cache hit: frames were already parsed for this graphic, so skip the XML/JSON stat + full file read below
+		var cachedFrames:FlxAtlasFrames = imageLoaded != null ? FlxAtlasFrames.findFrame(imageLoaded) : null;
+		if(cachedFrames != null) return cachedFrames;
+		if(imageLoaded == null) return null;
+
 		var myXml:Dynamic = getPath('images/$key.xml', TEXT, parentFolder, true);
 		
 		if(NativeFileSystem.exists(myXml))
@@ -433,7 +466,7 @@ class Paths
 	
 	static public function getMultiAtlas(keys:Array<String>, ?parentFolder:String = null, ?allowGPU:Bool = true):FlxAtlasFrames
 	{
-		
+		if(keys == null || keys.length == 0) return null;
 		var parentFrames:FlxAtlasFrames = Paths.getAtlas(keys[0].trim());
 		if(keys.length > 1)
 		{
@@ -452,23 +485,33 @@ class Paths
 	
 	inline static public function getSparrowAtlas(key:String, ?parentFolder:String = null, ?allowGPU:Bool = true):FlxAtlasFrames
 	{
-		if(key.contains('psychic')) trace(key, parentFolder, allowGPU);
 		var imageLoaded:FlxGraphic = image(key, parentFolder, allowGPU);
+		if(imageLoaded == null) return null;
+
+		var cachedFrames:FlxAtlasFrames = FlxAtlasFrames.findFrame(imageLoaded);
+		if(cachedFrames != null) return cachedFrames;
+
+		var translatedXml:String = (key == 'alphabet') ? 'images/alphabet.xml' : (Language.getFileTranslation('images/$key') + '.xml');
+
 		#if MODS_ALLOWED
 		var xmlExists:Bool = false;
 
 		var xml:String = modsXml(key);
 		if(NativeFileSystem.exists(xml)) xmlExists = true;
 
-		return FlxAtlasFrames.fromSparrow(imageLoaded, (xmlExists ? NativeFileSystem.getContent(xml) : getPath(Language.getFileTranslation('images/$key') + '.xml', TEXT, parentFolder)));
+		return FlxAtlasFrames.fromSparrow(imageLoaded, (xmlExists ? NativeFileSystem.getContent(xml) : getPath(translatedXml, TEXT, parentFolder)));
 		#else
-		return FlxAtlasFrames.fromSparrow(imageLoaded, getPath(Language.getFileTranslation('images/$key') + '.xml', TEXT, parentFolder));
+		return FlxAtlasFrames.fromSparrow(imageLoaded, getPath(translatedXml, TEXT, parentFolder));
 		#end
 	}
 
 	inline static public function getPackerAtlas(key:String, ?parentFolder:String = null, ?allowGPU:Bool = true):FlxAtlasFrames
 	{
 		var imageLoaded:FlxGraphic = image(key, parentFolder, allowGPU);
+
+		var cachedFrames:FlxAtlasFrames = FlxAtlasFrames.findFrame(imageLoaded);
+		if(cachedFrames != null) return cachedFrames;
+
 		#if MODS_ALLOWED
 		var txtExists:Bool = false;
 		
@@ -484,6 +527,10 @@ class Paths
 	inline static public function getAsepriteAtlas(key:String, ?parentFolder:String = null, ?allowGPU:Bool = true):FlxAtlasFrames
 	{
 		var imageLoaded:FlxGraphic = image(key, parentFolder, allowGPU);
+
+		var cachedFrames:FlxAtlasFrames = FlxAtlasFrames.findFrame(imageLoaded);
+		if(cachedFrames != null) return cachedFrames;
+
 		#if MODS_ALLOWED
 
 		var json:String = modsImagesJson(key);
@@ -495,24 +542,33 @@ class Paths
 		#end
 	}
 
-	inline static public function formatToSongPath(path:String) {
-		final invalidChars = ~/[~&;:<>#\s]/g;
-		final hideChars = ~/[.,'"%?!]/g;
+	// Static ERegs: compiling a regexp every call was measurable during chart/song path resolution.
+	static final invalidChars:EReg = ~/[~&;:<>#\s]/g;
+	static final hideChars:EReg = ~/[.,'"%?!]/g;
+	static final plainHideChars:EReg = ~/[,'"%?!]/g;
 
+	inline static public function formatToSongPath(path:String) {
 		return hideChars.replace(invalidChars.replace(path, '-'), '').trim().toLowerCase();
 	}
 
 	inline static public function formatToSongPlainPath(path:String) {
-		final invalidChars = ~/[~&;:<>#\s]/g;
-		final hideChars = ~/[,'"%?!]/g;
-
-		return hideChars.replace(invalidChars.replace(path, '-'), '').trim();
+		return plainHideChars.replace(invalidChars.replace(path, '-'), '').trim();
 	}
 
 	public static var currentTrackedSounds:Map<String, Sound> = [];
+	// Resolved sound paths: returnSound() is called on every hitsound/sfx play, so avoid
+	// re-running getPath() (which stats the filesystem for every mod folder) each time.
+	static var _soundPathCache:Map<String, String> = new Map();
 	public static function returnSound(key:String, ?path:String, ?modsAllowed:Bool = true, ?beepOnNull:Bool = true)
 	{
-		var file:String = getPath(Language.getFileTranslation(key) + '.$SOUND_EXT', SOUND, path, modsAllowed);
+		var translatedKey:String = Language.getFileTranslation(key);
+		var cacheKey:String = translatedKey + '|' + (path == null ? '' : path) + '|' + modsAllowed;
+		var file:String = _soundPathCache.get(cacheKey);
+		if (file == null)
+		{
+			file = getPath(translatedKey + '.$SOUND_EXT', SOUND, path, modsAllowed);
+			_soundPathCache.set(cacheKey, file);
+		}
 
 		//trace('precaching sound: $file');
 		if(!currentTrackedSounds.exists(file))
@@ -530,7 +586,7 @@ class Paths
 				return FlxAssets.getSound('flixel/sounds/beep');
 			}
 		}
-		localTrackedAssets.push(file);
+		localTrackedAssets.set(file, true);
 		return currentTrackedSounds.get(file);
 	}
 
@@ -561,6 +617,12 @@ class Paths
 
 	static public function modFolders(key:String)
 	{
+		// Mod switch invalidates every resolved path (same file name may live in another mod).
+		if (_pathCacheMod != Mods.currentModDirectory)
+		{
+			_pathCache.clear();
+			_pathCacheMod = Mods.currentModDirectory;
+		}
 		if(Mods.currentModDirectory != null && Mods.currentModDirectory.length > 0)
 		{
 			var fileToCheck:String = mods(Mods.currentModDirectory + '/' + key);

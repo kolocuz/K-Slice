@@ -10,6 +10,7 @@ import flixel.util.FlxSpriteUtil;
 import flixel.util.FlxStringUtil;
 import flixel.util.FlxDestroyUtil;
 import flixel.input.keyboard.FlxKey;
+import flixel.math.FlxRect;
 
 import lime.utils.Assets;
 import lime.media.AudioBuffer;
@@ -173,6 +174,10 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 	var mustHitIndicator:FlxSprite;
 	var eventIcon:FlxSprite;
 	var icons:Array<HealthIcon> = [];
+
+	// OPTIMIZATION: Reusable FlxRects to avoid per-frame allocations in selection-box overlap checks
+	var _selBoundsRect:FlxRect = new FlxRect();
+	var _noteBoundsRect:FlxRect = new FlxRect();
 
 	var events:Array<EventMetaNote> = [];
 	var notes:Array<MetaNote> = [];
@@ -1261,14 +1266,15 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 				if(!FlxG.keys.pressed.SHIFT && !holdingAlt)
 					resetSelectedNotes();
 
-				var selectionBounds = selectionBox.getScreenBounds(null, camUI);
+				var selectionBounds = selectionBox.getScreenBounds(_selBoundsRect, camUI);
 				for (note in curRenderedNotes)
 				{
 					if(note == null) continue;
 
 					if(!selectedNotes.contains(note) || holdingAlt /*&& FlxG.overlap(selectionBox, note)*/) //overlap doesnt work here
 					{
-						var noteBounds = note.getScreenBounds(null, camUI);
+						// OPTIMIZATION: Reuse rect instead of allocating per note per frame
+						var noteBounds = note.getScreenBounds(_noteBoundsRect, camUI);
 						noteBounds.top -= scrollY;
 						noteBounds.bottom -= scrollY;
 
@@ -1414,11 +1420,16 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 						}
 						else if(touch.x >= gridBg.x && touch.x < gridBg.x + gridBg.width)
 						{
-							var closeNotes:Array<MetaNote> = curRenderedNotes.members.filter(function(note:MetaNote)
+							var closeNotes:Array<MetaNote> = [];
+							var _members:Array<MetaNote> = curRenderedNotes.members;
+							for (_i in 0..._members.length)
 							{
+								var note:MetaNote = _members[_i];
+								if (note == null) continue;
 								var chartY:Float = touch.y - note.chartY;
-								return ((note.isEvent && noteData < 0) || note.songData[1] == noteData) && chartY >= 0 && chartY < GRID_SIZE;
-							});
+								if (((note.isEvent && noteData < 0) || note.songData[1] == noteData) && chartY >= 0 && chartY < GRID_SIZE)
+									closeNotes.push(note);
+							}
 							closeNotes.sort(function(a:MetaNote, b:MetaNote) return Math.abs(a.strumTime - touch.y) < Math.abs(b.strumTime - touch.y) ? 1 : -1);
 		
 							var closest = closeNotes[0];
@@ -1638,11 +1649,16 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 					}
 					else if(FlxG.mouse.x >= gridBg.x && FlxG.mouse.x < gridBg.x + gridBg.width)
 					{
-						var closeNotes:Array<MetaNote> = curRenderedNotes.members.filter(function(note:MetaNote)
+						var closeNotes:Array<MetaNote> = [];
+						var _members:Array<MetaNote> = curRenderedNotes.members;
+						for (_i in 0..._members.length)
 						{
+							var note:MetaNote = _members[_i];
+							if (note == null) continue;
 							var chartY:Float = FlxG.mouse.y - note.chartY;
-							return ((note.isEvent && noteData <= -1) ||(note.songData[1] == noteData && !note.isEvent)) && chartY >= 0 && chartY < GRID_SIZE;
-						});
+							if (((note.isEvent && noteData <= -1) || (note.songData[1] == noteData && !note.isEvent)) && chartY >= 0 && chartY < GRID_SIZE)
+								closeNotes.push(note);
+						}
 						closeNotes.sort(function(a:MetaNote, b:MetaNote) return Math.abs(a.strumTime - FlxG.mouse.y) < Math.abs(b.strumTime - FlxG.mouse.y) ? 1 : -1);
 	
 						var closest = closeNotes[0];
@@ -1779,8 +1795,10 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			var canPlayHitSound:Bool = (FlxG.sound.music != null && FlxG.sound.music.playing && lastTime < Conductor.songPosition);
 			var hitSoundPlayer:Bool = (hitsoundPlayerStepper.value > 0);
 			var hitSoundOpp:Bool = (hitsoundOpponentStepper.value > 0);
-			for (note in curRenderedNotes)
+			var _noteMembers:Array<MetaNote> = curRenderedNotes.members;
+			for (_ni in 0..._noteMembers.length)
 			{
+				var note:MetaNote = _noteMembers[_ni];
 				if(note == null || note.isEvent) continue;
 
 				note.alpha = (note.strumTime >= Conductor.songPosition) ? 1 : 0.6;
@@ -2053,7 +2071,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		{
 			var eventNote:EventMetaNote = cast (selectedNotes[0], EventMetaNote);
 			curEventSelected = Std.int(FlxMath.bound(curEventSelected, 0, eventNote.events.length - 1));
-			selectedEventText.text = 'Selected Event: ${curEventSelected + 1} / ${eventNote.events.length}';
+			selectedEventText.text = Language.getPhrase('selected_event', 'Selected Event: ') + '${curEventSelected + 1} / ${eventNote.events.length}';
 			selectedEventText.visible = true;
 			
 			var myEvent:Array<String> = eventNote.events[curEventSelected];
@@ -3559,6 +3577,8 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			var cur = Paths.formatToSongPath(songNameInputText.text);
 			var curdiff = Highscore.formatSong(cur, PlayState.storyDifficulty);
 			var diff = false;
+			// Drop any cached raw chart data so "Reload JSON" always sees the file on disk.
+			Song.invalidateChartCache();
 			var loadedChart:SwagSong = try {
 				diff = true;
 				Song.getChart(curdiff, cur);
@@ -4456,6 +4476,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 						loadedChart.format = 'psych_v1_convert';
 						Song.convert(loadedChart);
 						File.saveContent(fileDialog.path, PsychJsonPrinter.print(loadedChart, ['sectionNotes', 'events']));
+						Song.invalidateChartCache(fileDialog.path);
 						showOutput('Updated "$filePath" from format "$fmt" to "psych_v1" successfully!');
 					}
 					else showOutput('Chart is already up-to-date! Format: "$fmt"', true);
@@ -4534,8 +4555,8 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			btn.onClick = function()
 			{
 				lockedEvents = !lockedEvents;
-				if(lockedEvents) btn.text.text = '  Unlock Events';
-				else btn.text.text = '  Lock Events';
+				if(lockedEvents) btn.text.text = Language.getPhrase('unlock_events', '  Unlock Events');
+				else btn.text.text = Language.getPhrase('lock_events', '  Lock Events');
 				eventLockOverlay.visible = lockedEvents;
 	
 				if(selectedNotes.length >= 1)
@@ -5057,6 +5078,12 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			StorageUtil.saveContent(chartName, chartData);
 			#elseif sys
 			File.saveContent(Song.chartPath, chartData);
+			// The file on disk changed: drop our cached raw copy, otherwise reloading
+			// the chart (or applying changes) would silently return the old version.
+			Song.invalidateChartCache(Song.chartPath);
+			Song.clearStreamedNotes();
+			PlayState.unspawnNotes.resize(0);
+			PlayState.loadedSong = '';
 			showOutput('Chart saved successfully to: ${Song.chartPath}');
 			#else
 			showOutput('Cannot override! Use "Save as" to save your chart',true);
@@ -5074,6 +5101,10 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 				{
 					var newPath:String = fileDialog.path;
 					Song.chartPath = newPath.replace('\\', '/');
+					Song.invalidateChartCache(Song.chartPath);
+					Song.clearStreamedNotes();
+					PlayState.unspawnNotes.resize(0);
+					PlayState.loadedSong = '';
 					reloadNotesDropdowns();
 					showOutput('Chart saved successfully to: $newPath');
 
@@ -5290,6 +5321,9 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 
 		setSongPlaying(false);
 		updateChartData();
+		Song.clearStreamedNotes();
+		PlayState.unspawnNotes.resize(0);
+		PlayState.loadedSong = '';
 		StageData.loadDirectory(PlayState.SONG);
 		PlayState.altInstrumentals = null; // don't persist alt inst
 		if (pressed_SHIFT) PlayState.startOnTime = FlxG.sound.music.time;

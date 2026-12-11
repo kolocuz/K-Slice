@@ -1,7 +1,6 @@
 package objects;
 
 import haxe.Json;
-import openfl.utils.Assets;
 
 enum Alignment
 {
@@ -28,7 +27,7 @@ class Alphabet extends FlxSpriteGroup
 	public var rows:Int = 0;
 
 	public var distancePerItem:FlxPoint = FlxPoint.get(20, 120);
-	public var startPosition:FlxPoint = FlxPoint.get(0, 0); //for the calculations
+	public var startPosition:FlxPoint = FlxPoint.get(0, 0);
 
 	public function new(x:Float, y:Float, text:String = "", ?bold:Bool = true)
 	{
@@ -87,7 +86,7 @@ class Alphabet extends FlxSpriteGroup
 
 	private function set_text(newText:String)
 	{
-		newText = newText.replace('\\n', '\n');
+		newText = newText.replace('\n', '\n');
 		clearLetters();
 		createLetters(newText);
 		updateAlignment();
@@ -195,11 +194,14 @@ class Alphabet extends FlxSpriteGroup
 
 	private static var Y_PER_ROW:Float = 85;
 
-
-	private function createLetters(newText:String)
+	private function createLetters(rawText:String)
 	{
+		if (AlphaCharacter.loadedAtlases.length == 0)
+			AlphaCharacter.loadAlphabetData();
+
 		var consecutiveSpaces:Int = 0;
 		var character:String;
+		var lowerChar:String;
 		var xPos:Float = 0;
 		var rowData:Array<Float> = [];
 
@@ -208,16 +210,20 @@ class Alphabet extends FlxSpriteGroup
 		var off:Float;
 
 		rows = 0;
-		for (i in 0...newText.length)
+		for (code in new haxe.iterators.StringIteratorUnicode(rawText))
 		{
-			character = newText.charAt(i);
-			if(character != '\n')
+			character = String.fromCharCode(code);
+			if(character != '
+')
 			{
 				spaceChar = (character == " " || (bold && character == "_"));
 				if (spaceChar) consecutiveSpaces++;
 
-				isAlphabet = AlphaCharacter.isTypeAlphabet(character.toLowerCase());
-				if (AlphaCharacter.allLetters.exists(character.toLowerCase()) && (!bold || !spaceChar))
+				lowerChar = AlphaCharacter.toLowerRus(character);
+				isAlphabet = AlphaCharacter.isTypeAlphabet(character);
+				if (!AlphaCharacter.allLetters.exists(lowerChar) && !spaceChar)
+					trace('DBG alphabet skip char="$character" lower="$lowerChar" bold=$bold atlases=' + AlphaCharacter.loadedAtlases.join(','));
+				if (AlphaCharacter.allLetters.exists(lowerChar) && (!bold || !spaceChar))
 				{
 					if (consecutiveSpaces > 0)
 					{
@@ -273,17 +279,6 @@ class Alphabet extends FlxSpriteGroup
 	}
 }
 
-
-///////////////////////////////////////////
-// ALPHABET LETTERS, SYMBOLS AND NUMBERS //
-///////////////////////////////////////////
-
-/*enum LetterType
-{
-	ALPHABET;
-	NUMBER_OR_SYMBOL;
-}*/
-
 typedef Letter = {
 	?anim:Null<String>,
 	?offsets:Array<Float>,
@@ -292,59 +287,186 @@ typedef Letter = {
 
 class AlphaCharacter extends FlxSprite
 {
-	//public static var alphabet:String = "abcdefghijklmnopqrstuvwxyz";
-	//public static var numbers:String = "1234567890";
-	//public static var symbols:String = "|~#$%()*+-:;<=>@[]^_.,'!?";
-
 	public var image(default, set):String;
 
+	public static var currentLanguageAtlas:String = 'alphabet';
+	public static var loadedAtlases:Array<String> = [];
+	public static var modAtlases:Array<String> = [];
+
+	public static var atlasLetterData:Map<String, Map<String, Null<Letter>>> = new Map();
+	public static var resolvedAtlas:Map<String, String> = new Map();
 	public static var allLetters:Map<String, Null<Letter>> = new Map();
+
+	// Optional per-language case mapping loaded from the "caseMap" field of alphabet jsons.
+	// Keys are the source character, values the mapped character.
+	public static var caseToLower:Map<String, String> = new Map();
+	public static var caseToUpper:Map<String, String> = new Map();
 
 	public static function loadAlphabetData(request:String = 'alphabet')
 	{
-		var path:String = Paths.getPath('images/$request.json');
-		if(!NativeFileSystem.exists(path))
+		loadedAtlases = [];
+		modAtlases = [];
+		atlasLetterData.clear();
+		resolvedAtlas.clear();
+		allLetters.clear();
+		caseToLower.clear();
+		caseToUpper.clear();
+
+		parseAlphabetJson(request, false);
+
+		if (request != 'alphabet')
+			parseAlphabetJson('alphabet', false);
+
+		var dirsToScan:Array<String> = [Paths.getPath('images'), Paths.getSharedPath('images')];
+		var modDirs:Array<String> = [];
+
+		#if MODS_ALLOWED
+		if (Mods.currentModDirectory != null && Mods.currentModDirectory.length > 0)
+			modDirs.push(Paths.mods(Mods.currentModDirectory + '/images'));
+		for (mod in Mods.getGlobalMods())
+			modDirs.push(Paths.mods(mod + '/images'));
+		#end
+
+		for (dir in dirsToScan)
+			scanDirectoryForAlphabets(dir, false);
+		for (dir in modDirs)
+			scanDirectoryForAlphabets(dir, true);
+
+		rebuildSearchOrder();
+	}
+
+	private static function scanDirectoryForAlphabets(dir:String, isMod:Bool)
+	{
+		if (!NativeFileSystem.exists(dir) || !NativeFileSystem.isDirectory(dir)) return;
+
+		for (file in NativeFileSystem.readDirectory(dir))
+		{
+			var name:String = file;
+			var slash:Int = name.lastIndexOf('/');
+			var bslash:Int = name.lastIndexOf('\\');
+			if (slash != -1) name = name.substr(slash + 1);
+			if (bslash != -1) name = name.substr(bslash + 1);
+
+			if (name.startsWith('alphabet_') && name.endsWith('.json'))
+			{
+				var atlasName:String = name.substr(0, name.length - 5);
+				parseAlphabetJson(atlasName, isMod);
+			}
+		}
+	}
+
+	private static function parseAlphabetJson(atlasName:String, isMod:Bool)
+	{
+		if (loadedAtlases.contains(atlasName)) return;
+
+		var path:String = Paths.getPath('images/$atlasName.json');
+		if (!NativeFileSystem.exists(path))
+		{
+			path = Paths.getSharedPath('images/$atlasName.json');
+		}
+		if (!NativeFileSystem.exists(path))
+		{
+			if (atlasName != 'alphabet') return;
 			path = Paths.getPath('images/alphabet.json');
+		}
 
 		try
 		{
 			var data:Dynamic = Json.parse(NativeFileSystem.getContent(path));
+			var localMap:Map<String, Null<Letter>> = new Map();
 
-			if(data.allowed != null && data.allowed.length > 0)
+			// Optional case mapping, e.g. "caseMap": { "А": "а", ... } (upper -> lower).
+			if (data.caseMap != null)
 			{
-				for (i in 0...data.allowed.length)
+				for (src in Reflect.fields(data.caseMap))
 				{
-					var char:String = data.allowed.charAt(i);
-					if(char == ' ') continue;
-					
-					allLetters.set(char.toLowerCase(), null); //Allows character to be used in Alphabet
+					var dst:String = Std.string(Reflect.field(data.caseMap, src));
+					if (dst == null || dst.length == 0) continue;
+					caseToLower.set(src, dst);
+					if (!caseToUpper.exists(dst)) caseToUpper.set(dst, src);
 				}
 			}
 
-			if(data.characters != null)
+			if (data.allowed != null && data.allowed.length > 0)
+			{
+				for (code in new haxe.iterators.StringIteratorUnicode(data.allowed))
+				{
+					var char:String = toLowerRus(String.fromCharCode(code));
+					if (char != ' ') localMap.set(char, null);
+				}
+			}
+
+			if (data.characters != null)
 			{
 				for (char in Reflect.fields(data.characters))
 				{
 					var letterData = Reflect.field(data.characters, char);
-					var character:String = char.toLowerCase().substr(0, 1);
-					if((letterData.animation != null || letterData.normal != null || letterData.bold != null) && allLetters.exists(character))
-						allLetters.set(character, {anim: letterData.animation, offsets: letterData.normal, offsetsBold: letterData.bold});
+					var firstCode:Int = new haxe.iterators.StringIteratorUnicode(char).next();
+					var character:String = toLowerRus(String.fromCharCode(firstCode));
+					localMap.set(character, {
+						anim: letterData.animation,
+						offsets: letterData.normal,
+						offsetsBold: letterData.bold
+					});
 				}
 			}
-			trace('Reloaded letters successfully ($path)!');
+
+			loadedAtlases.push(atlasName);
+			if (isMod) modAtlases.push(atlasName);
+			atlasLetterData.set(atlasName, localMap);
+
+			Paths.getSparrowAtlas(atlasName);
 		}
 		catch(e:Dynamic)
 		{
-			FlxG.log.error('Error on loading alphabet data: $e');
-			trace('Error on loading alphabet data: $e');
+			FlxG.log.error('Error on loading alphabet data ($atlasName): $e');
+		}
+	}
+
+	public static function rebuildSearchOrder()
+	{
+		resolvedAtlas.clear();
+		allLetters.clear();
+
+		var priorityOrder:Array<String> = [];
+
+		if (currentLanguageAtlas != null && loadedAtlases.contains(currentLanguageAtlas))
+			priorityOrder.push(currentLanguageAtlas);
+
+		if (loadedAtlases.contains('alphabet') && !priorityOrder.contains('alphabet'))
+			priorityOrder.push('alphabet');
+
+		var sortedMods = modAtlases.copy();
+		sortedMods.sort(Reflect.compare);
+		for (atlas in sortedMods)
+			if (!priorityOrder.contains(atlas)) priorityOrder.push(atlas);
+
+		var sortedRest = loadedAtlases.copy();
+		sortedRest.sort(Reflect.compare);
+		for (atlas in sortedRest)
+			if (!priorityOrder.contains(atlas)) priorityOrder.push(atlas);
+
+		for (atlas in priorityOrder)
+		{
+			var localMap = atlasLetterData.get(atlas);
+			if (localMap == null) continue;
+
+			for (char => letterData in localMap)
+			{
+				if (!resolvedAtlas.exists(char))
+				{
+					resolvedAtlas.set(char, atlas);
+					allLetters.set(char, letterData);
+				}
+			}
 		}
 
-		if(!allLetters.exists('?'))
+		if (!allLetters.exists('?'))
 			allLetters.set('?', {anim: 'question'});
 	}
 
 	var parent:Alphabet;
-	public var alignOffset:Float = 0; //Don't change this
+	public var alignOffset:Float = 0;
 	public var letterOffset:Array<Float> = [0, 0];
 
 	public var row:Int = 0;
@@ -359,8 +481,9 @@ class AlphaCharacter extends FlxSprite
 		moves = false;
 		immovable = true;
 	}
-	
+
 	public var curLetter:Letter = null;
+	public var isBoldFallback:Bool = false;
 	public function setupAlphaCharacter(x:Float, y:Float, ?character:String = null, ?bold:Null<Bool> = null)
 	{
 		this.x = x;
@@ -373,85 +496,143 @@ class AlphaCharacter extends FlxSprite
 			this.scale.x = parent.scaleX;
 			this.scale.y = parent.scaleY;
 		}
-		
+
 		if(character != null)
 		{
 			this.character = character;
-			curLetter = null;
-			var lowercase:String = this.character.toLowerCase();
-			if(allLetters.exists(lowercase)) curLetter = allLetters.get(lowercase);
-			else curLetter = allLetters.get('?');
+			this.isBoldFallback = false;
+			var lowercase:String = toLowerUnicode(this.character);
+
+			var targetAtlas:String = resolvedAtlas.exists(lowercase) ? resolvedAtlas.get(lowercase) : 'alphabet';
+			curLetter = allLetters.exists(lowercase) ? allLetters.get(lowercase) : allLetters.get('?');
+
+			if (this.image != targetAtlas)
+				this.image = targetAtlas;
 
 			var postfix:String = '';
 			if(!bold)
 			{
-				if(isTypeAlphabet(lowercase))
-				{
-					if(lowercase != this.character)
-						postfix = ' uppercase';
-					else
-						postfix = ' lowercase';
-				}
-				else postfix = ' normal';
+				if(isTypeAlphabet(this.character))
+					postfix = (lowercase != this.character) ? ' uppercase' : ' lowercase';
+				else
+					postfix = ' normal';
 			}
 			else postfix = ' bold';
 
-			var alphaAnim:String = lowercase;
-			if(curLetter != null && curLetter.anim != null) alphaAnim = curLetter.anim;
-
+			var alphaAnim:String = (curLetter != null && curLetter.anim != null) ? curLetter.anim : lowercase;
 			var anim:String = alphaAnim + postfix;
-			#if debug //! This only exists to prevent annoying beeps!
-			animation.addByPrefix(anim, anim+" instance ", 24);
-			#else
-			animation.addByPrefix(anim, anim, 24);
-			#end
-			animation.play(anim, true);
-			if(animation.curAnim == null)
+			addLetterAnim(anim);
+
+			// Фоллбэк на верхний регистр в кастомных атласах (например "Б bold")
+			if(!animation.exists(anim) && isTypeAlphabet(this.character))
 			{
+				var upperAnim:String = toUpperUnicode(alphaAnim) + postfix;
+				addLetterAnim(upperAnim);
+				if (animation.exists(upperAnim))
+					anim = upperAnim;
+			}
+
+			if(!animation.exists(anim) && this.image != 'alphabet')
+			{
+				this.image = 'alphabet';
+				var baseMap = atlasLetterData.get('alphabet');
+				var lookupKey:String = (curLetter != null && curLetter.anim != null) ? curLetter.anim : lowercase;
+				if (baseMap != null && baseMap.exists(lookupKey))
+				{
+					curLetter = baseMap.get(lookupKey);
+					alphaAnim = (curLetter != null && curLetter.anim != null) ? curLetter.anim : lookupKey;
+					anim = alphaAnim + postfix;
+				}
+				addLetterAnim(anim);
+			}
+
+			// Фоллбэк на уменьшенную жирную букву, если нежирных нет в атласе
+			if(!animation.exists(anim) && !bold && isTypeAlphabet(this.character))
+			{
+				if (this.image != targetAtlas) this.image = targetAtlas;
+				anim = toUpperUnicode(alphaAnim) + ' bold';
+				addLetterAnim(anim);
+				if(animation.exists(anim))
+				{
+					isBoldFallback = true;
+					var fallbackScale:Float = (lowercase != this.character) ? 0.72 : 0.58;
+					this.scale.x *= fallbackScale;
+					this.scale.y *= fallbackScale;
+				}
+			}
+
+			if(!animation.exists(anim))
+			{
+				if (this.image != 'alphabet') this.image = 'alphabet';
 				if(postfix != ' bold') postfix = ' normal';
 				anim = 'question' + postfix;
-				animation.addByPrefix(anim, anim, 24);
-				animation.play(anim, true);
+				addLetterAnim(anim);
+				if(!animation.exists(anim) && animation.exists('question')) anim = 'question';
 			}
+
+			if(animation.exists(anim)) animation.play(anim, true);
 		}
 		updateHitbox();
 	}
 
-	public static function isTypeAlphabet(c:String) // thanks kade
+	inline function addLetterAnim(anim:String)
 	{
-		var ascii = StringTools.fastCodeAt(c, 0);
-		return (ascii >= 65 && ascii <= 90)
-			|| (ascii >= 97 && ascii <= 122)
-			|| (ascii >= 192 && ascii <= 214)
-			|| (ascii >= 216 && ascii <= 246)
-			|| (ascii >= 248 && ascii <= 255);
+		if (anim == null || anim.length == 0 || animation.exists(anim)) return;
+		animation.addByPrefix(anim, anim + " instance ", 24);
+		if (!animation.exists(anim))
+			animation.addByPrefix(anim, anim, 24);
+	}
+
+	public static function toLowerUnicode(c:String):String
+	{
+		if (c == null || c.length == 0) return c;
+		if (caseToLower.exists(c)) return caseToLower.get(c);
+		var code:Int = new haxe.iterators.StringIteratorUnicode(c).next();
+		if (code >= 1040 && code <= 1071) return String.fromCharCode(code + 32);
+		if (code == 1025) return String.fromCharCode(1105);
+		return c.toLowerCase();
+	}
+
+	public static function toUpperUnicode(c:String):String
+	{
+		if (c == null || c.length == 0) return c;
+		if (caseToUpper.exists(c)) return caseToUpper.get(c);
+		var code:Int = new haxe.iterators.StringIteratorUnicode(c).next();
+		if (code >= 1072 && code <= 1103) return String.fromCharCode(code - 32);
+		if (code == 1105) return String.fromCharCode(1025);
+		return c.toUpperCase();
+	}
+
+	inline public static function toLowerRus(c:String):String return toLowerUnicode(c);
+	inline public static function toUpperRus(c:String):String return toUpperUnicode(c);
+
+	public static function isTypeAlphabet(c:String):Bool
+	{
+		if (c == null || c.length == 0) return false;
+		var code:Int = new haxe.iterators.StringIteratorUnicode(c).next();
+		if ((code >= 1040 && code <= 1103) || code == 1025 || code == 1105) return true;
+		return c.toLowerCase() != c.toUpperCase();
 	}
 
 	private function set_image(name:String)
 	{
-		if(frames == null) //first setup
-		{
-			image = name;
-			frames = Paths.getSparrowAtlas(name);
-			return name;
-		}
+		if(image == name && frames != null) return name;
 
-		var lastAnim:String = null;
-		if (animation != null)
-		{
-			lastAnim = animation.name;
-		}
+		var lastAnim:String = (animation != null) ? animation.name : null;
 		image = name;
 		frames = Paths.getSparrowAtlas(name);
-		this.scale.x = parent.scaleX;
-		this.scale.y = parent.scaleY;
+
+		if (parent != null)
+		{
+			this.scale.x = parent.scaleX;
+			this.scale.y = parent.scaleY;
+		}
 		alignOffset = 0;
-		
+
 		if (lastAnim != null)
 		{
 			animation.addByPrefix(lastAnim, lastAnim, 24);
 			animation.play(lastAnim, true);
-			
 			updateHitbox();
 		}
 		return name;
@@ -459,14 +640,10 @@ class AlphaCharacter extends FlxSprite
 
 	public function updateLetterOffset()
 	{
-		if (animation.curAnim == null)
-		{
-			trace(character);
-			return;
-		}
+		if (animation.curAnim == null) return;
 
 		var add:Float = 110;
-		if(animation.curAnim.name.endsWith('bold'))
+		if(animation.curAnim.name.endsWith('bold') && !isBoldFallback)
 		{
 			if(curLetter != null && curLetter.offsetsBold != null)
 			{
@@ -494,7 +671,8 @@ class AlphaCharacter extends FlxSprite
 		updateLetterOffset();
 	}
 
-	override function destroy(){
+	override function destroy()
+	{
 		active = false;
 		super.destroy();
 	}

@@ -20,7 +20,7 @@ class PreloadListSubState extends MusicBeatSubstate implements PsychUIEvent
 	public function new(saveCallback:Map<String, LoadFilters>->Void, locked:Array<String> = null, list:Map<String, LoadFilters> = null)
 	{
 		this.saveCallback = saveCallback;
-		lockedList = (lockedList != null) ? locked : [];
+		lockedList = (locked != null) ? locked : [];
 		preloadList = (list != null) ? list : [];
 		
 		for (k => v in preloadList)

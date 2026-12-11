@@ -633,7 +633,7 @@ class FreeplayState extends MusicBeatSubstate
 			speed: 0.8,
 			wait: 0.1
 		});
-		Sys.print("\n");
+		Eseq.nl();
 
 		letterSort.changeSelectionCallback = (str) ->
 		{
@@ -1738,19 +1738,25 @@ class FreeplayState extends MusicBeatSubstate
 
 		fp.updateScore(Std.int(lerpScore));
 
-		txtCompletion.text = '${Math.floor(lerpCompletion * 100)}';
-
-		// Right align the completion percentage
-		switch (txtCompletion.text.length)
+		// Only rebuild the percentage text when the rounded value actually changes
+		var completion:Int = Math.floor(lerpCompletion * 100);
+		if (completion != _lastCompletion)
 		{
-			case 3:
-				txtCompletion.offset.x = 10;
-			case 2:
-				txtCompletion.offset.x = 0;
-			case 1:
-				txtCompletion.offset.x = -24;
-			default:
-				txtCompletion.offset.x = 0;
+			_lastCompletion = completion;
+			txtCompletion.text = '$completion';
+
+			// Right align the completion percentage
+			switch (txtCompletion.text.length)
+			{
+				case 3:
+					txtCompletion.offset.x = 10;
+				case 2:
+					txtCompletion.offset.x = 0;
+				case 1:
+					txtCompletion.offset.x = -24;
+				default:
+					txtCompletion.offset.x = 0;
+			}
 		}
 
 		handleInputs(elapsed);
@@ -1762,6 +1768,8 @@ class FreeplayState extends MusicBeatSubstate
 	var holdTimer:Float = 0;
 	var holdDelta:Float = 0;
 	var holdDiff:Float = 0;
+	// Last rendered completion (rounded), used to avoid rebuilding the text every frame
+	var _lastCompletion:Int = -1;
 	function handleInputs(elapsed:Float):Void
 	{
 		if (busy) return;
@@ -2310,7 +2318,9 @@ class FreeplayState extends MusicBeatSubstate
 		var targetSong = cap.songData;
 		if (targetSong == null)
 		{
-			FlxG.log.warn('WARN: could not find song with id (${cap.songData.songId})');
+			FlxG.log.warn('WARN: could not find song data for capsule');
+			busy = false;
+			letterSort.inputEnabled = true;
 			return;
 		}
 		var diffId = targetSong.loadAndGetDiffId();
@@ -2336,6 +2346,10 @@ class FreeplayState extends MusicBeatSubstate
 		var poop:String = Highscore.formatSong(songLowercase, diffId); // TODO //currentDifficulty);
 		trace(poop);
 
+		// Start reading the chart file in a background thread now, so Song.loadFromJson
+		// below can reuse the cached raw contents instead of blocking on disk IO.
+		Song.preparseChartAsync(poop, songLowercase);
+
 		try
 		{
 			if (ClientPrefs.data.disableGC) {
@@ -2343,7 +2357,7 @@ class FreeplayState extends MusicBeatSubstate
 				MemoryUtil.collect(true);
 				MemoryUtil.disable();
 			}
-			PlayState.SONG = Song.loadFromJson(poop, false, songLowercase);
+			PlayState.SONG = Song.loadFromJson(poop, true, songLowercase);
 			PlayState.isStoryMode = false;
 			PlayState.storyDifficulty = diffId;
 
@@ -2373,7 +2387,10 @@ class FreeplayState extends MusicBeatSubstate
 
 		if (targetSong == null)
 		{
-			FlxG.log.warn('WARN: could not find song with id (${cap.songData.songId})');
+			FlxG.log.warn('WARN: could not find song data for capsule');
+			FlxG.sound.music.volume = 1;
+			busy = false;
+			letterSort.inputEnabled = true;
 			return;
 		}
 
@@ -2504,6 +2521,10 @@ class FreeplayState extends MusicBeatSubstate
 			// intendedCompletion = Highscore.getRating(daSongCapsule.songData.songId, diffId);
 			diffIdsCurrent = daSongCapsule.songData.songDifficulties;
 			rememberedSongId = daSongCapsule.songData.songId;
+			// Pre-read the chart file in a background thread while the player browses the menu,
+			// so the actual load doesn't block on disk IO.
+			var sid:String = OldPaths.formatToSongPath(daSongCapsule.songData.getNativeSongId());
+			Song.preparseChartAsync(Highscore.formatSong(sid, daSongCapsule.songData.loadAndGetDiffId()), sid);
 			changeDiff();
 		}
 		else

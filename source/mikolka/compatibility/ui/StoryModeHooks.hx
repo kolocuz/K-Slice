@@ -103,7 +103,7 @@ class StoryModeHooks
 			else
 				PlayState.storyPlaylist = songArray;
 
-            Song.loadFromJson(PlayState.storyPlaylist[0].toLowerCase() + diffic, false, PlayState.storyPlaylist[0].toLowerCase());
+            Song.loadFromJson(PlayState.storyPlaylist[0].toLowerCase() + diffic, true, PlayState.storyPlaylist[0].toLowerCase());
             PlayState.campaignScore = 0;
             PlayState.campaignMisses = 0;
 			return true;

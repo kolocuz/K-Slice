@@ -53,6 +53,11 @@ class NoteSplash extends FlxSprite
 		super(x, y);
 
 		animation = new PsychAnimationController(this);
+		// Set once per instance: the callback captures no per-spawn state, so it must not be reallocated on every hit
+		animation.finishCallback = function(name:String)
+		{
+			PlayState.instance != null ? killLimit() : kill();
+		};
 
 		rgbShader = new PixelSplashShaderRef();
 		shader = rgbShader.shader;
@@ -63,6 +68,10 @@ class NoteSplash extends FlxSprite
 	public var maxAnims(default, set):Int = 0;
 	public function loadSplash(?splash:String)
 	{
+		// Pooled splashes re-request the same texture on every note hit: nothing to reload then
+		if (splash != null && splash.length > 0 && splash == texture && frames != null && this.config != null)
+			return;
+
 		config = null;
 		maxAnims = 0;
 
@@ -304,21 +313,13 @@ class NoteSplash extends FlxSprite
 		if(!config.allowPixel) rgbShader.pixelAmount = 1;
 
 		var conf = config.animations.get(anim);
-		var offsets:Array<Float> = [0, 0];
+		var confOffsets:Array<Float> = conf != null ? conf.offsets : null;
 
-		if (conf != null)
-			offsets = conf.offsets;
-
-		if (offsets != null)
-		{
-			centerOffsets();
-			offset.set(offsets[0], offsets[1]);
-		}
-
-		animation.finishCallback = function(name:String)
-		{
-			PlayState.instance != null ? killLimit() : kill();
-		};
+		centerOffsets();
+		if (confOffsets != null)
+			offset.set(confOffsets[0], confOffsets[1]);
+		else
+			offset.set(0, 0);
 
 		if(animation.curAnim != null && conf != null)
 		{

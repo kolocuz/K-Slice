@@ -11,7 +11,7 @@ class BaseGameSubState extends BaseOptionsMenu {
         rpcTitle = "P-Slice settings menu";
 
         var option:Option = new Option('Use New Freeplay State',
-			"If disabled, it uses Psych Engine's Freeplay State instead of the new one.",
+			"If disabled, it uses the legacy Freeplay State instead of K-Slice's new one.",
 			'vsliceFreeplay',
 			BOOL);
 		addOption(option);
@@ -42,24 +42,6 @@ class BaseGameSubState extends BaseOptionsMenu {
 			BOOL);
 		addOption(option);
 
-		var option:Option = new Option('Smooth Song Position',
-			'If enabled, it reduces stuttering in gameplay,\nin exchange for possibly causing problems with scripts.',
-			'vsliceSongPosition',
-			BOOL);
-		addOption(option);
-
-		var option:Option = new Option('Smooth Health Bar',
-			'If enabled, the health bar will move smoothly.',
-			'vsliceSmoothBar',
-			BOOL);
-		addOption(option);
-
-		var option:Option = new Option('Use legacy bar',
-			'Makes the health bar and score text much simpler.',
-			'vsliceLegacyBar',
-			BOOL);
-		addOption(option);
-
 		var option:Option = new Option('Use P-Slice cursor',
 			'If enabled, the game will use the designated cursor for P-Slice instead of the one for V-Slice.',
 			'vsliceSystemCursor',
@@ -68,39 +50,12 @@ class BaseGameSubState extends BaseOptionsMenu {
 		cursorOption = option;
 		addOption(option);
 
-		var option:Option = new Option('- Smoothness Speed',
-			'Change the speed of the Health Bar smoothness.\n0 = Disabled.',
-			'vsliceSmoothNess',
-			PERCENT);
-		option.scrollSpeed = 1.6;
-		option.minValue = 0.0;
-		option.maxValue = 1.0;
-		option.changeValue = 0.01;
-		option.decimals = 2;
-		addOption(option);
-
 		var option:Option = new Option('Special Freeplay Cards',
 			"If disabled, it will force every character to use BF's card. (including pico)",
 			'vsliceSpecialCards',
 			BOOL);
 		addOption(option);
 
-		var option:Option = new Option('Preview Whole Song in New Freeplay',
-			'If enabled, it will load the ENTIRE instrumental of every song in the new Freeplay State.\nVery CPU Intensive.',
-			'vsliceLoadInstAll',
-			BOOL);
-		addOption(option);
-
-		var option:Option = new Option('Botplay Text Location: ',
-			'Changes the location of the Botplay text.',
-			'vsliceBotPlayPlace',
-			STRING,
-			[
-				"Time Bar",
-				"Health Bar",
-			]);
-		addOption(option);
-		
 		var option:Option = new Option('Force "New" tag',
 			'If enabled, it will force every uncompleted song to show a "new" tag even if it\'s disabled',
 			'vsliceForceNewTag',

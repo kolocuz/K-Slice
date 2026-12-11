@@ -44,12 +44,11 @@ import states.InitState;
 	public var fastSort:Bool = true;
 	public var betterRecycle:Bool = true;
 	public var limitNotes:Int = 0;
-	public var cacheNotes:Int = 0;
-	public var hideOverlapped:Float = 0;
+	public var hideOverlapped:Float = 1.5;
 	public var processFirst:Bool = true;
 	public var skipSpawnNote:Bool = true;
 	public var bulkSkip:Bool = true;
-	public var breakTimeLimit:Bool = true;
+	public var breakTimeLimit:Float = 12.0;
 	public var optimizeSpawnNote:Bool = true;
 	public var noteHitPreEvent:Bool = true;
 	public var noteHitEvent:Bool = true;
@@ -63,7 +62,7 @@ import states.InitState;
 	public var antialiasing:Bool = true;
 	public var shaders:Bool = true;
 	public var swapGlitchWiggle:Bool = false;
-	public var noteShaders:Bool = true;
+	public var noteShaders:Bool = false;
 	public var cacheOnGPU:Bool = #if !switch false #else true #end; //From Stilic (I think he hates us actually)
 	public var vsync:Bool = false;
 	public var framerate:Int = 60;
@@ -117,9 +116,6 @@ import states.InitState;
 	public var drainAccuracy:Int = 500;
 	public var updateStepLimit:Int = 1;
 	public var ghostTapping:Bool = true;
-	public var skipGhostNotes:Bool = false;
-	public var ghostRange:Float = 0.01;
-	public var ghostDensity:Bool = true;
 	public var autoPause:Bool = true;
 	public var moreSpammableInputs:Bool = false;
 	public var stackWindow:Int = 80;
@@ -348,7 +344,24 @@ class ClientPrefs {
 		for (key in Reflect.fields(data))
 			if (key != 'gameplaySettings' && Reflect.hasField(FlxG.save.data, key))
 				Reflect.setField(data, key, Reflect.field(FlxG.save.data, key));
-		
+
+		// Migration: breakTimeLimit used to be a Bool toggle, now it's a ms budget
+		var oldBreakLimit:Dynamic = Reflect.field(FlxG.save.data, 'breakTimeLimit');
+		if (oldBreakLimit != null && Std.isOfType(oldBreakLimit, Bool))
+		{
+			data.breakTimeLimit = cast(oldBreakLimit, Bool) ? 12.0 : 0.0;
+			FlxG.save.data.breakTimeLimit = data.breakTimeLimit;
+		}
+
+		// First run: pick language from the system locale (Russian systems get ru-RU, everyone else English)
+		if (!Reflect.hasField(FlxG.save.data, 'language')) {
+			#if !html5
+			var sysLang:String = lime.system.Locale.systemLocale;
+			if (sysLang != null && StringTools.startsWith(sysLang.toLowerCase(), 'ru'))
+				data.language = 'ru-RU';
+			#end
+		}
+
 		if(Main.fpsVar != null)
 			Main.fpsVar.visible = data.showFPS;
 
@@ -424,9 +437,9 @@ class ClientPrefs {
 
 	public static function reloadVolumeKeys()
 	{
-		InitState.muteKeys = keyBinds.get('volume_mute').copy();
-		InitState.volumeDownKeys = keyBinds.get('volume_down').copy();
-		InitState.volumeUpKeys = keyBinds.get('volume_up').copy();
+		InitState.muteKeys = keyBinds.exists('volume_mute') ? keyBinds.get('volume_mute').copy() : [];
+		InitState.volumeDownKeys = keyBinds.exists('volume_down') ? keyBinds.get('volume_down').copy() : [];
+		InitState.volumeUpKeys = keyBinds.exists('volume_up') ? keyBinds.get('volume_up').copy() : [];
 		toggleVolumeKeys(true);
 	}
 	public static function toggleVolumeKeys(?turnOn:Bool = true)

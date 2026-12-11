@@ -20,7 +20,7 @@ class PsychCamera extends FlxCamera
 		updateFlash(elapsed);
 		updateFade(elapsed);
 
-		flashSprite.filters = filtersEnabled ? filters : null;
+		applyFiltersToFlashSprite();
 
 		updateFlashSpritePosition();
 		updateShake(elapsed);

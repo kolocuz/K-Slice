@@ -53,6 +53,14 @@ jobs:
         if: steps.load-lib-cache.outputs.cache-hit != 'true'
         run: haxelib install hxvlc 2.2.2 --quiet
 
+      - name: Link local libs
+        if: steps.load-lib-cache.outputs.cache-hit != 'true'
+        run: |
+          haxelib dev flixel libs/flixel
+          haxelib dev flxanimate libs/flxanimate
+          haxelib dev funkin.vis libs/funkin.vis
+          haxelib dev grig.audio libs/grig.audio
+
       - name: Install VLC dependencies (Linux)
         if: inputs.os == 'ubuntu-latest' && steps.load-lib-cache.outputs.cache-hit != 'true'
         run: sudo apt-get update && sudo apt-get install -y vlc libvlc-dev libvlccore-dev vlc-bin

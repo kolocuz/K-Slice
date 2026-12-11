@@ -39,7 +39,8 @@ class ResetScoreSubState extends MusicBeatSubstate
 		var name:String = song;
 		if (week > -1)
 		{
-			name = WeekData.weeksLoaded.get(WeekData.weeksList[week]).weekName;
+			var loadedWeek = WeekData.weeksLoaded.get(WeekData.weeksList[week]);
+			name = loadedWeek != null ? loadedWeek.weekName : WeekData.weeksList[week];
 		}
 		name += ' (' + Difficulty.getString(difficulty) + ')?';
 

@@ -162,6 +162,8 @@ class StickerSubState extends MusicBeatSubstate
 
 	function regenStickers():Void
 	{
+		if (!exists || grpStickers == null || grpStickers.members == null) return;
+
 		if (grpStickers.members.length > 0)
 		{
 			grpStickers.clear();
@@ -315,8 +317,8 @@ class StickerSubState extends MusicBeatSubstate
 
 				new FlxTimer().start((1 / 24) * frameTimer, _ ->
 				{
-					if (sticker == null)
-						return;
+					if (sticker == null || !sticker.exists) return;
+					if (grpStickers == null || grpStickers.members == null) return;
 
 					sticker.scale.x = sticker.scale.y = FlxG.random.float(0.97, 1.02);
 

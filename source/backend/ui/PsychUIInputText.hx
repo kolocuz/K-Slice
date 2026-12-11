@@ -115,7 +115,7 @@ class PsychUIInputText extends FlxSpriteGroup
 			switch(flxKey)
 			{
 				case A: //select all text
-					selectIndex = Std.int(Math.min(0, text.length - 1));
+					selectIndex = Std.int(Math.max(0, text.length - 1));
 					caretIndex = text.length;
 
 				case X, C: //cut/copy selected text to clipboard

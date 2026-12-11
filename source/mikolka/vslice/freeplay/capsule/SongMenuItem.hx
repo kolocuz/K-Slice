@@ -381,7 +381,7 @@ class SongMenuItem extends FlxSpriteGroup
 	{
 		if (songData == null)
 		{
-			songText.text = 'Random';
+			songText.text = Language.getPhrase('random_ru', 'Random');
 			pixelIcon.visible = false;
 		}
 		else

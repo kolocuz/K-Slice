@@ -4,7 +4,6 @@ import states.ModsMenuState;
 import flixel.input.keyboard.FlxKey;
 import flixel.input.gamepad.FlxGamepadInputID;
 
-import objects.Character;
 import haxe.Json;
 
 import options.Option.OptionType;

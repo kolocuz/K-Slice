@@ -7,6 +7,10 @@ class CustomSubstate extends MusicBeatSubstate
 	public static var name:String = 'unnamed';
 	public static var instance:CustomSubstate;
 
+	// Reused between frames for onCustomSubstateUpdate / ...Post (instance field:
+	// a substate may be opened from inside another substate's callback)
+	var _updateArgs:Array<Dynamic> = [];
+
 	#if LUA_ALLOWED
 	public static function implement(funk:FunkinLua)
 	{
@@ -100,9 +104,13 @@ class CustomSubstate extends MusicBeatSubstate
 	
 	override function update(elapsed:Float)
 	{
-		PlayState.instance.callOnScripts('onCustomSubstateUpdate', [name, elapsed]);
+		// Reused array: avoids allocating a new one every frame for each callback
+		_updateArgs.resize(0);
+		_updateArgs.push(name);
+		_updateArgs.push(elapsed);
+		PlayState.instance.callOnScripts('onCustomSubstateUpdate', _updateArgs);
 		super.update(elapsed);
-		PlayState.instance.callOnScripts('onCustomSubstateUpdatePost', [name, elapsed]);
+		PlayState.instance.callOnScripts('onCustomSubstateUpdatePost', _updateArgs);
 	}
 
 	override function destroy()

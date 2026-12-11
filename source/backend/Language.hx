@@ -5,6 +5,11 @@ class Language
 	public static var defaultLangName:String = 'English (US)'; //en-US
 	#if TRANSLATIONS_ALLOWED
 	private static var phrases:Map<String, String> = [];
+	// Set as soon as a language file actually provides translations. Lets
+	// getFileTranslation() skip the trim/lowercase allocations while the phrase
+	// table is empty (the default English startup case), which is a hot path
+	// because every Paths.image() call goes through it.
+	public static var hasPhrases:Bool = false;
 	#end
 
 	public static function reloadPhrases()
@@ -15,7 +20,7 @@ class Language
 		//trace(loadedText);
 
 		phrases.clear();
-		var hasPhrases:Bool = false;
+		hasPhrases = false;
 		for (num => phrase in loadedText)
 		{
 			phrase = phrase.trim();
@@ -43,14 +48,18 @@ class Language
 		}
 
 		if(!hasPhrases) ClientPrefs.data.language = ClientPrefs.defaultData.language;
-		
+
+		AlphaCharacter.currentLanguageAtlas = 'alphabet';
+
 		var alphaPath:String = getFileTranslation('images/alphabet');
 		if(alphaPath.startsWith('images/')) alphaPath = alphaPath.substr('images/'.length);
 		var pngPos:Int = alphaPath.indexOf('.png');
 		if(pngPos > -1) alphaPath = alphaPath.substring(0, pngPos);
 		AlphaCharacter.loadAlphabetData(alphaPath);
+		AlphaCharacter.rebuildSearchOrder();
 		#else
 		AlphaCharacter.loadAlphabetData();
+		AlphaCharacter.rebuildSearchOrder();
 		#end
 	}
 
@@ -58,9 +67,8 @@ class Language
 	inline public static function getPhrase(key:String, ?defaultPhrase:String, values:Array<Dynamic> = null):String
 	{
 		#if TRANSLATIONS_ALLOWED
-		trace(formatKey(key));
-		var str:String = phrases.get(formatKey(key));
-		if(str == null) str = defaultPhrase;
+		phraseStr = phrases.get(formatKey(key));
+		if(phraseStr == null) phraseStr = defaultPhrase;
 		#else
 		phraseStr = defaultPhrase;
 		#end
@@ -78,6 +86,9 @@ class Language
 	inline public static function getFileTranslation(key:String)
 	{
 		#if TRANSLATIONS_ALLOWED
+		// Nothing to look up until a language file provided phrases: avoid the
+		// trim()/toLowerCase() string allocations for the common case.
+		if(!hasPhrases) return key;
 		var str:String = phrases.get(key.trim().toLowerCase());
 		if(str != null) key = str;
 		#end
