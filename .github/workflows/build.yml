@@ -84,6 +84,7 @@ jobs:
           haxelib dev funkin.vis libs/funkin.vis
           haxelib dev grig.audio libs/grig.audio
 
+
       - name: Restore existing build cache (fast only)
         if: inputs.buildMode == 'fast'
         uses: actions/cache@v4
