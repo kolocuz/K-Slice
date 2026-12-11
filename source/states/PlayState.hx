@@ -2902,7 +2902,7 @@ static function set_loaded(value:Bool):Bool {
 			bfHitFrame = opHitFrame = 0;
 		}
 		
-		if (overHealth && healthBar.bounds.max != null)
+		if (!overHealth && healthBar.bounds.max != null)
 			health = Math.max(healthBar.bounds.min, Math.min(health, healthBar.bounds.max));
 
 		// Always track health: freezing this (as the old `if (overHealth)` did) left the
@@ -6150,12 +6150,10 @@ static function set_loaded(value:Bool):Bool {
 		#end
 
 		inPlayState = false;
-		#if desktop
 		if (ClientPrefs.data.disableGC) {
 			MemoryUtil.enable();
 			MemoryUtil.collect(true);
 		}
-		#end
 		super.destroy();
 	}
 
