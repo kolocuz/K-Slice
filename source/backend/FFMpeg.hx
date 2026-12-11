@@ -28,6 +28,7 @@ class FFMpeg {
     var queueMutex:Mutex = new Mutex();
     var writerThread:Thread;
     var writerRunning:Bool = false;
+    var writerThreadAlive:Bool = false;
     var framesWritten:Int = 0;
     static inline var MAX_QUEUE:Int = #if linux 45 #else 15 #end;
 
@@ -125,6 +126,7 @@ class FFMpeg {
 
     function writerLoop():Void
     {
+        writerThreadAlive = true;
         while (writerRunning || writeQueue.length > 0)
         {
             var frame:Bytes = null;
@@ -146,6 +148,7 @@ class FFMpeg {
             if (process != null && process.stdin != null) process.stdin.close();
         }
         catch (e:Dynamic) {}
+        writerThreadAlive = false;
     }
 
     function enqueueFrame(data:Bytes):Void
@@ -180,11 +183,20 @@ class FFMpeg {
     {
         writerRunning = false;
 
+        if (writerThread != null)
+        {
+            // sys.thread.Thread has no join(); wait until the writer loop exits.
+            while (writerThreadAlive) Sys.sleep(0.001);
+            writerThread = null;
+        }
+
         if (process != null){
             if (process.stdin != null)
-                process.stdin.close();
-            process.close();
-            process.kill();
+            {
+                try process.stdin.close() catch (e:Dynamic) {}
+            }
+            try process.close() catch (e:Dynamic) {}
+            try process.kill() catch (e:Dynamic) {}
         }
 
         FlxG.autoPause = ClientPrefs.data.autoPause;

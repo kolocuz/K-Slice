@@ -159,6 +159,8 @@ class PsychUIRadioGroup extends FlxSpriteGroup
 		if(curScroll != lastScroll)
 		{
 			checked += (lastScroll - curScroll);
+			if(checked < -1) checked = -1;
+			else if(checked >= labels.length) checked = labels.length - 1;
 			updateRadioItems();
 		}
 		return curScroll;

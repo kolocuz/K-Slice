@@ -55,7 +55,7 @@ class BaseStage extends FlxBasic
 		if(game == null)
 		{
 			FlxG.log.error('Invalid state for the stage added!');
-			destroy();
+			exists = false;
 		}
 		else 
 		{

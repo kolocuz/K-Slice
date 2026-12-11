@@ -46,11 +46,41 @@ class ChartStreamParser
 		var curTypeIdx:Int = 0;
 		var fieldIdx:Int = 0;
 		var skipDepth:Int = 0;
+		var noteHasData:Bool = false;
 
 		var input = sys.io.File.read(path, true);
 		var chunk = haxe.io.Bytes.alloc(CHUNK_SIZE);
+		var pendingBytes = haxe.io.Bytes.alloc(0);
 		var pending:String = "";
 		var eof:Bool = false;
+
+		// Decode only complete UTF-8 sequences; hold back trailing bytes that
+		// may be a multibyte char split across chunk boundaries.
+		function decodePending():Void
+		{
+			var b = pendingBytes;
+			var safe:Int = b.length;
+			if (!eof && safe > 0)
+			{
+				var back:Int = 0;
+				while (back < 4 && back < safe)
+				{
+					var cb:Int = b.get(safe - 1 - back);
+					if ((cb & 0xC0) != 0x80) // not a continuation byte
+					{
+						if (cb >= 0x80) // lead byte: check expected sequence length
+						{
+							var expected:Int = cb >= 0xF0 ? 4 : (cb >= 0xE0 ? 3 : 2);
+							if (back + 1 < expected) safe -= back + 1;
+						}
+						break;
+					}
+					back++;
+				}
+			}
+			pending += b.getString(0, safe);
+			pendingBytes = b.sub(safe, b.length - safe);
+		}
 
 		while (true)
 		{
@@ -58,8 +88,12 @@ class ChartStreamParser
 			{
 				var read = input.readBytes(chunk, 0, CHUNK_SIZE);
 				if (read < CHUNK_SIZE) eof = true;
-				pending += chunk.getString(0, read);
+				var grown = haxe.io.Bytes.alloc(pendingBytes.length + read);
+				grown.blit(0, pendingBytes, 0, pendingBytes.length);
+				grown.blit(pendingBytes.length, chunk, 0, read);
+				pendingBytes = grown;
 			}
+			decodePending();
 			var data:String = pending;
 			var len:Int = data.length;
 			var limit:Int = eof ? len : (len > 512 ? len - 512 : 0);
@@ -148,6 +182,7 @@ class ChartStreamParser
 							numBuf = new StringBuf();
 							mode = NOTES;
 							i--;
+							noteHasData = true;
 						}
 					case NOTES:
 						if (inString)
@@ -159,6 +194,7 @@ class ChartStreamParser
 								inString = false;
 								if (fieldIdx == 3)
 									curTypeIdx = Song.internNoteType(strBuf.toString());
+								noteHasData = true;
 								strBuf = new StringBuf();
 							}
 							else strBuf.addChar(c);
@@ -179,6 +215,7 @@ class ChartStreamParser
 									depth = 2;
 									fieldIdx = 0;
 									curStrum = 0; curData = 0; curSustain = 0; curTypeIdx = 0;
+									noteHasData = false;
 								}
 								else skipDepth++;
 							case '{'.code:
@@ -187,6 +224,7 @@ class ChartStreamParser
 								if (skipDepth > 0) skipDepth--;
 								else if (depth == 2)
 								{
+									if (!noteHasData) { depth = 1; fieldIdx = 0; continue; }
 									Song.streamStrumTimes.push(curStrum);
 									Song.streamNoteDatas.push(curData);
 									Song.streamSustainLengths.push(curSustain);

@@ -249,7 +249,7 @@ class PauseSubState extends MusicBeatSubstate
 	{
 		cantUnpause -= elapsed;
 		if (pauseMusic.volume < 0.5)
-			pauseMusic.volume += 0.01 * elapsed;
+			pauseMusic.volume += 0.5 * elapsed;
 
 		super.update(elapsed);
 
@@ -341,7 +341,8 @@ class PauseSubState extends MusicBeatSubstate
 				var curDiffText = selectedOption;
 
 				var songLowercase:String = Paths.formatToSongPath(PlayState.SONG.song);
-				var useErect = FreeplayMeta.getMeta(songLowercase).allowErectVariants;
+				var meta = FreeplayMeta.getMeta(songLowercase);
+				var useErect = meta != null && meta.allowErectVariants;
 				if (useErect){
 					if(songLowercase.endsWith("-erect") && curDiffText != "Erect" && curDiffText != "Nightmare"){
 						//not nightmare anymore

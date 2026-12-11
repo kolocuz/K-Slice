@@ -122,11 +122,11 @@ class PreloadListSubState extends MusicBeatSubstate implements PsychUIEvent
 					case 'assets', 'mods':
 						for (i in 1...3)
 						{
+							if(split[i] == null) break;
 							switch(split[i])
 							{
 								case 'sounds', 'music', 'songs', 'images':
-									split.shift();
-									if(i == 2) split.shift();
+									split.splice(0, i == 2 ? 2 : 1);
 
 									pathStr = split.join('/') + '/' + path.file;
 									if(isFolder && !pathStr.endsWith('/')) pathStr += '/';

@@ -54,7 +54,7 @@ class OldFadeSubState extends MusicBeatSubstate {
 		if(duration > 0)
 			transGradient.y += (height + targetPos) * elapsed / duration;
 		else
-			transGradient.y = (targetPos) * elapsed;
+			transGradient.y = targetPos;
 
 		if(isTransIn)
 			transBlack.y = transGradient.y + transGradient.height;
