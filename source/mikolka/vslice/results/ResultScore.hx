@@ -51,7 +51,8 @@ class ResultScore extends FlxTypedSpriteGroup<ScoreNum>
 
 	public function animateNumbers():Void
 	{
-		for (i in group.members.length-Std.int(scoreStart)...group.members.length)
+		var animStart:Int = Std.int(Math.max(0, group.members.length-Std.int(scoreStart)));
+		for (i in animStart...group.members.length)
 		{
 		 // if(i.finalDigit == 10) continue;
 

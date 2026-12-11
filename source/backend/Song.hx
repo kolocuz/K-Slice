@@ -107,7 +107,12 @@ class Song
 		}
 
 		var sectionsData:Array<SwagSection> = songJson.notes;
-		if(sectionsData == null) return;
+		if(sectionsData == null)
+		{
+			#if debug trace('Song.convert: chart has no "notes" array, skipping conversion'); #end
+			songJson.notes = [];
+			return;
+		}
 
 		for (section in sectionsData)
 		{

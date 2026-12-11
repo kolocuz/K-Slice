@@ -56,13 +56,15 @@ class Highscore
 		{
 			if (weekScores.get(daWeek) < score){
 				setWeekScore(daWeek, score);
-				setWeekRating(daWeek,rating);
+				if (rating >= 0)
+					setWeekRating(daWeek,rating);
 				setWeekFC(daWeek,FC);
 			}
 		}
 		else{
 			setWeekScore(daWeek, score);
-			setWeekRating(daWeek,rating);
+			if (rating >= 0)
+				setWeekRating(daWeek,rating);
 			setWeekFC(daWeek,FC);
 		}
 	}

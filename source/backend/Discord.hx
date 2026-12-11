@@ -18,6 +18,7 @@ class DiscordClient
 	private static var presence:DiscordPresence = new DiscordPresence();
 	// hides this field from scripts and reflection in general
 	@:unreflective private static var __thread:Thread;
+	@:unreflective private static var __shutdown:Bool = false;
 
 	public static function check()
 	{
@@ -38,6 +39,7 @@ class DiscordClient
 	public dynamic static function shutdown()
 	{
 		isInitialized = false;
+		__shutdown = true;
 		Discord.Shutdown();
 	}
 	
@@ -80,7 +82,7 @@ class DiscordClient
 		{
 			__thread = Thread.create(() ->
 			{
-				while (true)
+				while (!__shutdown)
 				{
 					if (isInitialized)
 					{

@@ -124,7 +124,8 @@ class CutsceneHandler extends FlxBasic
 
 		if(endTime <= cutsceneTime)
 		{
-			finishCallback();
+			if(finishCallback != null)
+				finishCallback();
 			disposeCutscene();
 		}
 	}

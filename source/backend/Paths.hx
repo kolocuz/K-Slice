@@ -115,13 +115,16 @@ class Paths
 		}
 
 		// clear all sounds that are cached
+		var soundsToClear:Array<String> = [];
 		for (key => asset in currentTrackedSounds)
 		{
 			if (!localTrackedAssets.exists(key) && !dumpExclusions.contains(key) && asset != null)
-			{
-				Assets.cache.clear(key);
-				currentTrackedSounds.remove(key);
-			}
+				soundsToClear.push(key);
+		}
+		for (key in soundsToClear)
+		{
+			Assets.cache.clear(key);
+			currentTrackedSounds.remove(key);
 		}
 
 		// flags everything to be cleared out next unused memory clear

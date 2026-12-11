@@ -248,7 +248,10 @@ class SongJson {
 				case '0'.code, '1'.code, '2'.code, '3'.code, '4'.code, '5'.code, '6'.code, '7'.code, '8'.code, '9'.code, '-'.code:
 					return parseNumber(c);
 				default:
-					if (StringTools.isEof(c)) return returnObject;
+					if (StringTools.isEof(c))
+					{
+						#if debug trace('SongJson: unexpected EOF at $pos, chart may be truncated'); #end
+					}
 					invalidChar();
 			}
 		}

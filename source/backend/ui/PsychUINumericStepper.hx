@@ -113,7 +113,11 @@ class PsychUINumericStepper extends PsychUIInputText
 
 		if(changed)
 		{
-			text = Std.string(value * 100);
+			if(isPercent)
+			{
+				text = Std.string(FlxMath.roundDecimal(value * 100, decimals)) + '%';
+			}
+			else text = Std.string(value);
 			_updateValue();
 		}
 		return isPercent;
@@ -123,7 +127,7 @@ class PsychUINumericStepper extends PsychUIInputText
 	{
 		var txt:String = text.replace('%', '');
 		if(txt.indexOf('-') > 0)
-			txt.replace('-', '');
+			txt = txt.replace('-', '');
 
 		while(txt.indexOf('.') > -1 && txt.indexOf('.') != txt.lastIndexOf('.'))
 		{

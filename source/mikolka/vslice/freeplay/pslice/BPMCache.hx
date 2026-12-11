@@ -31,10 +31,12 @@ class BPMCache {
         chartFiles = NativeFileSystem.readDirectory(sngDataPath);
         #if MODS_ALLOWED
         chartFiles = chartFiles.filter(s -> s.toLowerCase().startsWith(fileSngName) && s.endsWith(".json"));
+        if(chartFiles.length < 1) return 0;
         chosenChartToScrap = sngDataPath+"/"+chartFiles[0];
         #else
         regexSongName = fileSngName.replace("(","\\(").replace(")","\\)");
         chartFiles = chartFiles.filter(s -> new EReg('\\/$regexSongName\\/$regexSongName.*\\.json',"").match(s));
+        if(chartFiles.length < 1) return 0;
         chosenChartToScrap = chartFiles[0];
         #end
 		

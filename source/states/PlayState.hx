@@ -1055,7 +1055,7 @@ static function set_loaded(value:Bool):Bool {
 		if (limitNotes == 0) limitNotes = 2147483647;
 
 		var diff = ClientPrefs.data.noteOffset;
-		if (Conductor.songPosition - diff < startOnTime && startOnTime > 0) {
+		if (Conductor.songPosition - diff < startOnTime && startOnTime > 0 && unspawnNotes.length > 0) {
 			var left:Int = 0;
 			var right:Int = unspawnNotes.length;
 			var middle:Int = Std.int((left + right) / 2);
@@ -1063,11 +1063,11 @@ static function set_loaded(value:Bool):Bool {
 				if (unspawnNotes[middle].strumTime - diff == startOnTime) break;
 				else {
 					if (unspawnNotes[middle].strumTime - diff < startOnTime) left = middle + 1;
-					else right = middle - 1;
+					else right = middle;
 					middle = Std.int((left + right) / 2);
 				}
 			}
-			currentId = middle;
+			currentId = left < unspawnNotes.length ? left : unspawnNotes.length;
 			trace('next index is ${numberDelimit ? formatD(currentId) : Std.string(currentId)}');
 		}
 	}
@@ -1650,21 +1650,19 @@ static function set_loaded(value:Bool):Bool {
 	public function clearNotesBefore(time:Float)
 	{
 		var i:Int = unspawnNotes.length - 1;
-		var daCastNote:CastNote = unspawnNotes[i];
-		while (daCastNote.strumTime - noteKillOffset < time)
+		while (i >= 0 && unspawnNotes[i].strumTime - noteKillOffset < time)
 		{
-			daCastNote = unspawnNotes[i--];
+			i--;
 		}
 
 		i = notes.length - 1;
-		var daNote:Note = notes.members[i];
-		while (daNote.strumTime - noteKillOffset < time)
+		while (i >= 0 && notes.members[i] != null && notes.members[i].strumTime - noteKillOffset < time)
 		{
+			var daNote:Note = notes.members[i--];
 			daNote.active = false;
 			daNote.visible = false;
 			daNote.ignoreNote = true;
 			invalidateNote(daNote);
-			daNote = notes.members[i--];
 		}
 	}
 
@@ -2909,11 +2907,13 @@ static function set_loaded(value:Bool):Bool {
 		// bar at 50% forever because healthLerp stayed at its initial value of 1.
 		healthLerp = healthLerper();
 
+		#if debug
 		if (++dbgFrames % 60 == 0 && healthBar != null)
 			trace('DBG hp health=' + health + ' lerp=' + healthLerp + ' pct=' + healthBar.percent + ' enabled=' + healthBar.enabled
 				+ ' visible=' + healthBar.visible + ' alpha=' + healthBar.alpha + ' overHealth=' + overHealth
 				+ ' smoothBar=' + vsliceSmoothBar + ' smoothNess=' + vsliceSmoothNess
 				+ ' gain=' + healthGain + ' loss=' + healthLoss + ' hitHealth=' + hitHealth);
+		#end
 
 		// Shader Update Zone
 		if (shaderEnabled) {
@@ -3863,9 +3863,11 @@ static function set_loaded(value:Bool):Bool {
 		}
 
 		healthUpdate(bfHitFrame + skipBf + bfHitSus, opHitFrame + skipOp + opHitSus);
+		#if debug
 		if (bfHitFrame + opHitFrame > 0)
 			trace('DBG hit bf=' + bfHitFrame + ' op=' + opHitFrame + ' health=' + health + ' gain=' + healthGain
 				+ ' loss=' + healthLoss + ' hitHealth=' + hitHealth + ' loseHealth=' + loseHealth);
+		#end
 	}
 	
 	inline function scriptCall(funcName:String, hsArgs:Dynamic) {
@@ -3979,22 +3981,24 @@ static function set_loaded(value:Bool):Bool {
 			healthBar.bounds.min, healthBar.bounds.max, 0, 100);
 		healthBar.percent = (newPercent != null ? newPercent : 0);
 
-		if (healthBar.percent < 20) {
-			// If health is under 20%,
-			// change player icon to frame 1 (losing icon) and
-			// change opponent icon to frame 2 (winning icon if available)
-			iconP1.animation.curAnim.curFrame = 1;
-			iconP2.animation.curAnim.curFrame = iconP2.iconCnt > 2 ? 2 : 0;
-		} else if (healthBar.percent > 80) {
-			// If health is over 80%,
-			// change opponent icon to frame 1 (losing icon) and
-			// change player icon to frame 2 (winning icon if available)
-			iconP1.animation.curAnim.curFrame = iconP1.iconCnt > 2 ? 2 : 0;
-			iconP2.animation.curAnim.curFrame = 1;
-		} else {
-			// otherwise, frame 0 (normal)
-			iconP1.animation.curAnim.curFrame = 0;
-			iconP2.animation.curAnim.curFrame = 0;
+		if (iconP1.animation.curAnim != null && iconP2.animation.curAnim != null) {
+			if (healthBar.percent < 20) {
+				// If health is under 20%,
+				// change player icon to frame 1 (losing icon) and
+				// change opponent icon to frame 2 (winning icon if available)
+				iconP1.animation.curAnim.curFrame = 1;
+				iconP2.animation.curAnim.curFrame = iconP2.iconCnt > 2 ? 2 : 0;
+			} else if (healthBar.percent > 80) {
+				// If health is over 80%,
+				// change opponent icon to frame 1 (losing icon) and
+				// change player icon to frame 2 (winning icon if available)
+				iconP1.animation.curAnim.curFrame = iconP1.iconCnt > 2 ? 2 : 0;
+				iconP2.animation.curAnim.curFrame = 1;
+			} else {
+				// otherwise, frame 0 (normal)
+				iconP1.animation.curAnim.curFrame = 0;
+				iconP2.animation.curAnim.curFrame = 0;
+			}
 		}
 
 		return health;
@@ -4429,7 +4433,7 @@ static function set_loaded(value:Bool):Bool {
 							boyfriend.alpha = 0.00001;
 							boyfriend = boyfriendMap.get(value2);
 							boyfriend.alpha = lastAlpha;
-							iconP1.changeIcon(boyfriend.healthIcon, boyfriend.healthIconDivider);
+							iconP1.changeIcon(boyfriend.healthIcon, true, boyfriend.healthIconDivider);
 						}
 						setOnScripts('boyfriendName', boyfriend.curCharacter);
 
@@ -4458,7 +4462,7 @@ static function set_loaded(value:Bool):Bool {
 								gf.visible = false;
 							}
 							dad.alpha = lastAlpha;
-							iconP2.changeIcon(dad.healthIcon, dad.healthIconDivider);
+							iconP2.changeIcon(dad.healthIcon, true, dad.healthIconDivider);
 						}
 						setOnScripts('dadName', dad.curCharacter);
 
@@ -4769,7 +4773,7 @@ static function set_loaded(value:Bool):Bool {
 				combo: combo,
 				maxCombo: maxCombo,
 				totalNotesHit: totalPlayed,
-				totalNotes: 69.0,
+				totalNotes: totalPlayed,
 			};
 
 			playbackRate = 1;
@@ -5278,7 +5282,9 @@ static function set_loaded(value:Bool):Bool {
 		}
 		else
 		{
+			#if debug
 			trace('DBG key ' + key + ' NO NOTE at ' + Conductor.songPosition + ' nearest=' + dbgNearestNote(key));
+			#end
 			if (ClientPrefs.data.ghostTapping){
 				callOnScripts('onGhostTap', [key]);
 			}else{
@@ -5450,7 +5456,7 @@ static function set_loaded(value:Bool):Bool {
 		// TO DO: Find a better way to handle controller inputs, this should work for now
 		if ((controls.controllerMode || strumsBlocked.contains(true)) && releaseArray.contains(true))
 			for (i in 0...releaseArray.length)
-				if (releaseArray[i] || strumsBlocked[i] == true)
+				if (releaseArray[i] && strumsBlocked[i] != true)
 					keyReleased(i);
 	}
 
@@ -5498,7 +5504,8 @@ static function set_loaded(value:Bool):Bool {
 		FlxG.sound.play(Paths.soundRandom('missnote', 1, 3), FlxG.random.float(0.1, 0.2));
 		var char:Character = boyfriend;
 		if (opponentChart) char = dad;
-		(opponentChart ? opponentVocals : vocals).volume = 0;
+		var missVocals:FlxSound = opponentChart ? opponentVocals : vocals;
+		if (missVocals != null) missVocals.volume = 0;
 		stagesFunc(function(stage:BaseStage) stage.noteMissPress(direction));
 		callOnScripts('noteMissPress', [direction]);
 	}
@@ -5907,8 +5914,8 @@ static function set_loaded(value:Bool):Bool {
 						var hurtChar = opponentChart ? dad : boyfriend;
 						if (hurtChar.hasAnimation('hurt'))
 						{
-							boyfriend.playAnim('hurt', true);
-							boyfriend.specialAnim = true;
+							hurtChar.playAnim('hurt', true);
+							hurtChar.specialAnim = true;
 							bfHit = true;
 						}
 				}
@@ -6066,7 +6073,7 @@ static function set_loaded(value:Bool):Bool {
 		playerSplash = grpNoteSplashes.recycle(NoteSplash);
 		if (note != null) {
 			playerSplash.babyArrow = note.strum;
-		} else playerSplash.babyArrow = (splashNoteData < 3 ? opponentStrums.members[splashNoteData] : playerStrums.members[splashNoteData - 4]);
+		} else playerSplash.babyArrow = (splashNoteData < 4 ? opponentStrums.members[splashNoteData] : playerStrums.members[splashNoteData - 4]);
 		// trace(splashNoteData);
 		playerSplash.spawnSplashNote(note, splashNoteData);
 		if (splashNoteData >= 0) {

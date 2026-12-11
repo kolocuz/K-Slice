@@ -32,12 +32,12 @@ class Difficulty
 		{
 			var diffs:Array<String> = diffStr.trim().split(',');
 			var i:Int = diffs.length - 1;
-			while (i > 0)
+			while (i >= 0)
 			{
 				if(diffs[i] != null)
 				{
 					diffs[i] = diffs[i].trim();
-					if(diffs[i].length < 1) diffs.remove(diffs[i]);
+					if(diffs[i].length < 1) diffs.splice(i, 1);
 				}
 				--i;
 			}

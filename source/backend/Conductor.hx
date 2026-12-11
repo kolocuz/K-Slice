@@ -144,7 +144,7 @@ class Conductor
 
 	public static function getStepRounded(time:Float){
 		lastChangeEvent = getBPMFromSeconds(time);
-		return lastChangeEvent.stepTime + Math.floor(time - lastChangeEvent.songTime) / lastChangeEvent.stepCrochet;
+		return lastChangeEvent.stepTime + Math.floor((time - lastChangeEvent.songTime) / lastChangeEvent.stepCrochet);
 	}
 
 	public static function getBeat(time:Float){
