@@ -304,7 +304,8 @@ class CharacterEditorState extends MusicBeatState implements PsychUIEventHandler
 					ghost.loadGraphic(character.graphic);
 					ghost.frames.frames = character.frames.frames;
 					ghost.animation.copyFrom(character.animation);
-					ghost.animation.play(character.animation.curAnim.name, true, false, character.animation.curAnim.curFrame);
+					if (character.animation.curAnim != null)
+						ghost.animation.play(character.animation.curAnim.name, true, false, character.animation.curAnim.curFrame);
 					ghost.animation.pause();
 				}
 				else if(myAnim != null) //This is VERY unoptimized and bad, I hope to find a better replacement that loads only a specific frame as bitmap in the future.
@@ -1106,7 +1107,7 @@ class CharacterEditorState extends MusicBeatState implements PsychUIEventHandler
 					if(holdingFrameTime <= 0.5 || holdingFrameElapsed > 0.1)
 					{
 						frames = FlxMath.wrap(frames + Std.int(isLeft ? -shiftMult : shiftMult), 0, length-1);
-						if(!character.isAnimateAtlas) character.animation.curAnim.curFrame = frames;
+						if(!character.isAnimateAtlas && character.animation.curAnim != null) character.animation.curAnim.curFrame = frames;
 						else character.atlas.anim.curFrame = frames;
 						holdingFrameElapsed -= 0.1;
 					}

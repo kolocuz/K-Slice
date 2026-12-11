@@ -429,8 +429,12 @@ class LoadingState extends MusicBeatState
 	{
 		for (key => bitmap in requestedBitmaps)
 		{
-			if (bitmap != null && Paths.cacheBitmap(originalBitmapKeys.get(key), bitmap) != null) {} //trace('finished preloading image $key');
-			else trace('failed to cache image $key');
+			if (bitmap != null && Paths.cacheBitmap(originalBitmapKeys.get(key), bitmap) != null) {} //#if debug trace('finished preloading image $key'); #end
+			else {
+				#if debug
+				trace('failed to cache image $key');
+				#end
+			}
 		}
 		requestedBitmaps.clear();
 		originalBitmapKeys.clear();

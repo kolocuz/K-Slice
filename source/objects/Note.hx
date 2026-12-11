@@ -204,7 +204,7 @@ class Note extends FlxSprite
 	function get_hitsoundVolume():Float {
 		if(ClientPrefs.data.hitsoundVolume > 0)
 			return ClientPrefs.data.hitsoundVolume;
-		return hitsoundForce ? hitsoundVolume : 0.0;
+		return hitsoundForce ? 1.0 : 0.0;
 	}
 	public var hitsound:String = 'hitsound';
 
@@ -256,9 +256,10 @@ class Note extends FlxSprite
 	static var colArr:Array<FlxColor>;
 	public function defaultRGB()
 	{
-		colArr = PlayState.isPixelStage ? ClientPrefs.data.arrowRGBPixel[noteData] : ClientPrefs.data.arrowRGB[noteData];
+		var laneArr = PlayState.isPixelStage ? ClientPrefs.data.arrowRGBPixel : ClientPrefs.data.arrowRGB;
+		colArr = laneArr[noteData];
 
-		if (colArr != null && noteData > -1 && noteData <= colArr.length)
+		if (colArr != null && colArr.length > 2 && noteData > -1 && noteData < laneArr.length)
 		{
 			rgbShader.r = colArr[0];
 			rgbShader.g = colArr[1];
@@ -336,9 +337,10 @@ class Note extends FlxSprite
 			var newRGB = new RGBPalette();
 			globalRgbShaders[noteData] = newRGB;
 
-			colArr = PlayState.isPixelStage ? ClientPrefs.data.arrowRGBPixel[noteData] : ClientPrefs.data.arrowRGB[noteData];
+			var laneArr2 = PlayState.isPixelStage ? ClientPrefs.data.arrowRGBPixel : ClientPrefs.data.arrowRGB;
+			colArr = laneArr2[noteData];
 			
-			if (colArr != null && noteData > -1 && noteData <= colArr.length)
+			if (colArr != null && colArr.length > 2 && noteData > -1 && noteData < laneArr2.length)
 			{
 				newRGB.r = colArr[0];
 				newRGB.g = colArr[1];
@@ -377,7 +379,7 @@ class Note extends FlxSprite
 			if(rSkin == null || rSkin.length < 1)
 				rSkin = DEFAULT_NOTE_SKIN + postfix;
 		}
-		else rgbShader.enabled = false;
+		else if (rgbShader != null) rgbShader.enabled = false;
 
 		rAnimName = null;
 		if(animation.curAnim != null) {

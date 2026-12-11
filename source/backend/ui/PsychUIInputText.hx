@@ -119,7 +119,7 @@ class PsychUIInputText extends FlxSpriteGroup
 					caretIndex = text.length;
 
 				case X, C: //cut/copy selected text to clipboard
-					if(caretIndex >= 0 && selectIndex != 0 && caretIndex != selectIndex)
+					if(caretIndex >= 0 && selectIndex > -1 && caretIndex != selectIndex)
 					{
 						Clipboard.text = text.substring(caretIndex, selectIndex);
 						if(flxKey == X)
@@ -153,8 +153,8 @@ class PsychUIInputText extends FlxSpriteGroup
 						}
 						else
 						{
-							text = text.substring(caretIndex);
-							caretIndex = 0;
+							text = text.substring(0, Std.int(Math.max(0, caretIndex - 1))) + text.substring(caretIndex);
+							caretIndex = Std.int(Math.max(0, caretIndex - 1));
 						}
 						selectIndex = -1;
 						if(onChange != null) onChange(lastText, text);
@@ -169,19 +169,15 @@ class PsychUIInputText extends FlxSpriteGroup
 						// This is test
 						var deletedText:String = text.substring(caretIndex);
 						var spc:Int = 0;
-						var space:Int = deletedText.indexOf(' ');
-						while(deletedText.substr(spc, 1) == ' ')
-						{
-							spc++;
-							space = deletedText.substr(spc).indexOf(' ');
-						}
+						while(deletedText.substr(spc, 1) == ' ') spc++;
+						var space:Int = deletedText.indexOf(' ', spc);
 
 						var lastText = text;
 						if(space > -1)
 						{
-							text = text.substr(0, caretIndex) + text.substring(caretIndex + space + spc);
+							text = text.substr(0, caretIndex) + text.substring(caretIndex + space);
 						}
-						else text = text.substr(0, caretIndex);
+						else text = text.substr(0, caretIndex + spc);
 						if(onChange != null) onChange(lastText, text);
 						if(broadcastInputTextEvent) PsychUIEventHandler.event(CHANGE_EVENT, this);
 					}
@@ -368,7 +364,7 @@ class PsychUIInputText extends FlxSpriteGroup
 						return;
 
 				if(lastAccent != NONE) _typeLetter(getAccentCharCode(lastAccent));
-				else if(_nextAccent != NONE) _typeLetter(getAccentCharCode(_nextAccent));
+				else if(_nextAccent != NONE && getAccentCharCode(_nextAccent) != charCode) _typeLetter(getAccentCharCode(_nextAccent));
 				_typeLetter(charCode);
 				_nextAccent = NONE;
 		}

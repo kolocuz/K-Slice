@@ -96,7 +96,7 @@ class ResetScoreSubState extends MusicBeatSubstate
 		#if TOUCH_CONTROLS_ALLOWED
 		if (controls.mobileC)
 		{
-			if (week == -1)
+			if (week == -1 && icon.animation.curAnim != null)
 				icon.animation.curAnim.curFrame = 0;
 			var centerX = FlxG.width/2;
 			noZone = new TouchZone(centerX+130, text.y + 150, 160, 90, FlxColor.RED);

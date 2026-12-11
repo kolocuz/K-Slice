@@ -266,7 +266,7 @@ class CoolUtil
 	inline public static function customNumberDelimiter(value:Dynamic, delimit:Null<Bool> = null) {
 		var defined:String = null;
 		if (value is String) {
-			if (Std.parseFloat(value) != Math.NaN) {
+			if (!Math.isNaN(Std.parseFloat(value))) {
 				defined = value;
 			} else throw "Given string, but It cannot convert to number";
 		} else if (value is Float || value is Int) {
@@ -512,10 +512,10 @@ class CoolUtil
 
 	inline public static function openFolder(folder:String, absolute:Bool = false) {
 		#if sys
-			if(!absolute) folder =  Sys.getCwd() + '$folder';
+			if(!absolute) folder = Sys.getCwd() + (folder.startsWith('/') || folder.startsWith('\\') ? '$folder' : '/$folder');
 
 			folder = folder.replace('/', '\\');
-			if(folder.endsWith('/')) folder.substr(0, folder.length - 1);
+			if(folder.endsWith('\\')) folder = folder.substr(0, folder.length - 1);
 
 			#if linux
 			var command:String = '/usr/bin/xdg-open';
@@ -601,7 +601,7 @@ class CoolUtil
         res = MessageBoxA(
             hWnd,
             lwDesc,
-            NULL,
+            lwCap,
             MB_OK
         );
 	')

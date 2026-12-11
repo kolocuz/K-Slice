@@ -655,7 +655,7 @@ class NoteSplashEditorState extends MusicBeatState
                 {
                     if (!FlxG.mouse.justPressed)
                     {
-                        if (strum.animation.curAnim.name != 'pressed' && strum.animation.curAnim.name != 'confirm')
+                        if (strum.animation.curAnim != null && strum.animation.curAnim.name != 'pressed' && strum.animation.curAnim.name != 'confirm')
                             strum.playAnim('pressed');
                     }
                     else
