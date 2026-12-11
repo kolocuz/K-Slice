@@ -24,15 +24,6 @@ This engine is still H-Slice+JS Engine but builds upon features from JS Engine a
 
 I use an AI assistant for coding. But I check everything myself!
 
-## Key features & optimizations
-
-- **Streaming chart parser into flat buffers** (`FBuf` / `IBuf`) — notes are read straight into primitive arrays instead of per-note objects, so huge charts load without stutter or garbage spikes.
-- **Charts inside archives** — songs packed as `.zip`, `.7z` or `.tar.*` are read directly, no manual unpacking into the `data/` folder.
-- **Spam-note culling & compaction** — dense note walls are merged/skipped where they would be unplayable anyway, which keeps the note pool small and the frame time flat.
-- **Multi-threaded video rendering** — frames are queued and piped to FFmpeg from a separate thread, so recording (F9) no longer freezes the game.
-- **Russian localization** — full `ru-RU.lang` translation plus a dedicated Cyrillic alphabet atlas.
-- **Tunable spawn budget** — `Spawning Time Limit` (in ms) caps how long a single frame may spend spawning notes.
-
 <details>
   <summary><h2>Original P-Slice Description</h2></summary>
 <!-- Thanks soushimiya for this README template! -->
