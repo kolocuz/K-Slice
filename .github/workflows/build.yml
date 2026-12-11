@@ -74,6 +74,14 @@ jobs:
           restore-keys: |
             ${{ inputs.cacheLibrariesPath }}
 
+      - name: Relink local libs for current OS
+        shell: bash
+        run: |
+          haxelib dev flixel libs/flixel
+          haxelib dev flxanimate libs/flxanimate
+          haxelib dev funkin.vis libs/funkin.vis
+          haxelib dev grig.audio libs/grig.audio
+
       - name: Restore existing build cache (fast only)
         if: inputs.buildMode == 'fast'
         uses: actions/cache@v4

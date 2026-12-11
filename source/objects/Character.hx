@@ -4,12 +4,8 @@ import backend.animation.PsychAnimationController;
 
 import flixel.util.FlxSort;
 
-import openfl.utils.AssetType;
 import openfl.utils.Assets;
 import haxe.Json;
-
-import backend.Song;
-import mikolka.stages.objects.TankmenBG;
 
 typedef CharacterFile = {
 	var animations:Array<AnimArray>;
@@ -294,8 +290,18 @@ class Character extends FlxSprite
 		}
 
 		anim = getAnimationName();
-		if(isAnimationFinished() && hasAnimation('$anim-loop'))
-			playAnim('$anim-loop');
+		if(isAnimationFinished())
+		{
+			// Resolve the '$anim-loop' variant once per animation name instead of interpolating a string every frame
+			if(_loopCheckAnim != anim)
+			{
+				_loopCheckAnim = anim;
+				var loopAnim:String = '$anim-loop';
+				_loopCheckResult = hasAnimation(loopAnim) ? loopAnim : '';
+			}
+			if(_loopCheckResult.length > 0)
+				playAnim(_loopCheckResult);
+		}
 
 		super.update(elapsed);
 	}
@@ -306,6 +312,8 @@ class Character extends FlxSprite
 	}
 
 	var _lastPlayedAnimation:String;
+	var _loopCheckAnim:String;
+	var _loopCheckResult:String = '';
 	inline public function getAnimationName():String
 	{
 		return _lastPlayedAnimation;

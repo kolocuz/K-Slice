@@ -61,6 +61,36 @@ class NativeFileSystem
 		return null;
 	}
 
+	// Loads a given file as raw bytes. Returns null if it doesn't exist
+	public static function getBytes(path:String):Null<haxe.io.Bytes>
+	{
+		var isModded = path.startsWith("mods");
+
+		#if OPENFL_LOOKUP
+		if (!isModded)
+		{
+			try
+			{
+				var data = Assets.getBytes(path);
+				if (data != null)
+					return haxe.io.Bytes.ofData(data.getData());
+			}
+			catch (e:Dynamic) {}
+		}
+		#end
+
+		#if NATIVE_LOOKUP
+		#if OPENFL_LOOKUP
+		if (!isModded)
+			return null;
+		#end
+		var sys_path = getPathLike(path);
+		if (sys_path != null && FileSystem.exists(sys_path))
+			return sys.io.File.getBytes(sys_path);
+		#end
+		return null;
+	}
+
 	// Loads a given bitmap. Returns null if it doesn't exist
 	public static function getBitmap(path:String):Null<BitmapData>
 	{
@@ -166,8 +196,10 @@ class NativeFileSystem
 			var list = _getAssetsList();
 			if (list.contains(path))
 				return true;
-			var isDir = list.filter(folder -> folder.startsWith(path)).length > 0;
-			return isDir;
+			for (folder in list)
+				if (folder.startsWith(path))
+					return true;
+			return false;
 		}
 		#end
 
@@ -199,17 +231,20 @@ class NativeFileSystem
 			if (!directory.endsWith("/"))
 				directory += '/';
 			var list = _getAssetsList();
-			for (dir in list.filter(folder -> folder.startsWith(directory)))
+			for (folder in list)
 			{
-				@:privateAccess
-				for (library in lime.utils.Assets.libraries.keys())
+				if (folder.startsWith(directory))
 				{
-					if (library != 'default' && Assets.exists('$library:$dir') && (!dirs.contains('$library:$dir') || !dirs.contains(dir)))
-						dirs.push('$library:$dir');
-					else if (Assets.exists(dir) && !dirs.contains(dir))
+					@:privateAccess
+					for (library in lime.utils.Assets.libraries.keys())
 					{
-						var parts = dir.split("/");
-						dirs.push(parts.pop());
+						if (library != 'default' && Assets.exists('$library:$folder') && (!dirs.contains('$library:$folder') || !dirs.contains(folder)))
+							dirs.push('$library:$folder');
+						else if (Assets.exists(folder) && !dirs.contains(folder))
+						{
+							var parts = folder.split("/");
+							dirs.push(parts.pop());
+						}
 					}
 				}
 			}
@@ -258,7 +293,12 @@ class NativeFileSystem
 		if (!result && !isModded)
 		{
 			var list = _getAssetsList();
-			result = list.filter(folder -> folder.startsWith(directory) && folder != directory).length > 0;
+			for (folder in list)
+				if (folder.startsWith(directory) && folder != directory)
+				{
+					result = true;
+					break;
+				}
 		}
 		#end
 

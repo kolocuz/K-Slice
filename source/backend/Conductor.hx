@@ -25,10 +25,17 @@ class Conductor
 
 	public static var bpmChangeMap:Array<BPMChangeEvent> = [];
 
+	// OPTIMIZATION: Binary search cache for O(log n) BPM lookup instead of O(n)
+	static var _lastBPMIndex:Int = 0;
+	static var _lastBPMTime:Float = -1;
+	static var _cachedBPMEvent:BPMChangeEvent;
+
 	static var judgeData:Array<Rating> = [];
 	public static function judgeNote(arr:Array<Rating>, diff:Float=0):Rating // die
 	{
 		judgeData = arr;
+		if (judgeData.length == 0)
+			return null;
 		for(i in 0...judgeData.length-1) //skips last window (Shit)
 			if (diff <= judgeData[i].hitWindow)
 				return judgeData[i];
@@ -42,20 +49,69 @@ class Conductor
 		return lastChangeEvent.stepCrochet*4;
 	}
 
-	public static function getBPMFromSeconds(time:Float){
-		lastChangeEvent = {
-			stepTime: 0,
-			songTime: 0,
-			bpm: bpm,
-			stepCrochet: stepCrochet
-		}
-		for (i in 0...Conductor.bpmChangeMap.length)
-		{
-			if (time >= Conductor.bpmChangeMap[i].songTime)
-				lastChangeEvent = Conductor.bpmChangeMap[i];
+	/**
+	 * OPTIMIZED: Binary search for BPM change event at given time.
+	 * O(log n) instead of O(n) linear search.
+	 * Caches last result for sequential access patterns (common in gameplay).
+	 */
+	public static function getBPMFromSeconds(time:Float):BPMChangeEvent
+	{
+		var map = bpmChangeMap;
+		if (map.length == 0) {
+			if (_cachedBPMEvent == null) {
+				_cachedBPMEvent = {
+					stepTime: 0,
+					songTime: 0,
+					bpm: bpm,
+					stepCrochet: stepCrochet
+				};
+			}
+			return _cachedBPMEvent;
 		}
 
-		return lastChangeEvent;
+		// Time is before the first BPM change: return the initial BPM event
+		if (time < map[0].songTime) {
+			if (_cachedBPMEvent == null) {
+				_cachedBPMEvent = {
+					stepTime: 0,
+					songTime: 0,
+					bpm: bpm,
+					stepCrochet: stepCrochet
+				};
+			}
+			return _cachedBPMEvent;
+		}
+
+		// Fast path: time is same or increasing sequentially (common in update loop)
+		if (time >= _lastBPMTime) {
+			var idx = _lastBPMIndex;
+			// Scan forward from last position
+			while (idx + 1 < map.length && time >= map[idx + 1].songTime) {
+				idx++;
+			}
+			_lastBPMIndex = idx;
+			_lastBPMTime = time;
+			return map[idx];
+		}
+
+		// Binary search for arbitrary time access
+		var low = 0;
+		var high = map.length - 1;
+		var result = map[0];
+
+		while (low <= high) {
+			var mid = (low + high) >> 1;
+			if (time >= map[mid].songTime) {
+				result = map[mid];
+				low = mid + 1;
+			} else {
+				high = mid - 1;
+			}
+		}
+
+		_lastBPMIndex = low > 0 ? low - 1 : 0;
+		_lastBPMTime = time;
+		return result;
 	}
 
 	public static function getBPMFromStep(step:Float){
@@ -107,6 +163,11 @@ class Conductor
 	{
 		bpmChangeMap = [];
 
+		// OPTIMIZATION: Reset BPM lookup cache when map is rebuilt
+		_lastBPMIndex = 0;
+		_lastBPMTime = -1;
+		_cachedBPMEvent = null;
+
 		curBPM = song.bpm;
 		totalSteps = 0;
 		totalPos = 0;
@@ -148,6 +209,7 @@ class Conductor
 		bpm = newBPM;
 		crochet = calculateCrochet(bpm);
 		stepCrochet = crochet / 4;
+		_cachedBPMEvent = null; // bpm/stepCrochet changed, cached initial event is stale
 		if (ClientPrefs.data.holdSplashAlpha != 0) {
 			SustainSplash.frameRate = Math.floor(24 / 100 * bpm);
 		}

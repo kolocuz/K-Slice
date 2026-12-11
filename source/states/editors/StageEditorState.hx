@@ -1285,7 +1285,7 @@ class StageEditorState extends MusicBeatState implements PsychUIEventHandler.Psy
 			displayY -= char.positionArray[1];
 		}
 
-		posTxt.text = 'X: $displayX\nY: $displayY';
+		posTxt.text = Language.getPhrase('x_label', 'X:') + ' $displayX\n' + Language.getPhrase('y_label', 'Y:') + ' $displayY';
 		posTxt.visible = true;
 
 		var selected = getSelected();
@@ -1295,7 +1295,7 @@ class StageEditorState extends MusicBeatState implements PsychUIEventHandler.Psy
 		// Texts/Input Texts
 		colorInputText.text = selected.color;
 		nameInputText.text = selected.name;
-		imgTxt.text = 'Image: ' + selected.image;
+		imgTxt.text = Language.getPhrase('image_label', 'Image:') + ' ' + selected.image;
 
 		// Steppers
 		if (selected.type != 'square')
@@ -1638,7 +1638,7 @@ class StageEditorState extends MusicBeatState implements PsychUIEventHandler.Psy
 						stageJson.opponent[0] = displayX = spr.x - char.positionArray[0];
 						stageJson.opponent[1] = displayY = spr.y - char.positionArray[1];
 				}
-				posTxt.text = 'X: $displayX\nY: $displayY';
+				posTxt.text = Language.getPhrase('x_label', 'X:') + ' $displayX\n' + Language.getPhrase('y_label', 'Y:') + ' $displayY';
 			}
 		}
 	}
@@ -1883,7 +1883,7 @@ class StageEditorState extends MusicBeatState implements PsychUIEventHandler.Psy
 				selected.sprite.x = Math.round(FlxG.camera.scroll.x + FlxG.width / 2 - selected.sprite.width / 2);
 				selected.sprite.y = Math.round(FlxG.camera.scroll.y + FlxG.height / 2 - selected.sprite.height / 2);
 				posTxt.visible = true;
-				posTxt.text = 'X: ${selected.sprite.x}\nY: ${selected.sprite.y}';
+				posTxt.text = Language.getPhrase('x_label', 'X:') + ' ${selected.sprite.x}\n' + Language.getPhrase('y_label', 'Y:') + ' ${selected.sprite.y}';
 			}
 			_makeNewSprite = null;
 		}
@@ -2325,7 +2325,7 @@ class StageEditorAnimationSubstate extends MusicBeatSubstate
 			if (anim == null)
 				return;
 
-			mainAnimTxt.text = 'Main Anim.: ${anim.anim}';
+			mainAnimTxt.text = Language.getPhrase('main_anim_label', 'Main Anim.:') + ' ${anim.anim}';
 			target.firstAnimation = anim.anim;
 		});
 		tab_group.add(mainAnimTxt);

@@ -198,14 +198,14 @@ class EventMetaNote extends MetaNote
 		if(events.length == 1)
 		{
 			var event = events[0];
-			eventText.text = 'Event: ${event[0]} ($myTime ms)\nValue 1: ${event[1]}\nValue 2: ${event[2]}';
+			eventText.text = Language.getPhrase('event_label', 'Event:') + ' ${event[0]} ' + Language.getPhrase('event_time', '($myTime ms)') + '\nValue 1: ${event[1]}\nValue 2: ${event[2]}';
 		}
 		else if(events.length > 1)
 		{
 			var eventNames:Array<String> = [for (event in events) event[0]];
-			eventText.text = '${events.length} Events ($myTime ms):\n${eventNames.join(', ')}';
+			eventText.text = '${events.length} ' + Language.getPhrase('events_label', 'Events') + ' ' + Language.getPhrase('event_time', '($myTime ms)') + ':\n${eventNames.join(', ')}';
 		}
-		else eventText.text = 'ERROR FAILSAFE';
+		else eventText.text = Language.getPhrase('error_failsafe', 'ERROR FAILSAFE');
 	}
 
 	override function destroy()

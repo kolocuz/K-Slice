@@ -3,14 +3,6 @@ package mikolka.vslice.freeplay.backcards;
 #if HSCRIPT_ALLOWED
 import mikolka.vslice.components.crash.UserErrorSubstate;
 import mikolka.vslice.freeplay.FreeplayState.ExitMoverData;
-import mikolka.compatibility.freeplay.FreeplayHelpers;
-import mikolka.compatibility.VsliceOptions;
-import mikolka.vslice.freeplay.pslice.FreeplayColorTweener;
-import flixel.FlxSprite;
-import flixel.tweens.FlxEase;
-import flixel.tweens.FlxTween;
-import flixel.util.FlxSpriteUtil;
-import openfl.display.BlendMode;
 import psychlua.HScript;
 import crowplexus.iris.Iris;
 import crowplexus.hscript.Expr.Error as IrisError;

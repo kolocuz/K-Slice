@@ -75,7 +75,7 @@ class NoteSplashEditorState extends MusicBeatState
 
         var tipText:FlxText = new FlxText();
         tipText.setFormat(null, 32);
-        tipText.text = 'Press $buttonF1 for Help';
+        tipText.text = Language.getPhrase('press_f1_help', 'Press $buttonF1 for Help');
         tipText.setPosition(properUI.x - properUI.width - 60, UI.y);
         add(tipText);
 
@@ -113,7 +113,7 @@ class NoteSplashEditorState extends MusicBeatState
 
         curText = new FlxText();
         curText.setFormat(null, 24, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
-        curText.text = 'Copied Offsets: [0, 0]\nCurrent Animation: NONE';
+        curText.text = Language.getPhrase('copied_offsets', 'Copied Offsets: ') + '[0, 0]\n' + Language.getPhrase('current_animation', 'Current Animation: NONE');
         curText.y = FlxG.height - curText.height;
         curText.x += 5;
         add(curText);

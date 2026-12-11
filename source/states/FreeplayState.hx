@@ -144,7 +144,7 @@ class FreeplayState extends MusicBeatState
 			else
 				Eseq.p('Loading Weeklist (${i+1}/${WeekData.weeksList.length})');
 		}
-		Sys.print("\n");
+		Eseq.nl();
 		Mods.loadTopMod();
 
 		allSongs = songs.copy();
@@ -380,6 +380,8 @@ class FreeplayState extends MusicBeatState
 
 	var stopMusicPlay = false;
 	var ratingFormat:String;
+	var _shownScore:Float = Math.NaN;
+	var _shownRating:Float = Math.NaN;
 	var ratingSplit:Array<String> = [];
 	var shiftMult = 1;
 
@@ -410,7 +412,7 @@ class FreeplayState extends MusicBeatState
 
 				Eseq.p('Loading Songs - $curr / $total - $prog %');
 				
-				loadingText.text = 'Loading Songs...\n$curr / $total - $prog %';
+				loadingText.text = Language.getPhrase('loading_songs', 'Loading Songs...\n{1} / {2} - {3} %', [curr, total, prog]);
 				loadingText.screenCenter();
 
 				stampTime = Timer.stamp();
@@ -452,14 +454,20 @@ class FreeplayState extends MusicBeatState
 		// while(ratingSplit[1].length < 2) //Less than 2 decimals in it, add decimals then
 		// 	ratingSplit[1] += '0';
 
-		ratingFormat = CoolUtil.floatToStringPrecision(lerpRating * 100, 2);
 		shiftMult = FlxG.keys.pressed.SHIFT ? 3 : 1;
 
 		if (!player.playingMusic)
 		{
-			scoreText.text = Language.getPhrase('personal_best', 'PERSONAL BEST: {1} ({2}%)', [
-				ClientPrefs.data.numberFormat ? CoolUtil.formatMoney(lerpScore) : lerpScore, ratingFormat
-			]);
+			// Rebuild the label only when the lerped values actually moved
+			if (lerpScore != _shownScore || lerpRating != _shownRating)
+			{
+				_shownScore = lerpScore;
+				_shownRating = lerpRating;
+				ratingFormat = CoolUtil.floatToStringPrecision(lerpRating * 100, 2);
+				scoreText.text = Language.getPhrase('personal_best', 'PERSONAL BEST: {1} ({2}%)', [
+					ClientPrefs.data.numberFormat ? CoolUtil.formatMoney(lerpScore) : lerpScore, ratingFormat
+				]);
+			}
 			positionHighscore();
 
 			if(FlxG.stage.focus != songSearchText)
@@ -572,7 +580,7 @@ class FreeplayState extends MusicBeatState
 					if(errorStr.contains('There is no TEXT asset with an ID of')) errorStr = 'Missing file: ' + errorStr.substring(errorStr.indexOf(songLowercase), errorStr.length-1); //Missing chart
 					else errorStr += '\n\n' + e.stack;
 	
-					missingText.text = 'ERROR WHILE LOADING CHART:\n$errorStr';
+					missingText.text = Language.getPhrase('error_loading_chart', 'ERROR WHILE LOADING CHART:\n{1}', [errorStr]);
 					missingText.screenCenter(Y);
 					missingText.visible = true;
 					missingTextBG.visible = true;
@@ -662,7 +670,7 @@ class FreeplayState extends MusicBeatState
 					MemoryUtil.collect(true);
 					MemoryUtil.disable();
 				}
-				Song.loadFromJson(poop, false, songLowercase);
+				Song.loadFromJson(poop, true, songLowercase);
 				PlayState.isStoryMode = false;
 				PlayState.storyDifficulty = curDifficulty;
 
@@ -680,7 +688,7 @@ class FreeplayState extends MusicBeatState
 				if(errorStr.contains('There is no TEXT asset with an ID of')) errorStr = 'Missing file: ' + errorStr.substring(errorStr.indexOf(songLowercase), errorStr.length-1); //Missing chart
 				else errorStr += '\n\n' + e.stack;
 
-				missingText.text = 'ERROR WHILE LOADING CHART:\n$errorStr';
+				missingText.text = Language.getPhrase('error_loading_chart', 'ERROR WHILE LOADING CHART:\n{1}', [errorStr]);
 				missingText.screenCenter(Y);
 				missingText.visible = true;
 				missingTextBG.visible = true;

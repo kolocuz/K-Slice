@@ -214,7 +214,7 @@ class FunkinPreloader extends FlxBasePreloader
 
 		progressLeftText.selectable = false;
 		progressLeftText.width = this._width - BAR_PADDING * 2;
-		progressLeftText.text = 'Downloading assets...';
+		progressLeftText.text = backend.Language.getPhrase('downloading_assets', 'Downloading assets...');
 		progressLeftText.x = BAR_PADDING;
 		progressLeftText.y = this._height - BAR_PADDING - BAR_HEIGHT - 290;
 		// progressLeftText.shader = new VFDOverlay();

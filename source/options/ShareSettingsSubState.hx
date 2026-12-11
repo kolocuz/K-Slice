@@ -1,7 +1,6 @@
 package options;
 
 import lime.system.Clipboard;
-import mikolka.vslice.components.crash.UserErrorSubstate;
 import states.editors.content.FileDialogHandler;
 import states.editors.content.PsychJsonPrinter;
 import haxe.Json;

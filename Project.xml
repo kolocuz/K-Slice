@@ -11,7 +11,7 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 	<!--Switch Export with Unique ApplicationID and Icon-->
 	<set name="APP_ID" value="0x0100f6c013bbc000" />
 	<meta build-number="331"/>
-	<config type="android" gradle-version="8.10.2" gradle-plugin="8.8.0" ndkVersion="27.0"  minimum-sdk-version="26" target-sdk-version="35" />
+	<config type="android" gradle-version="8.10.2" gradle-plugin="8.8.0" ndkVersion="26.1.10909125"  minimum-sdk-version="26" target-sdk-version="35" />
 
 	<!-- NOTE TO SELF: DISABLE THIS IF ISSUES ARE FOUND -->
 	<haxedef name="LINC_LUA_RELATIVE_DYNAMIC_LIB"/> <!-- stable luas PUT AFTER FIRST LINE WITH APP NAME AND ETC -->
@@ -64,7 +64,7 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 
 	<!-- Other stuff -->
 	<define name="ACHIEVEMENTS_ALLOWED" />
-	<!-- <define name="TRANSLATIONS_ALLOWED" unless="web" /> -->
+	<define name="TRANSLATIONS_ALLOWED" unless="web" />
 
 	<!-- Allows the game to display a loading screen when loading songs-->
 	<define name="SHOW_LOADING_SCREEN" />
@@ -198,6 +198,7 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 	<haxelib name="flixel-addons" version="3.3.2"/>
 	<haxelib name="hxcpp"/>
 	<haxelib name="extension-haptics" if="mobile"/>
+	<haxelib name="extension-androidtools" if="android"/>
 	<haxelib name="tjson" version="1.4.0"/>
 	<haxelib name="grig.audio" />
 	<haxelib name="funkin.vis" />
@@ -219,13 +220,16 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 
 	<!-- Disable Discord IO Thread -->
 	<haxedef name="DISCORD_DISABLE_IO_THREAD" if="hxdiscord_rpc" />
-	<haxedef name="NO_PRECOMPILED_HEADERS" if="linux" />
+	<haxedef name="NO_PRECOMPILED_HEADERS" />
 
 	<section if="debug">
 		<!-- These defines are mostly for testing (aren't required to be used) -->
-		<haxelib name="hxcpp-debug-server" />
+		<!-- Not installed locally and lib.haxe.org is unreachable from this machine.
+		     The game's HScript classes come from hscript-iris (crowplexus.hscript), not from `hscript`.
+		     Uncomment again once these two libraries are installed. -->
+		<!-- <haxelib name="hxcpp-debug-server" /> -->
 		<!-- <haxelib name="flixel-studio" /> -->
-		<haxelib name="hscript"/>
+		<!-- <haxelib name="hscript"/> -->
 	</section>
 	
 	<define name="x86_BUILD" if="32bits" />
@@ -278,13 +282,14 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 	<define name="SHUT_UP_LINC_LUAJIT" />
 
 	<!--Used for crash handler-->
-	<section if="cpp">
-		<haxedef name="HXCPP_CHECK_POINTER" />
-		<!-- <haxedef name="HXCPP_GC_MOVING" unless="HXCPP_TRACY_MEMORY"/> -->
-		<haxedef name="HXCPP_STACK_LINE" />
-		<haxedef name="HXCPP_STACK_TRACE" />
-		<haxedef name="HXCPP_CATCH_SEGV" />
-	</section>
+        <section if="cpp">
+            <haxedef name="HXCPP_CHECK_POINTER" unless="release" />
+            <!-- <haxedef name="HXCPP_GC_MOVING" unless="HXCPP_TRACY_MEMORY"/> -->
+            <haxedef name="HXCPP_STACK_LINE" unless="release" />
+            <haxedef name="HXCPP_STACK_TRACE" unless="release" />
+            <haxedef name="HXCPP_CATCH_SEGV" />
+        </section>
+
 	<section if="ios">
 		<!-- Compile for ARM (hopefully should fix the sim screaming about libs)-->
 		<haxedef name="HXCPP_ARM64" />
@@ -296,11 +301,32 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 	<!-- for lime to not recompile asset cache on every build-->
 	<haxedef name='lime_disable_assets_version' />	
 	<!--Disable deprecated warnings-->
-	<haxedef name='no_ssl' if="hl" />
+	<haxedef name='no_ssl' if="hl" />	
 
 	<!-- Haxe 4.3.0+: Enable pretty syntax errors and stuff. -->
 	<!-- pretty (haxeflixel default), indent, classic (haxe compiler default) -->
 	<haxedef name="message.reporting" value="pretty" />
+
+	<!-- ==================== RELEASE BUILD OPTIMIZATIONS ==================== -->
+	<!-- NOTE: hxcpp already compiles with -O2 for any non-debug build
+	     (see haxelib/hxcpp/git/toolchain/msvc-toolchain.xml: "-O2" unless="debug"),
+	     so no define is needed for basic optimization.
+	     The defines below are the ones hxcpp actually reads. -->
+	<section unless="debug">
+		<!-- Real link-time optimization for MSVC: adds -GL to the compiler
+		     and -LTCG to the linker (whole-program optimization + dead code
+		     removal at link time). Slower to build, faster and smaller binary. -->
+		<haxedef name="HXCPP_OPTIMIZE_LINK" if="desktop release" />
+
+		<!-- Pass -Zc:inline (removes unreferenced inline functions/COMDAT).
+		     hxcpp silently skips this if HXCPP_OPTIMIZE_LINK is set. -->
+		<haxedef name="HXCPP_FAST_LINK" />
+
+		<!-- NOTE: DCE is intentionally left at Haxe's default ("std").
+		     "--dce full" strips reflected classes/symbols used by Lua, HScript and
+		     mod loading, which would break scripting. Do not raise it. -->
+	</section>
+
 
 	<!-- Do whatever you want I'm tired uninstall and install everytime -->
 	<certificate path="hslice.keystore" password="hslice" alias="hslice" alias-password="hslice" if="android" unless="debug" />
@@ -335,9 +361,9 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 
 			<assets path='art/desktop/iconOG.png' rename='icon.png' if="linux" />
 			<icon path="art/desktop/icon16.png" size='16'/>
-			<icon path="art/desktop//icon32.png" size='32'/>
-			<icon path="art/desktop//icon64.png" size='64'/>
-			<icon path="art/desktop//iconOG.png" />
+			<icon path="art/desktop/icon32.png" size='32'/>
+			<icon path="art/desktop/icon64.png" size='64'/>
+			<icon path="art/desktop/iconOG.png" />
 		</section>
 	</section>
 

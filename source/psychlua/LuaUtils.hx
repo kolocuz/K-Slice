@@ -1,7 +1,6 @@
 package psychlua;
 
 import flixel.FlxState;
-import backend.WeekData;
 import objects.Character;
 
 import openfl.display.BlendMode;
@@ -42,8 +41,9 @@ class LuaUtils
 
 	public static function setVarInArray(instance:Dynamic, variable:String, value:Dynamic, allowMaps:Bool = false):Any
 	{
-		var splitProps:Array<String> = variable.split('[');
-		if(splitProps.length > 1)
+		// Fast path: avoid allocating an array for the common "plainName" case.
+		var splitProps:Array<String> = variable.indexOf('[') == -1 ? null : variable.split('[');
+		if(splitProps != null)
 		{
 			var target:Dynamic = null;
 			if(MusicBeatState.getVariables().exists(splitProps[0]))
@@ -82,8 +82,9 @@ class LuaUtils
 	}
 	public static function getVarInArray(instance:Dynamic, variable:String, allowMaps:Bool = false):Any
 	{
-		var splitProps:Array<String> = variable.split('[');
-		if(splitProps.length > 1)
+		// Fast path: avoid allocating an array for the common "plainName" case.
+		var splitProps:Array<String> = variable.indexOf('[') == -1 ? null : variable.split('[');
+		if(splitProps != null)
 		{
 			var target:Dynamic = null;
 			if(MusicBeatState.getVariables().exists(splitProps[0]))

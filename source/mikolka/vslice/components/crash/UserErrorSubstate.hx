@@ -79,13 +79,13 @@ class UserErrorSubstate extends MusicBeatSubstate
 							regex.match(classname);
 							line.push("CLS:" + regex.matched(0) + ":" + method + "()");
 						default:
-							#if sys Sys.println #else trace #end (stackItem);
+							#if sys Logger.println #else trace #end (stackItem);
 					}
 					line.push("Line:" + pos_line);
 					errMsg.push(line);
 					errExtended.push('In file ${file}: ${line.join("  ")}');
 				default:
-					#if sys Sys.println #else trace #end (stackItem);
+					#if sys Logger.println #else trace #end (stackItem);
 			}
 		}
 		return {

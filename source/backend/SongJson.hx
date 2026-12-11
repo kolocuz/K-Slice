@@ -78,7 +78,7 @@ class SongJson {
 					invalidChar();
 			}
 		}
-		if (log) Sys.print("\n");
+		if (log) Eseq.nl();
 		return result;
 	}
 	
@@ -102,8 +102,8 @@ class SongJson {
 
 	function parseRec():Dynamic {
 		while (true) {
-			if(obj[objLayer + 1] != null) obj[objLayer + 1] == null;
-			if(arr[arrLayer + 1] != null) arr[arrLayer + 1] == null;
+			if(obj[objLayer + 1] != null) obj[objLayer + 1] = null;
+			if(arr[arrLayer + 1] != null) arr[arrLayer + 1] = null;
 			c = nextChar();
 			if (skipMode) {
 				showProgress();

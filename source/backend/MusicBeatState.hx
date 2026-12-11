@@ -192,8 +192,14 @@ class MusicBeatState extends FlxState
 		}
 
 		updateMaxSteps = updateCount;
-		if(FlxG.save.data != null) FlxG.save.data.fullscreen = FlxG.fullscreen;
-		stagesFunc( stage -> stage.update(elapsed) );
+		if(FlxG.save.data != null && FlxG.save.data.fullscreen != FlxG.fullscreen)
+			FlxG.save.data.fullscreen = FlxG.fullscreen;
+
+		// Inlined stagesFunc: avoids allocating a capturing closure on every frame of every state
+		for (stage in stages)
+			if(stage != null && stage.exists && stage.active)
+				stage.update(elapsed);
+
 		super.update(elapsed);
 	}
 
