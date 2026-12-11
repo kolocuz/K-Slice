@@ -1,0 +1,16 @@
+[submodule "libs/flixel"]
+	path = libs/flixel
+	url = https://github.com/kolocuz/p-slice-1.0-flixel.git
+	branch = kslice
+[submodule "libs/flxanimate"]
+	path = libs/flxanimate
+	url = https://github.com/kolocuz/FlxAnimate.git
+	branch = kslice
+[submodule "libs/funkin.vis"]
+	path = libs/funkin.vis
+	url = https://github.com/kolocuz/funkVis.git
+	branch = kslice
+[submodule "libs/grig.audio"]
+	path = libs/grig.audio
+	url = https://github.com/kolocuz/grig.audio.git
+	branch = kslice
