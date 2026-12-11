@@ -84,9 +84,6 @@ jobs:
           haxelib dev funkin.vis libs/funkin.vis
           haxelib dev grig.audio libs/grig.audio
 
-      - name: Install extension-androidtools
-        if: inputs.exportPath == 'android'
-        run: haxelib install extension-androidtools
 
       - name: Restore existing build cache (fast only)
         if: inputs.buildMode == 'fast'
