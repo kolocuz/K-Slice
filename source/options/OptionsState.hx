@@ -1,6 +1,5 @@
 package options;
 
-import mikolka.funkin.custom.mobile.MobileScaleMode;
 import mikolka.vslice.components.crash.UserErrorSubstate;
 import backend.StageData;
 import flixel.FlxObject;
@@ -25,6 +24,7 @@ class OptionsState extends MusicBeatState
 		'Visuals',
 		'Gameplay',
 		'P-Slice Options',
+		#if TRANSLATIONS_ALLOWED 'Language', #end
 		#if (TOUCH_CONTROLS_ALLOWED || mobile) 'Mobile Options', #end
 		'Export & Import Settings'
 	];
@@ -74,6 +74,10 @@ class OptionsState extends MusicBeatState
 				MusicBeatState.switchState(new options.NoteOffsetState());
 			case 'P-Slice Options':
 				openSubState(new BaseGameSubState());
+			#if TRANSLATIONS_ALLOWED
+			case 'Language':
+				openSubState(new options.LanguageSubState());
+			#end
 			#if (TOUCH_CONTROLS_ALLOWED || mobile)
 			case 'Mobile Options':
 				openSubState(new mobile.options.MobileOptionsSubState());
@@ -228,9 +232,18 @@ class OptionsState extends MusicBeatState
 			exiting = false;
 			if(onPlayState)
 			{
-				StageData.loadDirectory(PlayState.SONG);
-				LoadingState.loadAndSwitchState(new PlayState());
-				FlxG.sound.music.volume = 0;
+				// Instant return: notes are still in memory for the same chart
+				if (PlayState.unspawnNotes.length > 0 && PlayState.loadedSong == backend.Song.chartPath)
+				{
+					FlxG.sound.music.volume = 0;
+					FlxG.switchState(new PlayState());
+				}
+				else
+				{
+					StageData.loadDirectory(PlayState.SONG);
+					LoadingState.loadAndSwitchState(new PlayState());
+					FlxG.sound.music.volume = 0;
+				}
 			}
 			else MusicBeatState.switchState(new MainMenuState());
 		}

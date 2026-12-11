@@ -141,9 +141,11 @@ class SongCapsuleGroup extends FlxTypedGroup<SongMenuItem> {
 	 * @return 
 	 */
 	function findSongItems(songData:Array<FreeplaySongData>):Map<FreeplaySongData,Null<SongMenuItem>> {
+		var wanted = new Map<FreeplaySongData,Bool>();
+		for (d in songData) wanted.set(d, true);
 		var foundSongItem = new Map<FreeplaySongData,Null<SongMenuItem>>();
 		forEachDead(tomb ->{
-			if(songData.contains(tomb.songData) && !foundSongItem.exists(tomb.songData)){
+			if(wanted.exists(tomb.songData) && !foundSongItem.exists(tomb.songData)){
 				tomb.revive();
 				foundSongItem.set(tomb.songData,tomb);
 			}

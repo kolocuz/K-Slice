@@ -38,6 +38,24 @@ class Logger {
     
     public static var logType(default, null) = 1;
 
+    /**
+     * False once stdout proved unusable. A windowed cpp build launched without a
+     * console (double click, launcher) has an invalid stdout handle, and hxcpp
+     * throws `[file_flush,stdout]` on the first flush. Logging must never crash
+     * the game, so console output simply turns itself off.
+     */
+    public static var consoleAvailable:Bool = true;
+
+    public static function print(v:Dynamic):Void {
+        if (!consoleAvailable) return;
+        try Sys.print(v) catch (e:Dynamic) consoleAvailable = false;
+    }
+
+    public static function println(v:Dynamic):Void {
+        if (!consoleAvailable) return;
+        try Sys.println(v) catch (e:Dynamic) consoleAvailable = false;
+    }
+
     public static function updateLogType() {
         logType = switch (VsliceOptions.LOGGING) {
             case "Console & File": 3;
@@ -45,13 +63,13 @@ class Logger {
             case "Console": 1;
             case _: 0;
         }
-        Sys.println('Updated Logging Type: ${VsliceOptions.LOGGING}');
+        println('Updated Logging Type: ${VsliceOptions.LOGGING}');
     }
 
     private static function log(v:Dynamic, ?infos:PosInfos):Void {
         if (logType == 0) return;
         var str = Log.formatOutput(v,infos);
-        if (logType & 1 > 0) Sys.println(str);
+        if (logType & 1 > 0) println(str);
         if (logType & 2 > 0) {
             if (file != null) {
                 file.writeString(str+"\n");

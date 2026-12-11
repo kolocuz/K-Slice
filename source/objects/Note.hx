@@ -1,11 +1,11 @@
 package objects;
 
-import flixel.math.FlxAngle;
 import haxe.ds.Vector;
 import flixel.animation.FlxAnimationController;
+import flixel.graphics.frames.FlxFrame.FlxFrameAngle;
+import flixel.graphics.frames.FlxFrame.FlxFrameType;
 import flixel.graphics.frames.FlxFramesCollection;
 import flixel.graphics.FlxGraphic;
-import backend.animation.PsychAnimationController;
 import backend.NoteTypesConfig;
 
 import shaders.RGBPalette;
@@ -142,6 +142,10 @@ class Note extends FlxSprite
 
 	public static final SUSTAIN_SIZE:Int = 44;
 	public static final DEFAULT_NOTE_SKIN:String = 'noteSkins/NOTE_assets';
+
+	// Caching for sustain note scale/crochet updates to avoid redundant calculations
+	public static var _lastSustainSpeed:Float = -1;
+	public static var _lastSustainCrochet:Float = -1;
 	public static var swagWidth:Float = 160 * 0.7;
 	public static var originalWidth:Float = swagWidth;
 	public static var originalHeight:Float = swagWidth;
@@ -471,13 +475,23 @@ class Note extends FlxSprite
 
 	var songTime:Float = 0;
 	var safeZone:Float = 0;
+
+	/** True while this note is included in NoteGroup's O(1) alive counter. */
+	public var counted:Bool = false;
+	/** Cached index inside NoteGroup.members (validated before use, refreshed after sorts). */
+	public var cachedIndex:Int = -1;
+
 	override function update(elapsed:Float)
 	{
 		if (isBotplay) return;
-		super.update(elapsed);
-
 		songTime = Conductor.songPosition;
 		safeZone = Conductor.safeZoneOffset;
+		if (!inEditor && (strumTime - songTime) > safeZone * 20 + 50) return; // early exit for distant notes
+
+		// FlxSprite.update() drives the frame animation and motion physics. Static arrows
+		// don't need either; only sustains animate, and multi-frame arrows may too.
+		if (isSustainNote || (animation != null && animation.curAnim != null && animation.curAnim.numFrames > 1))
+			super.update(elapsed);
 
 		if (mustPress)
 		{
@@ -513,24 +527,106 @@ class Note extends FlxSprite
 	
 	var angleDir:Float;
 	var angleRad:Float;
+
+	// Cached trig for followStrumNote(). angleDir only changes when a note is
+	// re-assigned to another strum, so cos/sin are computed once per change
+	// instead of for every note on every frame (20 000+ notes per frame).
+	var lastAngleDir:Float = Math.NaN;
+	var cachedCos:Float = 1;
+	var cachedSin:Float = 0;
+
+	/**
+	 * Draws this note into a single known-visible camera.
+	 *
+	 * This does the same work as `FlxSprite.draw()` + `drawComplex()` but skips
+	 * the per-camera loop, the `isOnScreen()` bounds test and the virtual call
+	 * chain. `NoteGroup.draw()` already filters dead/invisible notes, so those
+	 * checks are not repeated here beyond the cheap null/alpha guards.
+	 */
+	public inline function drawToCamera(cam:FlxCamera):Void
+	{
+		if (graphic == null)
+			return;
+
+		if (dirty)
+			calcFrame(useFramePixels);
+
+		final fr = _frame;
+		if (fr == null)
+			return;
+
+		// A fully held sustain gets its whole frame clipped away by clipToStrumNote():
+		// FlxFrame.clipTo() marks that frame as EMPTY and leaves its tileMatrix stale.
+		// FlxSprite.draw() returns early for EMPTY frames - drawing one here would
+		// sample the old atlas rect and paint garbage (the sustain hold artifacts).
+		if (fr.type == FlxFrameType.EMPTY)
+			return;
+
+		// Frame image offset/flips in texture space (cheap: 6 float copies).
+		fr.prepareMatrix(_matrix, FlxFrameAngle.ANGLE_0, checkFlipX(), checkFlipY());
+		_matrix.translate(-origin.x, -origin.y);
+		_matrix.scale(scale.x, scale.y);
+
+		if (angle != 0 && bakedRotationAngle <= 0)
+		{
+			updateTrig();
+			_matrix.rotateWithTrig(_cosAngle, _sinAngle);
+		}
+
+		// Same result as getScreenPosition(cam).subtract(offset).add(origin.x, origin.y),
+		// but written straight into the matrix without touching a temp point twice.
+		_point.set(x - cam.scroll.x * scrollFactor.x - offset.x + origin.x,
+			y - cam.scroll.y * scrollFactor.y - offset.y + origin.y);
+
+		_matrix.translate(_point.x, _point.y);
+
+		if (isPixelPerfectRender(cam))
+		{
+			_matrix.tx = Math.floor(_matrix.tx);
+			_matrix.ty = Math.floor(_matrix.ty);
+		}
+
+		cam.drawPixels(fr, framePixels, _matrix, colorTransform, blend, antialiasing, shader);
+	}
+
 	public function followStrumNote(songSpeed:Float = 1, distance:Float = 0)
 	{
 		if (isSustainNote)
 		{
-			scale.set(0.7, animation != null && animation.curAnim != null && animation.curAnim.name.endsWith('end') ? 0.7 : Conductor.stepCrochet * 0.0105 * songSpeed * sustainScale);
-			if (PlayState.isPixelStage)
+			// Only recalculate scale/hitbox if songSpeed or stepCrochet changed
+			if (songSpeed != Note._lastSustainSpeed || Conductor.stepCrochet != Note._lastSustainCrochet)
 			{
-				scale.x = PlayState.daPixelZoom;
-				scale.y *= PlayState.daPixelZoom * 1.19;
+				scale.set(0.7, animation != null && animation.curAnim != null && animation.curAnim.name.endsWith('end') ? 0.7 : Conductor.stepCrochet * 0.0105 * songSpeed * sustainScale);
+				Note._lastSustainSpeed = songSpeed;
+				Note._lastSustainCrochet = Conductor.stepCrochet;
+				if (PlayState.isPixelStage)
+				{
+					scale.x = PlayState.daPixelZoom;
+					scale.y *= PlayState.daPixelZoom * 1.19;
+				}
+				updateHitbox();
 			}
-
-			updateHitbox();
+			else
+			{
+				// Still update position/angle even if scale is cached
+				if (PlayState.isPixelStage)
+				{
+					scale.x = PlayState.daPixelZoom;
+					scale.y *= PlayState.daPixelZoom * 1.19;
+				}
+			}
 		}
 
 		this.distance = -distance;
 		
 		angleDir = strum.direction + (strum.downScroll ? 180 : 0); // convert direction to degrees
-		angleRad = angleDir * Math.PI / 180;
+		if (angleDir != lastAngleDir)
+		{
+			lastAngleDir = angleDir;
+			angleRad = angleDir * Math.PI / 180;
+			cachedCos = Math.cos(angleRad);
+			cachedSin = Math.sin(angleRad);
+		}
 		if (copyAngle)
 			angle = isSustainNote ? strum.direction - 90 : strum.angle;
 
@@ -539,24 +635,24 @@ class Note extends FlxSprite
 
 		if (copyX)
 		{
-			x = strum.x + offsetX + Math.cos(angleRad) * this.distance;
+			x = strum.x + offsetX + cachedCos * this.distance;
 			if (isSustainNote)
 			{
 				// x -= frameWidth * scale.x - Note.swagWidth * (Math.cos(angleRad) * 0.25 - 0.5);
-				x += height * Math.cos(angleRad) * 0.5;
+				x += height * cachedCos * 0.5;
 			}
 		}
 
 		if (copyY)
 		{
-			y = strum.y + offsetY + Math.sin(angleRad) * this.distance;
+			y = strum.y + offsetY + cachedSin * this.distance;
 			if (isSustainNote)
 			{
 				if(PlayState.isPixelStage)
 				{
 					y -= PlayState.daPixelZoom * 9.5;
 				}
-				y += correctionOffset * Math.sin(angleRad) + (originalHeight - height) * (-Math.sin(angleRad) + 1) * 0.5;
+				y += correctionOffset * cachedSin + (originalHeight - height) * (-cachedSin + 1) * 0.5;
 			}
 		}
 
@@ -582,7 +678,7 @@ class Note extends FlxSprite
 			swagRect.y = -distance / scale.y;
 			swagRect.height = frameHeight - swagRect.y;
 
-			clipRect = swagRect;
+			@:bypassAccessor clipRect = null; clipRect = swagRect;
 		}
 	}
 
@@ -615,6 +711,8 @@ class Note extends FlxSprite
 		noAnimation = noMissAnimation = toBool(target.noteData & (1<<13));	 // noAnim
 		blockHit = toBool(target.noteData & (1<<14));				 		 // blockHit
 		ignoreNote = toBool(target.noteData & (1<<15));				 		 // ignoreNote
+		Note._lastSustainSpeed = -1;
+		Note._lastSustainCrochet = -1;
 		noteData = target.noteData & 3;
 		density = target.density ?? 1;
 		doOppStuff = target.doOppStuff ?? false;

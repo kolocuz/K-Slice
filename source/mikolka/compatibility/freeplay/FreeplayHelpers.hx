@@ -92,7 +92,7 @@ class FreeplayHelpers {
 			}
 			offset += leWeek.songs.length;
 		}
-		Sys.print("\n");
+		Eseq.nl();
 		
         if (!NativeFileSystem.exists('cache'))
         	NativeFileSystem.createDirectory('cache');

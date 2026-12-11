@@ -2,22 +2,15 @@ package mikolka.vslice.ui.title;
 
 import hrk.Eseq;
 import haxe.Timer;
-import backend.WeekData;
 import mikolka.funkin.custom.mobile.MobileScaleMode;
 import mikolka.compatibility.VsliceOptions;
 import flixel.input.keyboard.FlxKey;
-import flixel.graphics.frames.FlxAtlasFrames;
 import flixel.graphics.frames.FlxFrame;
 import flixel.util.FlxDirectionFlags;
-import flixel.group.FlxGroup;
 import flixel.input.gamepad.FlxGamepad;
 import haxe.Json;
-import openfl.Assets;
 import mikolka.vslice.components.crash.Logger;
-import openfl.display.Bitmap;
-import openfl.display.BitmapData;
 import shaders.ColorSwap;
-import mikolka.vslice.components.ScreenshotPlugin;
 #if VIDEOS_ALLOWED
 import mikolka.vslice.ui.title.AttractState;
 #end

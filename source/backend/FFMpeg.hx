@@ -9,6 +9,8 @@ import lime.graphics.Image;
 import flixel.FlxG;
 import lime.ui.Window;
 import sys.FileSystem;
+import sys.thread.Mutex;
+import sys.thread.Thread;
 import options.GameRendererSettingsSubState;
 
 class FFMpeg {
@@ -20,6 +22,14 @@ class FFMpeg {
     var bytes:Bytes;
     var window:Window;
     var buffer:Rectangle;
+
+    // Frame writer thread: keeps the encode pipeline off the main thread
+    var writeQueue:Array<Bytes> = [];
+    var queueMutex:Mutex = new Mutex();
+    var writerThread:Thread;
+    var writerRunning:Bool = false;
+    var framesWritten:Int = 0;
+    static inline var MAX_QUEUE:Int = #if linux 45 #else 15 #end;
 
     public var target = "render_video";
     public var fileName = '';
@@ -102,20 +112,74 @@ class FFMpeg {
 
         buffer = new Rectangle(0, 0, x, y);
         FlxG.autoPause = false;
-        
+
+        writeQueue = [];
+        framesWritten = 0;
+        writerRunning = true;
+        writerThread = Thread.create(writerLoop);
+        FlxG.maxElapsed = 1 / 60;
+
         // ready to render video
         if (!testMode) FlxG.sound.play(Paths.sound('confirmMenu'), ClientPrefs.data.sfxVolume);
     }
 
+    function writerLoop():Void
+    {
+        while (writerRunning || writeQueue.length > 0)
+        {
+            var frame:Bytes = null;
+            queueMutex.acquire();
+            if (writeQueue.length > 0) frame = writeQueue.shift();
+            queueMutex.release();
+
+            if (frame != null)
+            {
+                if (process == null || process.exitCode(false) != null) break;
+                process.stdin.writeBytes(frame, 0, frame.length);
+                framesWritten++;
+            }
+            else Sys.sleep(0.003);
+        }
+
+        try
+        {
+            if (process != null && process.stdin != null) process.stdin.close();
+        }
+        catch (e:Dynamic) {}
+    }
+
+    function enqueueFrame(data:Bytes):Void
+    {
+        var added:Bool = false;
+        while (!added)
+        {
+            queueMutex.acquire();
+            if (writeQueue.length < MAX_QUEUE)
+            {
+                writeQueue.push(data);
+                added = true;
+            }
+            queueMutex.release();
+            if (!added) Sys.sleep(0.002);
+        }
+    }
+
     public function pipeFrame():Void
     {
+        if (process == null) return;
+
         image = window.readPixels();
         bytes = image.getPixels(buffer);
-        process.stdin.write(bytes);
+
+        var copy:Bytes = Bytes.alloc(bytes.length);
+        copy.blit(0, bytes, 0, bytes.length);
+        enqueueFrame(copy);
     }
 
     public function destroy():Void
     {
+        writerRunning = false;
+
         if (process != null){
             if (process.stdin != null)
                 process.stdin.close();

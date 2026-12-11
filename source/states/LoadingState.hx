@@ -79,6 +79,11 @@ class LoadingState extends MusicBeatState
 	var loadingText:FlxText;
 
 	var timePassed:Float;
+
+	// Reused per-frame argument array for the loading screen HScript 'onUpdate' callback
+	var _hscriptUpdateArgs:Array<Dynamic> = [0.0];
+	// Last rendered "Now Loading..." dots, so the text is only rebuilt when it changes
+	var _lastDots:String = null;
 	var shakeFl:Float;
 	var shakeMult:Float = 0;
 	
@@ -210,11 +215,11 @@ class LoadingState extends MusicBeatState
 		#end
 		super.create();
 
-		if (stateChangeDelay <= 0 && checkLoaded())
-		{
-			dontUpdate = true;
-			onLoad();
-		}
+		// NOTE: do NOT call onLoad() immediately here even if everything is cached —
+		// the loading screen must render its UI for at least one frame before
+		// switching, otherwise the player sees a black screen while PlayState
+		// parses the chart in generateSong(). The update() loop below handles
+		// the transition as soon as checkLoaded() reports ready.
 	}
 
 	function addBehindBar(obj:flixel.FlxBasic)
@@ -258,7 +263,11 @@ class LoadingState extends MusicBeatState
 		#if HSCRIPT_ALLOWED
 		if(hscript != null)
 		{
-			if(hscript.exists('onUpdate')) hscript.call('onUpdate', [elapsed]);
+			if(hscript.exists('onUpdate'))
+			{
+				_hscriptUpdateArgs[0] = elapsed;
+				hscript.call('onUpdate', _hscriptUpdateArgs);
+			}
 			return;
 		}
 		#end
@@ -276,7 +285,11 @@ class LoadingState extends MusicBeatState
 			case 2:
 				dots = '...';
 		}
-		loadingText.text = Language.getPhrase('now_loading', 'Now Loading{1}', [dots]);
+		if (dots != _lastDots)
+		{
+			_lastDots = dots;
+			loadingText.text = Language.getPhrase('now_loading', 'Now Loading{1}', [dots]);
+		}
 
 		if (controls.BACK) {
 			if (quitCount < 3) {
@@ -422,7 +435,9 @@ class LoadingState extends MusicBeatState
 		requestedBitmaps.clear();
 		originalBitmapKeys.clear();
 		// trace('we checked if loaded');
-		return (loaded >= loadMax && initialThreadCompleted);
+		// Also wait for any background chart pre-read started by Song.preparseChartAsync,
+		// so we never switch state while a chart file is still being loaded off-thread.
+		return (loaded >= loadMax && initialThreadCompleted && !Song.isPreparsePending());
 	}
 
 	public static function loadNextDirectory()
@@ -482,7 +497,19 @@ class LoadingState extends MusicBeatState
 	static var dontPreloadDefaultVoices:Bool = false;
 	static function _startPool()
 	{
-		threadPool = new FixedThreadPool( ClientPrefs.data.cacheOnCPU ?  #if cpp getCPUThreadsCount() #else 4 #end : 1);
+		// Keep the main thread free for rendering: workers = cores-1, capped at 8.
+		// On a single-core machine this degrades gracefully to 1 worker.
+		var workers = 1;
+		if (ClientPrefs.data.cacheOnCPU)
+		{
+			#if cpp
+			var cores = getCPUThreadsCount();
+			workers = cores > 1 ? Std.int(Math.min(cores - 1, 8)) : 1;
+			#else
+			workers = 4;
+			#end
+		}
+		threadPool = new FixedThreadPool(workers);
 	}
 
 	public static function prepareToSong()
@@ -850,7 +877,7 @@ class LoadingState extends MusicBeatState
 			}
 		}
 		mutex.acquire();
-		Paths.localTrackedAssets.push(file);
+		Paths.localTrackedAssets.set(file, true);
 		mutex.release();
 
 		return Paths.currentTrackedSounds.get(file);

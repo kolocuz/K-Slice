@@ -302,7 +302,9 @@ class Main extends Sprite
 		if(fpsBg != null) fpsBg.visible = ClientPrefs.data.showFPS;
 
 		#if (debug)
-		flixel.addons.studio.FlxStudio.create();
+		// flixel-studio is not installed; its <haxelib> line is commented out in Project.xml.
+		// Uncomment both this call and that haxelib line to get the in-game editor back.
+		// flixel.addons.studio.FlxStudio.create();
 		#end
 
 		#if html5

@@ -288,11 +288,15 @@ class StoryMenuState extends MusicBeatState
 			if (Math.abs(intendedScore - lerpScore) < 10)
 				lerpScore = intendedScore;
 
-			#if LEGACY_PSYCH
-			scoreText.text = 'LEVEL SCORE: ${lerpScore}';
-			#else
-			scoreText.text = Language.getPhrase('week_score', 'LEVEL SCORE: {1}', [lerpScore]);
-			#end
+			if (lerpScore != _lastShownScore)
+			{
+				_lastShownScore = lerpScore;
+				#if LEGACY_PSYCH
+				scoreText.text = 'LEVEL SCORE: ${lerpScore}';
+				#else
+				scoreText.text = Language.getPhrase('week_score', 'LEVEL SCORE: {1}', [lerpScore]);
+				#end
+			}
 		}
 
 		// FlxG.watch.addQuick('font', scoreText.font);
@@ -490,6 +494,7 @@ class StoryMenuState extends MusicBeatState
 	}
 
 	var lerpScore:Float = 49324858;
+	var _lastShownScore:Float = -1;
 	var intendedScore:Float = 0;
 
 	function changeWeek(change:Float = 0, usePrecision:Bool = false):Void

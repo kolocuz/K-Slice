@@ -70,7 +70,7 @@ class CrashState extends FlxState
 		var path = './crash/' + 'HSlice_' + dateNow + '.txt';
 		File.saveContent(path, errMsg + '\n');
 		#end
-		Sys.println(errMsg);
+		Logger.println(errMsg);
 	}
     #end
 	override function update(elapsed:Float)

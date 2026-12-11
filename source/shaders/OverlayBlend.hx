@@ -1,6 +1,5 @@
 package shaders;
 
-import flixel.math.FlxPoint;
 import flixel.system.FlxAssets.FlxShader;
 
 @:keep

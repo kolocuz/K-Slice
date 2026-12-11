@@ -1,6 +1,5 @@
 package psychlua;
 
-import flixel.FlxBasic;
 import objects.Character;
 import psychlua.LuaUtils;
 import psychlua.CustomSubstate;
@@ -29,6 +28,8 @@ class HScript extends Iris
 	public var filePath:String;
 	public var modFolder:String;
 	public var returnValue:Dynamic;
+	// @:structInit class — instantiate via object literal, fields are filled in call().
+	var _callResult:IrisCall = {funName: '', signature: null, returnValue: null};
 
 	#if LUA_ALLOWED
 	public var parentLua:FunkinLua;
@@ -473,15 +474,17 @@ class HScript extends Iris
 	override function call(funcToRun:String, ?args:Array<Dynamic>):IrisCall {
 		if (funcToRun == null || interp == null) return null;
 
-		if (!exists(funcToRun)) {
-			Iris.error('No function named: $funcToRun', this.interp.posInfos());
-			return null;
-		}
-
 		try {
-			var func:Dynamic = interp.variables.get(funcToRun); // function signature
+			var func:Dynamic = interp.variables.get(funcToRun); // single lookup instead of exists()+get()
+			if (func == null) {
+				Iris.error('No function named: $funcToRun', this.interp.posInfos());
+				return null;
+			}
 			final ret = Reflect.callMethod(null, func, args ?? []);
-			return {funName: funcToRun, signature: func, returnValue: ret};
+			_callResult.funName = funcToRun;
+			_callResult.signature = func;
+			_callResult.returnValue = ret;
+			return _callResult;
 		}
 		catch(e:IrisError) {
 			var pos:HScriptInfos = cast this.interp.posInfos();

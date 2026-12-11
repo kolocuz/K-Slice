@@ -2,7 +2,6 @@ package objects;
 
 import mikolka.funkin.custom.mobile.MobileScaleMode;
 import flixel.util.FlxSignal.FlxTypedSignal;
-import flixel.math.FlxRect;
 import flixel.group.FlxGroup.FlxGroup;
 
 

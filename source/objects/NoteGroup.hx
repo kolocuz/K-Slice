@@ -8,6 +8,29 @@ class NoteGroup extends FlxTypedGroup<Note>
     var pool:Array<Note> = [];
     var _ecyc_e:Note;
     var living:Int = 0;
+
+    /** Registers a note as alive (O(1) countLiving support). Call after recycleNote(), when density is set. */
+    public function trackNote(n:Note) {
+        if (n == null || n.counted) return;
+        n.counted = true;
+        living += Std.int(n.density);
+    }
+
+    /** Removes a note from the alive counter. Safe to call more than once. */
+    public function untrackNote(n:Note) {
+        if (n == null || !n.counted) return;
+        n.counted = false;
+        living -= Std.int(n.density);
+        if (living < 0) living = 0;
+    }
+
+    /** Re-syncs cached member indices after members[] was reordered by a sort. */
+    public function refreshIndices() {
+        for (i in 0...members.length) {
+            var n = members[i];
+            if (n != null) n.cachedIndex = i;
+        }
+    }
     
     // for sorting
     var sortArr:Array<Note> = [];
@@ -25,14 +48,45 @@ class NoteGroup extends FlxTypedGroup<Note>
         } else {
             _ecyc_e = new Note();
             members.push(_ecyc_e);
+            _ecyc_e.cachedIndex = members.length - 1;
             ++length;
         }
-        return _ecyc_e.recycleNote(castNote);
+        var result = _ecyc_e.recycleNote(castNote);
+        trackNote(_ecyc_e); // density is only valid after recycleNote()
+        return result;
     }
 
     override function update(elapsed:Float) {
 		if (PlayState.inPlayState && PlayState.instance.cpuControlled) return;
         super.update(elapsed);
+    }
+
+    /**
+     * Hot-path draw override for very large note counts.
+     *
+     * The default `FlxTypedGroup.draw()` sets `FlxCamera._defaultCameras`, then
+     * for each member does a virtual `draw()` which loops over every camera,
+     * runs `isOnScreen()` (a full bounds computation) and branches on
+     * `isSimpleRender()`. For 20 000+ notes that overhead dominates actual
+     * rendering. PlayState already culls notes that are off screen, so here we
+     * resolve the camera once and push each live note straight into it.
+     */
+    override public function draw():Void
+    {
+        final cams = cameras;
+        if (cams == null || cams.length == 0) return;
+
+        final cam = cams[0];
+        if (cam == null || !cam.visible || !cam.exists) return;
+
+        final list = members;
+        var note:Note;
+        for (i in 0...list.length)
+        {
+            note = list[i];
+            if (note != null && note.exists && note.visible && note.alpha > 0 && note.alive)
+                note.drawToCamera(cam);
+        }
     }
 
     public function fasterSort(reverse:Bool = false) {
@@ -50,10 +104,19 @@ class NoteGroup extends FlxTypedGroup<Note>
             indexArr.resize(range);
         }
         
-        ArraySort.sort(sortArr, (a,b) -> reverse ? noteSort(b, a) : noteSort(a, b));
-        indexArr.sort((a,b) -> a - b);
+        ArraySort.sort(sortArr, reverse ? noteSortReverse : noteSort);
+        indexArr.sort(intAsc);
 
         for (index => i in indexArr) members[i] = sortArr[index];
+        refreshIndices();
+    }
+
+    public static function noteSortReverse(a:Note, b:Note):Int {
+        return noteSort(b, a);
+    }
+
+    static function intAsc(a:Int, b:Int):Int {
+        return a - b;
     }
 
     public static function noteSort(a:Note, b:Note):Int {
@@ -65,19 +128,30 @@ class NoteGroup extends FlxTypedGroup<Note>
     }
 
     public function debugInfo():Array<Float> {
-        living = countLiving();
         return [living, length, living * 100.0 / Math.max(length, 1), length];
     }
 
-	var count:Int = 0;
     override public function countLiving():Int
-	{
-        count = 0;
-		for (basic in members)
-		{
-			if (basic != null && basic.exists && basic.alive) count += Std.int(basic.density) ?? 1;
-		}
+    {
+        if (members.length == 0) return -1; // keep FlxGroup semantics for empty groups
+        return living;
+    }
 
-		return count;
-	}
+    override public function remove(basic:Note, splice:Bool = false):Note {
+        if (basic != null) untrackNote(basic);
+        return super.remove(basic, splice);
+    }
+
+    override public function clear():Void {
+        for (n in members) {
+            if (n != null) {
+                n.counted = false;
+                n.cachedIndex = -1;
+            }
+        }
+        living = 0;
+        pool.resize(0); // pooled notes are no longer members; don't revive them later
+        _ecyc_e = null;
+        super.clear();
+    }
 }

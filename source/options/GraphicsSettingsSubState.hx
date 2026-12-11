@@ -1,6 +1,5 @@
 package options;
 
-import flixel.system.scaleModes.RatioScaleMode;
 import mikolka.funkin.custom.mobile.MobileScaleMode;
 import objects.Character;
 import options.Option;

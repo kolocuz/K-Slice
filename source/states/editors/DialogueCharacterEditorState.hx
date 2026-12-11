@@ -221,8 +221,8 @@ class DialogueCharacterEditorState extends MusicBeatState implements PsychUIEven
 
 				curSelectedAnim = animation;
 				var animShit:DialogueAnimArray = character.dialogueAnimations.get(curSelectedAnim);
-				offsetLoopText.text = 'Loop: ' + animShit.loop_offsets;
-				offsetIdleText.text = 'Idle: ' + animShit.idle_offsets;
+				offsetLoopText.text = Language.getPhrase('loop_label', 'Loop:') + ' ' + animShit.loop_offsets;
+				offsetIdleText.text = Language.getPhrase('idle_label', 'Idle:') + ' ' + animShit.idle_offsets;
 
 				animationInputText.text = animShit.anim;
 				loopInputText.text = animShit.loop_name;
@@ -413,12 +413,12 @@ class DialogueCharacterEditorState extends MusicBeatState implements PsychUIEven
 			var animShit:DialogueAnimArray = character.dialogueAnimations.get(curSelectedAnim);
 			ghostLoop.playAnim(animShit.anim);
 			ghostIdle.playAnim(animShit.anim, true);
-			offsetLoopText.text = 'Loop: ' + animShit.loop_offsets;
-			offsetIdleText.text = 'Idle: ' + animShit.idle_offsets;
+			offsetLoopText.text = Language.getPhrase('loop_label', 'Loop:') + ' ' + animShit.loop_offsets;
+			offsetIdleText.text = Language.getPhrase('idle_label', 'Idle:') + ' ' + animShit.idle_offsets;
 		}
 
 		curAnim = 0;
-		animText.text = 'Animation: ' + character.jsonFile.animations[curAnim].anim + ' (' + (curAnim + 1) +' / ' + character.jsonFile.animations.length + ') - Press W or S to scroll';
+		animText.text = Language.getPhrase('animation_label', 'Animation:') + ' ' + character.jsonFile.animations[curAnim].anim + ' (' + (curAnim + 1) +' / ' + character.jsonFile.animations.length + ') - Press W or S to scroll';
 
 		#if DISCORD_ALLOWED
 		// Updating Discord Rich Presence
@@ -570,8 +570,8 @@ class DialogueCharacterEditorState extends MusicBeatState implements PsychUIEven
 				}
 
 				if(moved) {
-					offsetLoopText.text = 'Loop: ' + animShit.loop_offsets;
-					offsetIdleText.text = 'Idle: ' + animShit.idle_offsets;
+					offsetLoopText.text = Language.getPhrase('loop_label', 'Loop:') + ' ' + animShit.loop_offsets;
+					offsetIdleText.text = Language.getPhrase('idle_label', 'Idle:') + ' ' + animShit.idle_offsets;
 					ghostLoop.offset.set(animShit.loop_offsets[0], animShit.loop_offsets[1]);
 					ghostIdle.offset.set(animShit.idle_offsets[0], animShit.idle_offsets[1]);
 				}
@@ -631,7 +631,7 @@ class DialogueCharacterEditorState extends MusicBeatState implements PsychUIEven
 					else if(curAnim >= character.jsonFile.animations.length) curAnim = 0;
 					
 					character.playAnim(character.jsonFile.animations[curAnim].anim);
-					animText.text = 'Animation: ' + character.jsonFile.animations[curAnim].anim + ' (' + (curAnim + 1) +' / ' + character.jsonFile.animations.length + ') - Press W or S to scroll';
+					animText.text = Language.getPhrase('animation_label', 'Animation:') + ' ' + character.jsonFile.animations[curAnim].anim + ' (' + (curAnim + 1) +' / ' + character.jsonFile.animations.length + ') - Press W or S to scroll';
 				}
 				lastTab = UI_mainbox.selectedName;
 				currentGhosts = 0;
@@ -656,7 +656,7 @@ class DialogueCharacterEditorState extends MusicBeatState implements PsychUIEven
 							}
 						}
 					}
-					animText.text = 'Animation: ' + character.jsonFile.animations[curAnim].anim + ' (' + (curAnim + 1) +' / ' + character.jsonFile.animations.length + ') - Press W or S to scroll';
+					animText.text = Language.getPhrase('animation_label', 'Animation:') + ' ' + character.jsonFile.animations[curAnim].anim + ' (' + (curAnim + 1) +' / ' + character.jsonFile.animations.length + ') - Press W or S to scroll';
 				}
 			}
 
