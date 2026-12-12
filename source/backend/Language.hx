@@ -49,13 +49,12 @@ class Language
 
 		if(!hasPhrases) ClientPrefs.data.language = ClientPrefs.defaultData.language;
 
-		AlphaCharacter.currentLanguageAtlas = 'alphabet';
-
 		var alphaPath:String = getFileTranslation('images/alphabet');
 		if(alphaPath.startsWith('images/')) alphaPath = alphaPath.substr('images/'.length);
 		var pngPos:Int = alphaPath.indexOf('.png');
 		if(pngPos > -1) alphaPath = alphaPath.substring(0, pngPos);
 		AlphaCharacter.loadAlphabetData(alphaPath);
+		AlphaCharacter.currentLanguageAtlas = alphaPath;
 		AlphaCharacter.rebuildSearchOrder();
 		#else
 		AlphaCharacter.loadAlphabetData();

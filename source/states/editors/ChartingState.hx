@@ -444,6 +444,12 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			openNewChart();
 		}
 
+		// Gameplay keeps notes in flat stream buffers and empties sectionNotes
+		// (PlayState.hx clears section.sectionNotes after spawning). The editor
+		// edits the classic sectionNotes arrays, so restore them from the buffers.
+		if(PlayState.SONG != null && Song.hasStreamedNotes())
+			Song.materializeStreamedSections(PlayState.SONG);
+
 		updateJsonData();
 		
 		// TABS
@@ -2565,8 +2571,28 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		var firstEvent:Bool = false;
 		sectionFirstNoteID = 0;
 		sectionFirstEventID = 0;
-		for (num => note in notes)
+
+		// notes/events stay sorted by strumTime, so binary-search the visible
+		// range instead of scanning the whole chart on every single edit.
+		// Null slots (if any) are treated as +inf and skipped by the filter.
+		var lo:Int = 0, hi:Int = notes.length;
+		while(lo < hi)
 		{
+			var mid:Int = (lo + hi) >> 1;
+			var n:MetaNote = notes[mid];
+			if(n != null && n.strumTime < minTime) lo = mid + 1; else hi = mid;
+		}
+		var startIdx:Int = lo;
+		lo = startIdx; hi = notes.length;
+		while(lo < hi)
+		{
+			var mid:Int = (lo + hi) >> 1;
+			var n:MetaNote = notes[mid];
+			if(n != null && n.strumTime < maxTime) lo = mid + 1; else hi = mid;
+		}
+		for (num in startIdx...lo)
+		{
+			var note:MetaNote = notes[num];
 			if(note != null && curSecFilter(note))
 			{
 				if(!firstNote) sectionFirstNoteID = num;
@@ -2578,8 +2604,24 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 
 		if(SHOW_EVENT_COLUMN)
 		{
-			for (num => event in events)
+			lo = 0; hi = events.length;
+			while(lo < hi)
 			{
+				var mid:Int = (lo + hi) >> 1;
+				var e:EventMetaNote = events[mid];
+				if(e != null && e.strumTime < minTime) lo = mid + 1; else hi = mid;
+			}
+			var evStart:Int = lo;
+			lo = evStart; hi = events.length;
+			while(lo < hi)
+			{
+				var mid:Int = (lo + hi) >> 1;
+				var e:EventMetaNote = events[mid];
+				if(e != null && e.strumTime < maxTime) lo = mid + 1; else hi = mid;
+			}
+			for (num in evStart...lo)
+			{
+				var event:EventMetaNote = events[num];
 				if(event != null && curSecFilter(event))
 				{
 					if(!firstEvent) sectionFirstEventID = num;

@@ -10,6 +10,9 @@ import mikolka.vslice.components.ScreenshotPlugin;
 import mikolka.vslice.ui.disclaimer.WarningState;
 import haxe.io.Path;
 #end
+#if CHARTING
+import states.editors.ChartingState;
+#end
 
 class InitState extends MusicBeatState
 {
