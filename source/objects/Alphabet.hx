@@ -523,7 +523,28 @@ class AlphaCharacter extends FlxSprite
 			var anim:String = alphaAnim + postfix;
 			addLetterAnim(anim);
 
-			// Фоллбэк на верхний регистр в кастомных атласах (например "Б bold")
+			// Cyrillic in custom atlases often exists in bold only. If the regular
+			// animation is missing (or the letter borrowed a Latin glyph), use the
+			// bold one and keep its baseline aligned like regular text.
+			if(isCyrillic(this.character) && postfix != ' bold')
+			{
+				var latinBorrowed:Bool = alphaAnim.length > 0 && new haxe.iterators.StringIteratorUnicode(alphaAnim).next() < 0x80;
+				if(!animation.exists(anim) || latinBorrowed)
+				{
+					// Always take the UPPERCASE bold glyph: lowercase Cyrillic is
+					// often borrowed from Latin (а→a, н→h, т→t), so "a bold" or
+					// "h bold" would draw the wrong letter.
+					var boldAnim:String = toUpperUnicode(alphaAnim) + ' bold';
+					addLetterAnim(boldAnim);
+					if(animation.exists(boldAnim))
+					{
+						anim = boldAnim;
+						isBoldFallback = !bold;
+					}
+				}
+			}
+
+			// Fallback to the uppercase glyph in custom atlases (e.g. "Б bold")
 			if(!animation.exists(anim) && isTypeAlphabet(this.character))
 			{
 				var upperAnim:String = toUpperUnicode(alphaAnim) + postfix;
@@ -546,7 +567,7 @@ class AlphaCharacter extends FlxSprite
 				addLetterAnim(anim);
 			}
 
-			// Фоллбэк на уменьшенную жирную букву, если нежирных нет в атласе
+			// Fallback to a scaled-down bold glyph when the atlas has no regular one
 			if(!animation.exists(anim) && !bold && isTypeAlphabet(this.character))
 			{
 				if (this.image != targetAtlas) this.image = targetAtlas;
@@ -605,6 +626,13 @@ class AlphaCharacter extends FlxSprite
 
 	inline public static function toLowerRus(c:String):String return toLowerUnicode(c);
 	inline public static function toUpperRus(c:String):String return toUpperUnicode(c);
+
+	public static function isCyrillic(c:String):Bool
+	{
+		if (c == null || c.length == 0) return false;
+		var code:Int = new haxe.iterators.StringIteratorUnicode(c).next();
+		return (code >= 1040 && code <= 1103) || code == 1025 || code == 1105;
+	}
 
 	public static function isTypeAlphabet(c:String):Bool
 	{
