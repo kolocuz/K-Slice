@@ -1765,14 +1765,14 @@ static function set_loaded(value:Bool):Bool {
 					);
 				} else {
 					tempScoreStr = Language.getPhrase(
-						'score_text',
+						'score_text_practice',
 						'Score: {1} | Misses: {2} | Practice Mode | HP: {3}',
 						[songScore, songMisses, hpShowStr]
 					);
 				}
 			} else
 				tempScoreStr = Language.getPhrase(
-					'score_text_instakill',
+					instacrashOnMiss ? 'score_text_instacrash' : 'score_text_instakill',
 					'Score: {1} | Instant ${instacrashOnMiss ? "Crash" : "Kill"} Mode - Good Luck! | Rating: {2}',
 					[songScore, updateScoreStr]
 				);

@@ -99,7 +99,7 @@ class NativeFileSystem
 		#if OPENFL_LOOKUP
 		if (#if NATIVE_LOOKUP !isModded #else true #end)
 		{
-			// OpenFlAssets.getBitmapData сам ищет в библиотеках Lime.
+			// OpenFlAssets.getBitmapData looks the asset up in the Lime libraries itself.
 			var result:Null<BitmapData> = null;
 			try
 			{
@@ -192,7 +192,7 @@ class NativeFileSystem
 			if (isFile)
 				return true;
 
-			// Fallback на список (с lazy-init)
+			// Fallback to the list (with lazy-init)
 			var list = _getAssetsList();
 			if (list.contains(path))
 				return true;
