@@ -379,7 +379,7 @@ class Note extends FlxSprite
 			if(rSkin == null || rSkin.length < 1)
 				rSkin = DEFAULT_NOTE_SKIN + postfix;
 		}
-		else if (rgbShader != null) rgbShader.enabled = false;
+		else if (rgbShader != null && ((PlayState.SONG != null && PlayState.SONG.disableNoteRGB) || !ClientPrefs.data.noteShaders)) rgbShader.enabled = false;
 
 		rAnimName = null;
 		if(animation.curAnim != null) {

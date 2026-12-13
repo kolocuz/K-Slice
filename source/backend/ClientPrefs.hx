@@ -56,13 +56,15 @@ import states.InitState;
 	public var skipNoteEvent:Bool = true;
 	public var spawnNoteEvent:Bool = true;
 	public var disableGC:Bool = false;
+	public var ultraFastLoading:Bool = false;
+	public var cacheAllowed:Bool = true;
 
 	// Graphic Settings
 	public var lowQuality:Bool = false;
 	public var antialiasing:Bool = true;
 	public var shaders:Bool = true;
 	public var swapGlitchWiggle:Bool = false;
-	public var noteShaders:Bool = false;
+	public var noteShaders:Bool = true;
 	public var cacheOnGPU:Bool = #if !switch false #else true #end; //From Stilic (I think he hates us actually)
 	public var vsync:Bool = false;
 	public var framerate:Int = 60;

@@ -14,6 +14,84 @@ class ChartStreamParser
 {
 	static final CHUNK_SIZE:Int = 131072; // 128 KB
 
+	/**
+	 * Estimates the note count by probing the file tail: the last sectionNotes
+	 * block is the densest sample of the file's real bytes-per-note ratio, so
+	 * fileSize / bytesPerNote beats any fixed guess (matters on huge spam charts).
+	 */
+	static function estimateNoteCount(path:String, fileSize:Float):Int
+	{
+		var fallback:Int = Std.int(fileSize / (ClientPrefs.data.ultraFastLoading ? 12 : 40)) + 16;
+		try
+		{
+			var tailSize:Int = 65536;
+			if (fileSize > 1048576) tailSize = 1048576; // 1 MB probe on big files
+			if (fileSize > tailSize * 2)
+			{
+				var fi = sys.io.File.read(path, true);
+				var probe:haxe.io.Bytes = null;
+				try {
+					fi.seek(Std.int(fileSize - tailSize), sys.io.FileSeek.SeekBegin);
+					probe = fi.read(tailSize);
+				} catch (e:Dynamic) {
+					probe = null;
+				}
+				fi.close();
+				if (probe != null)
+				{
+					var tail = probe.toString();
+					// Only trust a complete last-notes sample: search from the end so
+					// we land on the final sectionNotes block, and require its `]`.
+					var cut:Int = tail.lastIndexOf('"sectionNotes"');
+					if (cut >= 0)
+					{
+						tail = tail.substr(cut);
+						var close:Int = tail.lastIndexOf(']');
+						if (close > 1) tail = tail.substr(0, close + 1);
+						// else: partial block, keep the sample as-is
+					}
+					else return fallback;
+
+					// Count notes: each starts with '[' at depth 0 of the array.
+					var noteStarts:Int = 0;
+					var depth:Int = 0;
+					var inStr:Bool = false;
+					var esc:Bool = false;
+					for (i in 0...tail.length)
+					{
+						var c:Int = tail.charCodeAt(i);
+						if (inStr) {
+							if (esc) esc = false;
+							else if (c == 92) esc = true; // backslash
+							else if (c == 34) inStr = false;
+							continue;
+						}
+						if (c == 34) inStr = true;
+						else if (c == 91) { if (depth == 0) noteStarts++; depth++; } // '['
+						else if (c == 93) depth--; // ']'
+						else if (c == 123) depth++; // '{' (object notes like events)
+						else if (c == 125) depth--;
+					}
+					if (noteStarts >= 50)
+					{
+						// bytes per note across the sample (sample includes the key text)
+						var bytesPerNote:Float = tail.length / noteStarts;
+						if (bytesPerNote > 0)
+						{
+							var est:Int = Std.int(fileSize / bytesPerNote * 1.05) + 32;
+							if (est < 256) est = 256;
+							if (est > 2147483640) est = 2147483640;
+							return est;
+						}
+					}
+					return fallback;
+				}
+			}
+		}
+		catch (e:Dynamic) {}
+		return fallback;
+	}
+
 	static inline var META:Int = 0;   // copying to skeleton
 	static inline var STR:Int = 1;    // inside a string (meta)
 	static inline var NUM:Int = 2;    // inside a number (notes)
@@ -24,7 +102,8 @@ class ChartStreamParser
 		Song.clearStreamedNotes();
 
 		var fileSize:Float = sys.FileSystem.stat(path).size;
-		var estimate:Int = Std.int(fileSize / 40) + 16;
+		// Ultra fast loading: spam charts can hold ~12 bytes per note in the JSON.
+		var estimate:Int = estimateNoteCount(path, fileSize);
 		Song.streamStrumTimes = new FBuf(estimate);
 		Song.streamNoteDatas = new IBuf(estimate);
 		Song.streamSustainLengths = new FBuf(estimate);

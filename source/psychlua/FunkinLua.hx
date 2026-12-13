@@ -26,6 +26,7 @@ import objects.Character;
 import substates.PauseSubState;
 import mikolka.vslice.StickerSubState;
 import substates.GameOverSubstate;
+import states.CustomState;
 
 import psychlua.LuaUtils;
 import psychlua.LuaUtils.LuaTweenOptions;
@@ -294,6 +295,10 @@ class FunkinLua {
 		});
 		Lua_helper.add_callback(lua, "getVar", function(varName:String) {
 			return MusicBeatState.getVariables().get(varName);
+		});
+
+		Lua_helper.add_callback(lua, "switchToScriptedState", function(scriptPath:String) {
+			CustomState.switchTo(scriptPath);
 		});
 
 		Lua_helper.add_callback(lua, "addLuaScript", function(luaFile:String, ?ignoreAlreadyRunning:Bool = false) {

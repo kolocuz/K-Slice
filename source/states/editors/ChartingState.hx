@@ -2578,7 +2578,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		var lo:Int = 0, hi:Int = notes.length;
 		while(lo < hi)
 		{
-			var mid:Int = (lo + hi) >> 1;
+			var mid:Int = lo + ((hi - lo) >> 1);
 			var n:MetaNote = notes[mid];
 			if(n != null && n.strumTime < minTime) lo = mid + 1; else hi = mid;
 		}
@@ -2586,7 +2586,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		lo = startIdx; hi = notes.length;
 		while(lo < hi)
 		{
-			var mid:Int = (lo + hi) >> 1;
+			var mid:Int = lo + ((hi - lo) >> 1);
 			var n:MetaNote = notes[mid];
 			if(n != null && n.strumTime < maxTime) lo = mid + 1; else hi = mid;
 		}
@@ -2607,7 +2607,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			lo = 0; hi = events.length;
 			while(lo < hi)
 			{
-				var mid:Int = (lo + hi) >> 1;
+				var mid:Int = lo + ((hi - lo) >> 1);
 				var e:EventMetaNote = events[mid];
 				if(e != null && e.strumTime < minTime) lo = mid + 1; else hi = mid;
 			}
@@ -2615,7 +2615,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			lo = evStart; hi = events.length;
 			while(lo < hi)
 			{
-				var mid:Int = (lo + hi) >> 1;
+				var mid:Int = lo + ((hi - lo) >> 1);
 				var e:EventMetaNote = events[mid];
 				if(e != null && e.strumTime < maxTime) lo = mid + 1; else hi = mid;
 			}

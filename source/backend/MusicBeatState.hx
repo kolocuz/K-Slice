@@ -4,6 +4,7 @@ import options.GameplaySettingsSubState;
 import openfl.display.BitmapData;
 import flixel.FlxState;
 import backend.PsychCamera;
+import states.StateOverrides;
 
 @:bitmap("assets/embed/images/ui/cursor.png")
 private class FunkinCursor extends BitmapData {}
@@ -255,6 +256,15 @@ class MusicBeatState extends FlxState
 
 	public static function switchState(nextState:FlxState = null) {
 		if(nextState == null) nextState = FlxG.state;
+
+		// A mod can replace any engine state with mods/<mod>/states/<StateName>.hx
+		if(!Std.isOfType(nextState, states.CustomState))
+		{
+			var overridePath:String = StateOverrides.find(StateOverrides.className(nextState));
+			if(overridePath != null)
+				nextState = new states.CustomState(overridePath);
+		}
+
 		if(nextState == FlxG.state)
 		{
 			resetState();
