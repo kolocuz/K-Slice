@@ -678,7 +678,7 @@ class LoadingState extends MusicBeatState
 					completedThread();
 				});
 			}
-			if (!stageData.hide_girlfriend && gfVersion != player2 && gfVersion != player1)
+			if (stageData != null && !stageData.hide_girlfriend && gfVersion != player2 && gfVersion != player1)
 			{
 				threadsMax++;
 				threadPool.run(() -> {
@@ -697,6 +697,9 @@ class LoadingState extends MusicBeatState
 		}, isIntrusive))
 		.onError((err:Dynamic) -> {
 			trace('ERROR! while preparing song: $err');
+			// Never leave the loading screen hanging forever: if a prepare step
+			// blew up, consider the initial load done so checkLoaded() can pass.
+			initialThreadCompleted = true;
 		});
 	}
 

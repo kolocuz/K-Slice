@@ -1,0 +1,724 @@
+package states;
+
+import backend.Achievements;
+import backend.BaseStage;
+import backend.ClientPrefs;
+import backend.Conductor;
+import backend.Controls;
+import backend.CoolUtil;
+import backend.Difficulty;
+#if DISCORD_ALLOWED
+import backend.Discord.DiscordClient;
+#end
+import backend.Highscore;
+import backend.Language;
+import backend.Mods;
+import backend.MusicBeatState;
+import backend.MusicBeatSubstate;
+import backend.Paths;
+import backend.PsychCamera;
+import backend.Rating;
+import backend.Song;
+import backend.StageData;
+import backend.WeekData;
+import backend.ui.PsychUIBox;
+import backend.ui.PsychUIButton;
+import backend.ui.PsychUICheckBox;
+import backend.ui.PsychUIDropDownMenu;
+import backend.ui.PsychUIInputText;
+import backend.ui.PsychUINumericStepper;
+import backend.ui.PsychUIRadioGroup;
+import backend.ui.PsychUISlider;
+import backend.ui.PsychUITab;
+
+import crowplexus.hscript.Expr.Error as IrisError;
+import crowplexus.hscript.Interp;
+import crowplexus.hscript.Printer;
+import crowplexus.iris.Iris;
+import crowplexus.iris.IrisConfig;
+
+import flixel.FlxBasic;
+import flixel.FlxCamera;
+import flixel.FlxG;
+import flixel.FlxObject;
+import flixel.FlxSprite;
+import flixel.FlxState;
+import flixel.FlxSubState;
+import flixel.addons.display.FlxBackdrop;
+import flixel.addons.display.FlxRuntimeShader;
+import flixel.addons.effects.FlxSkewedSprite;
+import flixel.addons.effects.FlxTrail;
+import flixel.addons.transition.FlxTransitionableState;
+import flixel.effects.FlxFlicker;
+import flixel.effects.particles.FlxEmitter;
+import flixel.effects.particles.FlxParticle;
+import flixel.group.FlxGroup;
+import flixel.group.FlxSpriteGroup;
+import flixel.math.FlxMath;
+import flixel.math.FlxPoint;
+import flixel.math.FlxRandom;
+import flixel.math.FlxRect;
+import flixel.sound.FlxSound;
+import flixel.system.scaleModes.BaseScaleMode;
+import flixel.system.scaleModes.FillScaleMode;
+import flixel.system.scaleModes.FixedScaleMode;
+import flixel.system.scaleModes.RatioScaleMode;
+import flixel.system.scaleModes.StageSizeScaleMode;
+import flixel.text.FlxText;
+import flixel.tweens.FlxEase;
+import flixel.tweens.FlxTween;
+import flixel.ui.FlxBar;
+import flixel.ui.FlxButton;
+import flixel.util.FlxAxes;
+import flixel.util.FlxCollision;
+import flixel.util.FlxColor;
+import flixel.util.FlxDestroyUtil;
+import flixel.util.FlxSave;
+import flixel.util.FlxSort;
+import flixel.util.FlxSpriteUtil;
+import flixel.util.FlxStringUtil;
+import flixel.util.FlxTimer;
+
+#if flxanimate
+import flxanimate.PsychFlxAnimate as FlxAnimate;
+#end
+
+#if VIDEOS_ALLOWED
+import hxvlc.flixel.FlxVideoSprite;
+#end
+
+import lime.app.Application;
+import lime.system.Locale;
+import lime.system.System;
+
+import mikolka.compatibility.ModsHelper;
+import mikolka.compatibility.VsliceOptions;
+import mikolka.funkin.FunkinSprite;
+import mikolka.funkin.custom.NativeFileSystem;
+import mikolka.funkin.custom.mobile.MobileScaleMode;
+import mikolka.vslice.StickerSubState;
+import mikolka.vslice.freeplay.FreeplayState as NewFreeplayState;
+import mikolka.vslice.ui.MainMenuState;
+import mikolka.vslice.ui.StoryMenuState;
+import mikolka.vslice.ui.title.TitleState;
+
+import objects.Alphabet;
+import objects.AttachedSprite;
+import objects.AttachedText;
+import objects.Bar;
+import objects.BGSprite;
+import objects.Character;
+import objects.CheckboxThingie;
+import objects.HealthIcon;
+import objects.MenuCharacter;
+import objects.MenuItem;
+import objects.MusicPlayer;
+import objects.Note;
+import objects.StrumNote;
+import objects.VideoSprite;
+
+import openfl.Lib;
+import openfl.display.BitmapData;
+import openfl.display.BlendMode;
+import openfl.filters.BlurFilter;
+import openfl.filters.ColorMatrixFilter;
+import openfl.filters.ShaderFilter;
+import openfl.geom.Matrix;
+import openfl.geom.Point;
+import openfl.geom.Rectangle;
+
+import options.GameplayChangersSubstate;
+import options.OptionsState;
+
+import psychlua.CustomSubstate;
+import psychlua.HScript.CustomFlxColor;
+import psychlua.LuaUtils;
+
+import shaders.AdjustColorShader;
+import shaders.ColorSwap;
+import shaders.DropShadowShader;
+import shaders.Grayscale;
+import shaders.HSVShader;
+import shaders.MosaicEffect;
+import shaders.PulseEffect;
+import shaders.RGBPalette;
+import shaders.RainShader;
+import shaders.WiggleEffect;
+
+import states.AchievementsMenuState;
+import states.CreditsState;
+import states.FreeplayState;
+import states.LoadingState;
+import states.ModsMenuState;
+import states.PlayState;
+import states.editors.MasterEditorMenu;
+
+import substates.GameOverSubstate;
+import substates.PauseSubState;
+import substates.ResetScoreSubState;
+
+#if sys
+import sys.FileSystem;
+import sys.io.File;
+#end
+
+using StringTools;
+
+@:access(crowplexus.iris.Iris)
+class CustomState extends MusicBeatState
+{
+	public static var instance:CustomState = null;
+
+	/** Was the previous menu a "data" (gallery/credits) select screen. */
+	public static var dataSelect:Bool = false;
+
+	public var scriptPath:String = null;
+	public var script:Iris = null;
+
+	/** Automatically crops wide 1280x720 content to fill non-16:9 windows without black bars. */
+	public var autoCropWindow:Bool = true;
+	private var _lastCropMult:Float = 1.0;
+
+	var started:Bool = false;
+
+	public static final CLASS_REDIRECTS:Map<String, String> = [
+		'backend.Discord' => 'backend.DiscordClient',
+		'substates.GameplayChangersSubstate' => 'options.GameplayChangersSubstate',
+		'substates.GameplayChangersSubState' => 'options.GameplayChangersSubstate',
+		'states.MainMenuState' => 'mikolka.vslice.ui.MainMenuState',
+		'states.StoryMenuState' => 'mikolka.vslice.ui.StoryMenuState',
+		'states.TitleState' => 'mikolka.vslice.ui.title.TitleState',
+		'editors.MasterEditorMenu' => 'states.editors.MasterEditorMenu',
+		'states.MasterEditorState' => 'states.editors.MasterEditorMenu',
+		'flixel.addons.display.FlxRuntimeShader' => 'flixel.addons.display.FlxRuntimeShader',
+		'flixel.system.scaleModes.StageSizeScaleMode' => 'flixel.system.scaleModes.StageSizeScaleMode',
+		'flixel.system.scaleModes.FillScaleMode' => 'flixel.system.scaleModes.FillScaleMode',
+		'flixel.system.scaleModes.RatioScaleMode' => 'flixel.system.scaleModes.RatioScaleMode',
+		'flixel.system.scaleModes.FixedScaleMode' => 'flixel.system.scaleModes.FixedScaleMode',
+		'hxvlc.flixel.FlxVideoSprite' => 'hxvlc.flixel.FlxVideoSprite'
+	];
+
+	public function new(?scriptPath:String = null)
+	{
+		super();
+		this.scriptPath = scriptPath;
+		instance = this;
+	}
+
+	public function setScriptPath(path:String):Void
+	{
+		scriptPath = path;
+	}
+
+	/** Convenience: open a state defined by an HScript file. */
+	public static function switchTo(?scriptPath:String = null)
+	{
+		MusicBeatState.switchState(new CustomState(scriptPath));
+	}
+
+	override function create()
+	{
+		super.create();
+		instance = this;
+		runScript();
+	}
+
+	function preprocessCode(raw:String):String
+	{
+		var lines:Array<String> = raw.split('\n');
+		var out:Array<String> = [];
+		for (line in lines)
+		{
+			var trimmed:String = line.trim();
+			if (trimmed.startsWith('using ') && trimmed.endsWith(';'))
+			{
+				out.push('// ' + line);
+				continue;
+			}
+			if (trimmed.startsWith('import ') && trimmed.endsWith(';'))
+			{
+				var imp:String = trimmed.substr(7, trimmed.length - 8).trim();
+				if (CLASS_REDIRECTS.exists(imp))
+				{
+					out.push('import ' + CLASS_REDIRECTS.get(imp) + ';');
+					continue;
+				}
+			}
+			out.push(line);
+		}
+		return out.join('\n');
+	}
+
+	function runScript()
+	{
+		if (scriptPath == null || scriptPath.length == 0)
+			return;
+
+		var code:String = null;
+		try
+		{
+			code = NativeFileSystem.getContent(scriptPath);
+		}
+		catch (e:Dynamic)
+		{
+			trace('CustomState: could not read "$scriptPath": $e');
+			return;
+		}
+
+		code = preprocessCode(code);
+
+		script = new Iris(code, new IrisConfig(scriptPath, false, false));
+		var customInterp:CustomStateInterp = new CustomStateInterp();
+		customInterp.parentInstance = this;
+		customInterp.showPosOnLog = false;
+		script.interp = customInterp;
+
+		// Core context
+		script.set('game', this);
+		script.set('state', this);
+		script.set('this', this);
+		script.set('controls', Controls.instance);
+		script.set('customState', this);
+
+		// Standard Haxe, Lime & OpenFL
+		script.set('Type', Type);
+		script.set('Reflect', Reflect);
+		script.set('Std', Std);
+		script.set('Math', Math);
+		script.set('Date', Date);
+		script.set('DateTools', DateTools);
+		script.set('StringTools', StringTools);
+		script.set('Json', haxe.Json);
+		script.set('Xml', Xml);
+		script.set('Lib', Lib);
+		script.set('Application', Application);
+		script.set('Locale', {
+                    currentLocale: Locale.currentLocale,
+                    systemLocale: Locale.systemLocale
+                });
+		script.set('System', System);
+		script.set('BitmapData', BitmapData);
+		script.set('Point', Point);
+		script.set('Rectangle', Rectangle);
+		script.set('Matrix', Matrix);
+		script.set('ShaderFilter', ShaderFilter);
+		script.set('BlurFilter', BlurFilter);
+		script.set('ColorMatrixFilter', ColorMatrixFilter);
+		script.set('BlendMode', {
+			NORMAL: BlendMode.NORMAL,
+			ADD: BlendMode.ADD,
+			MULTIPLY: BlendMode.MULTIPLY,
+			SCREEN: BlendMode.SCREEN,
+			OVERLAY: BlendMode.OVERLAY,
+			DARKEN: BlendMode.DARKEN,
+			LIGHTEN: BlendMode.LIGHTEN,
+			DIFFERENCE: BlendMode.DIFFERENCE,
+			INVERT: BlendMode.INVERT,
+			ALPHA: BlendMode.ALPHA,
+			ERASE: BlendMode.ERASE,
+			SHADER: BlendMode.SHADER,
+			SUBTRACT: BlendMode.SUBTRACT,
+			HARDLIGHT: BlendMode.HARDLIGHT
+		});
+		#if sys
+		script.set('Sys', Sys);
+		script.set('File', File);
+		script.set('FileSystem', FileSystem);
+		script.set('NativeFileSystem', NativeFileSystem);
+		#end
+
+		// Flixel Core, ScaleModes & Addons
+		script.set('FlxG', FlxG);
+		script.set('FlxBasic', FlxBasic);
+		script.set('FlxObject', FlxObject);
+		script.set('FlxSprite', FlxSprite);
+		script.set('FlxSkewedSprite', FlxSkewedSprite);
+		script.set('FlxTrail', FlxTrail);
+		script.set('FlxCamera', FlxCamera);
+		script.set('PsychCamera', PsychCamera);
+		script.set('FlxGroup', FlxGroup);
+		script.set('FlxTypedGroup', FlxTypedGroup);
+		script.set('FlxSpriteGroup', FlxSpriteGroup);
+		script.set('FlxText', FlxText);
+		script.set('FlxTextBorderStyle', {
+			NONE: FlxTextBorderStyle.NONE,
+			SHADOW: FlxTextBorderStyle.SHADOW,
+			OUTLINE: FlxTextBorderStyle.OUTLINE,
+			OUTLINE_FAST: FlxTextBorderStyle.OUTLINE_FAST
+		});
+		script.set('FlxButton', FlxButton);
+		script.set('FlxTimer', FlxTimer);
+		script.set('FlxTween', FlxTween);
+		script.set('FlxEase', FlxEase);
+		script.set('FlxMath', FlxMath);
+		script.set('FlxRandom', FlxRandom);
+		script.set('FlxPoint', CustomFlxPoint);
+		script.set('FlxRect', CustomFlxRect);
+		script.set('FlxSound', FlxSound);
+		script.set('FlxBar', FlxBar);
+		script.set('FlxAxes', {
+			X: FlxAxes.X,
+			Y: FlxAxes.Y,
+			XY: FlxAxes.XY,
+			NONE: FlxAxes.NONE
+		});
+		script.set('FlxColor', CustomFlxColor);
+		script.set('FlxSave', FlxSave);
+		script.set('FlxSort', FlxSort);
+		script.set('FlxCollision', FlxCollision);
+		script.set('FlxDestroyUtil', FlxDestroyUtil);
+		script.set('FlxSpriteUtil', FlxSpriteUtil);
+		script.set('FlxStringUtil', FlxStringUtil);
+		script.set('FlxFlicker', FlxFlicker);
+		script.set('FlxEmitter', FlxEmitter);
+		script.set('FlxParticle', FlxParticle);
+		script.set('FlxBackdrop', FlxBackdrop);
+		script.set('FlxTransitionableState', FlxTransitionableState);
+		script.set('FlxRuntimeShader', FlxRuntimeShader);
+		script.set('BaseScaleMode', BaseScaleMode);
+		script.set('FillScaleMode', FillScaleMode);
+		script.set('FixedScaleMode', FixedScaleMode);
+		script.set('RatioScaleMode', RatioScaleMode);
+		script.set('StageSizeScaleMode', StageSizeScaleMode);
+		script.set('MobileScaleMode', MobileScaleMode);
+		#if flxanimate
+		script.set('FlxAnimate', FlxAnimate);
+		#end
+		#if VIDEOS_ALLOWED
+		script.set('FlxVideoSprite', FlxVideoSprite);
+		#end
+
+		// Built-in Shaders
+		script.set('AdjustColorShader', AdjustColorShader);
+		script.set('ColorSwap', ColorSwap);
+		script.set('DropShadowShader', DropShadowShader);
+		script.set('Grayscale', Grayscale);
+		script.set('HSVShader', HSVShader);
+		script.set('MosaicEffect', MosaicEffect);
+		script.set('PulseEffect', PulseEffect);
+		script.set('RGBPalette', RGBPalette);
+		script.set('RainShader', RainShader);
+		script.set('WiggleEffect', WiggleEffect);
+
+		// Engine Backend & UI
+		script.set('Paths', Paths);
+		script.set('ClientPrefs', ClientPrefs);
+		script.set('Conductor', Conductor);
+		script.set('CoolUtil', CoolUtil);
+		script.set('Controls', Controls);
+		script.set('Difficulty', Difficulty);
+		script.set('Highscore', Highscore);
+		script.set('Language', Language);
+		script.set('Mods', Mods);
+		script.set('ModsHelper', ModsHelper);
+		script.set('VsliceOptions', VsliceOptions);
+		script.set('Song', Song);
+		script.set('StageData', StageData);
+		script.set('WeekData', WeekData);
+		script.set('Rating', Rating);
+		script.set('Achievements', Achievements);
+		script.set('PsychUIBox', PsychUIBox);
+		script.set('PsychUIButton', PsychUIButton);
+		script.set('PsychUICheckBox', PsychUICheckBox);
+		script.set('PsychUIDropDownMenu', PsychUIDropDownMenu);
+		script.set('PsychUIInputText', PsychUIInputText);
+		script.set('PsychUINumericStepper', PsychUINumericStepper);
+		script.set('PsychUIRadioGroup', PsychUIRadioGroup);
+		script.set('PsychUISlider', PsychUISlider);
+		script.set('PsychUITab', PsychUITab);
+		#if DISCORD_ALLOWED
+		script.set('DiscordClient', DiscordClient);
+		script.set('Discord', DiscordClient);
+		#else
+		script.set('DiscordClient', {changePresence: function(?a:Dynamic, ?b:Dynamic, ?c:Dynamic, ?d:Dynamic, ?e:Dynamic) {}, resetClientID: function() {}});
+		script.set('Discord', {changePresence: function(?a:Dynamic, ?b:Dynamic, ?c:Dynamic, ?d:Dynamic, ?e:Dynamic) {}, resetClientID: function() {}});
+		#end
+
+		// States & Substates (with legacy Psych Engine aliases)
+		script.set('MusicBeatState', MusicBeatState);
+		script.set('MusicBeatSubstate', MusicBeatSubstate);
+		script.set('CustomState', CustomState);
+		script.set('CustomSubstate', CustomSubstate);
+		script.set('StickerSubState', StickerSubState);
+		script.set('PlayState', PlayState);
+		script.set('LoadingState', LoadingState);
+		script.set('MainMenuState', MainMenuState);
+		script.set('StoryMenuState', StoryMenuState);
+		script.set('TitleState', TitleState);
+		script.set('FreeplayState', FreeplayState);
+		script.set('NewFreeplayState', NewFreeplayState);
+		script.set('CreditsState', CreditsState);
+		script.set('ModsMenuState', ModsMenuState);
+		script.set('AchievementsMenuState', AchievementsMenuState);
+		script.set('OptionsState', OptionsState);
+		script.set('MasterEditorMenu', MasterEditorMenu);
+		script.set('MasterEditorState', MasterEditorMenu);
+		script.set('GameplayChangersSubstate', GameplayChangersSubstate);
+		script.set('GameplayChangersSubState', GameplayChangersSubstate);
+		script.set('PauseSubState', PauseSubState);
+		script.set('GameOverSubstate', GameOverSubstate);
+		script.set('ResetScoreSubState', ResetScoreSubState);
+
+		// Game Objects
+		script.set('Alphabet', Alphabet);
+		script.set('AttachedSprite', AttachedSprite);
+		script.set('AttachedText', AttachedText);
+		script.set('Bar', Bar);
+		script.set('BGSprite', BGSprite);
+		script.set('Character', Character);
+		script.set('CheckboxThingie', CheckboxThingie);
+		script.set('FunkinSprite', FunkinSprite);
+		script.set('HealthIcon', HealthIcon);
+		script.set('MenuCharacter', MenuCharacter);
+		script.set('MenuItem', MenuItem);
+		script.set('MusicPlayer', MusicPlayer);
+		script.set('Note', Note);
+		script.set('StrumNote', StrumNote);
+		script.set('VideoSprite', VideoSprite);
+
+		// Shared Script API (matching PlayState)
+		script.set('Function_Stop', LuaUtils.Function_Stop);
+		script.set('Function_Continue', LuaUtils.Function_Continue);
+		script.set('Function_StopHScript', LuaUtils.Function_StopHScript);
+		script.set('Function_StopAll', LuaUtils.Function_StopAll);
+
+		script.set('setVar', function(name:String, value:Dynamic) {
+			MusicBeatState.getVariables().set(name, value);
+			return value;
+		});
+		script.set('getVar', function(name:String):Dynamic {
+			return MusicBeatState.getVariables().exists(name) ? MusicBeatState.getVariables().get(name) : null;
+		});
+		script.set('removeVar', function(name:String):Bool {
+			return MusicBeatState.getVariables().remove(name);
+		});
+		script.set('addHaxeLibrary', function(libName:String, ?libPackage:String = '') {
+			var full:String = (libPackage != null && libPackage.length > 0) ? (libPackage + '.' + libName) : libName;
+			if (CLASS_REDIRECTS.exists(full))
+				full = CLASS_REDIRECTS.get(full);
+			var cls:Dynamic = Type.resolveClass(full);
+			if (cls == null)
+				cls = Type.resolveEnum(full);
+			if (cls != null && script != null)
+				script.set(libName, cls);
+		});
+
+		// State helpers
+		script.set('add', function(obj:Dynamic) add(obj));
+		script.set('remove', function(obj:Dynamic, splice:Bool = true) remove(obj, splice));
+		script.set('insert', function(pos:Int, obj:Dynamic) insert(pos, obj));
+		script.set('removeAll', function() clear());
+		script.set('openSubState', function(subState:Dynamic) openSubState(subState));
+		script.set('closeSubState', function() closeSubState());
+		script.set('initPsychCamera', function() return new PsychCamera());
+		script.set('createGroup', function() return new FlxSpriteGroup());
+		script.set('addIntToInt64', function(a:Dynamic, b:Dynamic) return a + b);
+
+		try
+		{
+			script.execute();
+		}
+		catch (e:Dynamic)
+		{
+			trace('CustomState: failed to run "$scriptPath": $e');
+			script = null;
+			return;
+		}
+
+		started = true;
+		if (hasFunction('onCreate'))
+			callScript('onCreate');
+		syncFlags();
+		updateAutoCrop();
+	}
+
+	function updateAutoCrop():Void
+	{
+		if (!autoCropWindow || FlxG.camera == null)
+			return;
+
+		var winW:Float = Lib.application.window.width;
+		var winH:Float = Lib.application.window.height;
+		if (winW <= 0 || winH <= 0)
+			return;
+
+		var baseAspect:Float = FlxG.width / FlxG.height;
+		var winAspect:Float = winW / winH;
+		var targetMult:Float = 1.0;
+
+		if (winAspect < baseAspect - 0.01)
+			targetMult = baseAspect / winAspect;
+		else if (winAspect > baseAspect + 0.01)
+			targetMult = winAspect / baseAspect;
+
+		if (Math.abs(targetMult - _lastCropMult) > 0.001)
+		{
+			var baseZoom:Float = FlxG.camera.zoom / _lastCropMult;
+			_lastCropMult = targetMult;
+			FlxG.camera.zoom = baseZoom * _lastCropMult;
+		}
+	}
+
+	public function callScript(name:String, ?args:Array<Dynamic>):Dynamic
+	{
+		if (script == null || !started)
+			return null;
+		try
+		{
+			var res = script.call(name, args);
+			return res == null ? null : res.returnValue;
+		}
+		catch (e:Dynamic)
+		{
+			trace('CustomState ($scriptPath) error in $name: $e');
+			return null;
+		}
+	}
+
+	function hasFunction(name:String):Bool
+	{
+		return script != null && started && script.exists(name) && Reflect.isFunction(script.get(name));
+	}
+
+	function syncFlags():Void
+	{
+		if (script == null)
+			return;
+		var pu:Dynamic = script.get('persistentUpdate');
+		if (pu != null)
+			persistentUpdate = pu;
+		var pd:Dynamic = script.get('persistentDraw');
+		if (pd != null)
+			persistentDraw = pd;
+		var ac:Dynamic = script.get('autoCropWindow');
+		if (ac != null)
+			autoCropWindow = ac;
+	}
+
+	override function update(elapsed:Float)
+	{
+		if (script != null && started)
+		{
+			if (hasFunction('onUpdate'))
+				callScript('onUpdate', [elapsed]);
+			syncFlags();
+			updateAutoCrop();
+		}
+		super.update(elapsed);
+	}
+
+	override function stepHit()
+	{
+		super.stepHit();
+		if (hasFunction('onStepHit'))
+			callScript('onStepHit');
+	}
+
+	override function beatHit()
+	{
+		super.beatHit();
+		if (hasFunction('onBeatHit'))
+			callScript('onBeatHit');
+	}
+
+	override function destroy()
+	{
+		if (script != null)
+		{
+			try
+			{
+				if (started && hasFunction('onDestroy'))
+					callScript('onDestroy');
+			}
+			catch (e:Dynamic)
+				trace('CustomState: onDestroy error: $e');
+
+			try
+			{
+				script.destroy();
+			}
+			catch (e:Dynamic) {}
+
+			script = null;
+		}
+
+		if (instance == this)
+			instance = null;
+
+		super.destroy();
+	}
+}
+
+class CustomFlxPoint
+{
+	public static function get(x:Float = 0, y:Float = 0):FlxPoint
+		return FlxPoint.get(x, y);
+
+	public static function weak(x:Float = 0, y:Float = 0):FlxPoint
+		return FlxPoint.weak(x, y);
+}
+
+class CustomFlxRect
+{
+	public static function get(x:Float = 0, y:Float = 0, width:Float = 0, height:Float = 0):FlxRect
+		return FlxRect.get(x, y, width, height);
+
+	public static function weak(x:Float = 0, y:Float = 0, width:Float = 0, height:Float = 0):FlxRect
+		return FlxRect.weak(x, y, width, height);
+}
+
+class CustomStateInterp extends Interp
+{
+	public var parentInstance(default, set):Dynamic = null;
+	private var _instanceFields:Array<String> = [];
+
+	function set_parentInstance(inst:Dynamic):Dynamic
+	{
+		parentInstance = inst;
+		if (parentInstance == null)
+		{
+			_instanceFields = [];
+			return inst;
+		}
+		_instanceFields = Type.getInstanceFields(Type.getClass(inst));
+		return inst;
+	}
+
+	public function new()
+	{
+		super();
+	}
+
+	override function resolve(id:String):Dynamic
+	{
+		if (locals.exists(id))
+			return locals.get(id).r;
+
+		if (variables.exists(id))
+			return variables.get(id);
+
+		if (imports.exists(id))
+			return imports.get(id);
+
+		if (parentInstance != null && _instanceFields.contains(id))
+			return Reflect.getProperty(parentInstance, id);
+
+		var resolvedName:String = CustomState.CLASS_REDIRECTS.exists(id) ? CustomState.CLASS_REDIRECTS.get(id) : id;
+		var cls:Dynamic = Type.resolveClass(resolvedName);
+		if (cls != null)
+		{
+			variables.set(id, cls);
+			return cls;
+		}
+
+		var enm:Dynamic = Type.resolveEnum(resolvedName);
+		if (enm != null)
+		{
+			variables.set(id, enm);
+			return enm;
+		}
+
+		error(EUnknownVariable(id));
+		return null;
+	}
+}

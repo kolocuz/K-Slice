@@ -1,6 +1,7 @@
 package backend;
 
 import flixel.FlxSubState;
+import states.StateOverrides;
 
 class MusicBeatSubstate extends FlxSubState
 {
@@ -106,6 +107,23 @@ class MusicBeatSubstate extends FlxSubState
 		super.destroy();
 	}
 	#end
+
+	override function openSubState(SubState:FlxSubState)
+	{
+		#if (HSCRIPT_ALLOWED && MODS_ALLOWED)
+		if (SubState != null && !Std.isOfType(SubState, psychlua.CustomSubstate))
+		{
+			var subName:String = StateOverrides.className(SubState);
+			var overridePath:String = StateOverrides.findSubstate(subName);
+			if (overridePath != null)
+			{
+				SubState = new psychlua.CustomSubstate(subName);
+			}
+		}
+		#end
+		super.openSubState(SubState);
+	}
+
 	override function update(elapsed:Float)
 	{
 		//everyStep();

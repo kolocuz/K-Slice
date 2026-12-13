@@ -23,6 +23,7 @@ typedef HScriptInfos = {
 	#end
 }
 
+@:access(crowplexus.iris.Iris)
 class HScript extends Iris
 {
 	public var filePath:String;
@@ -30,6 +31,44 @@ class HScript extends Iris
 	public var returnValue:Dynamic;
 	// @:structInit class — instantiate via object literal, fields are filled in call().
 	var _callResult:IrisCall = {funName: '', signature: null, returnValue: null};
+
+	public static final CLASS_REDIRECTS:Map<String, String> = [
+		'backend.Discord' => 'backend.DiscordClient',
+		'substates.GameplayChangersSubstate' => 'options.GameplayChangersSubstate',
+		'substates.GameplayChangersSubState' => 'options.GameplayChangersSubstate',
+		'states.MainMenuState' => 'mikolka.vslice.ui.MainMenuState',
+		'states.StoryMenuState' => 'mikolka.vslice.ui.StoryMenuState',
+		'states.TitleState' => 'mikolka.vslice.ui.title.TitleState',
+		'editors.MasterEditorMenu' => 'states.editors.MasterEditorMenu',
+		'states.MasterEditorState' => 'states.editors.MasterEditorMenu'
+	];
+
+	public static function preprocessCode(raw:String):String
+	{
+		if (raw == null) return '';
+		var lines:Array<String> = raw.split('\n');
+		var out:Array<String> = [];
+		for (line in lines)
+		{
+			var trimmed:String = line.trim();
+			if (trimmed.startsWith('using ') && trimmed.endsWith(';'))
+			{
+				out.push('// ' + line);
+				continue;
+			}
+			if (trimmed.startsWith('import ') && trimmed.endsWith(';'))
+			{
+				var imp:String = trimmed.substr(7, trimmed.length - 8).trim();
+				if (CLASS_REDIRECTS.exists(imp))
+				{
+					out.push('import ' + CLASS_REDIRECTS.get(imp) + ';');
+					continue;
+				}
+			}
+			out.push(line);
+		}
+		return out.join('\n');
+	}
 
 	#if LUA_ALLOWED
 	public var parentLua:FunkinLua;
@@ -61,7 +100,7 @@ class HScript extends Iris
 		{
 			try
 			{
-				hs.scriptCode = code;
+				hs.scriptCode = preprocessCode(code);
 				hs.varsToBring = varsToBring;
 				hs.parse(true);
 				var ret:Dynamic = hs.execute();
@@ -109,6 +148,7 @@ class HScript extends Iris
 		if (scriptName == null && parent != null)
 			scriptName = parent.scriptName;
 		#end
+		scriptThing = preprocessCode(scriptThing);
 		super(scriptThing, new IrisConfig(scriptName, false, false));
 		var customInterp:CustomInterp = new CustomInterp();
 		customInterp.parentInstance = FlxG.state;
@@ -142,32 +182,64 @@ class HScript extends Iris
 
 		// Some very commonly used classes
 		set('Type', Type);
+		set('Reflect', Reflect);
+		set('Std', Std);
+		set('Math', Math);
+		set('Json', haxe.Json);
 		#if sys
 		set('File', File);
+		set('FileSystem', FileSystem);
 		set('NativeFileSystem', NativeFileSystem);
 		#end
 		set('FlxG', flixel.FlxG);
 		set('FlxMath', flixel.math.FlxMath);
 		set('FlxSprite', flixel.FlxSprite);
 		set('FlxText', flixel.text.FlxText);
+		set('FlxTextBorderStyle', flixel.text.FlxText.FlxTextBorderStyle);
 		set('FlxCamera', flixel.FlxCamera);
 		set('PsychCamera', backend.PsychCamera);
 		set('FlxTimer', flixel.util.FlxTimer);
 		set('FlxTween', flixel.tweens.FlxTween);
 		set('FlxEase', flixel.tweens.FlxEase);
 		set('FlxColor', CustomFlxColor);
+		set('FlxAxes', {X: flixel.util.FlxAxes.X, Y: flixel.util.FlxAxes.Y, XY: flixel.util.FlxAxes.XY, NONE: flixel.util.FlxAxes.NONE});
+		set('FlxBackdrop', flixel.addons.display.FlxBackdrop);
+		set('FlxGroup', flixel.group.FlxGroup);
+		set('FlxTypedGroup', flixel.group.FlxGroup.FlxTypedGroup);
+		set('FlxSpriteGroup', flixel.group.FlxSpriteGroup);
 		set('Countdown', backend.BaseStage.Countdown);
 		set('PlayState', PlayState);
+		set('CustomState', states.CustomState);
+		set('MainMenuState', mikolka.vslice.ui.MainMenuState);
+		set('StoryMenuState', mikolka.vslice.ui.StoryMenuState);
+		set('TitleState', mikolka.vslice.ui.title.TitleState);
+		set('FreeplayState', states.FreeplayState);
+		set('OptionsState', options.OptionsState);
+		set('GameplayChangersSubstate', options.GameplayChangersSubstate);
+		set('GameplayChangersSubState', options.GameplayChangersSubstate);
 		set('Paths', Paths);
 		set('StorageUtil', StorageUtil);
 		set('Conductor', Conductor);
 		set('ClientPrefs', ClientPrefs);
+		set('CoolUtil', CoolUtil);
+		set('Highscore', Highscore);
+		set('Song', backend.Song);
+		#if DISCORD_ALLOWED
+		set('DiscordClient', backend.Discord.DiscordClient);
+		set('Discord', backend.Discord.DiscordClient);
+		#else
+		set('DiscordClient', {changePresence: function(?a:Dynamic, ?b:Dynamic, ?c:Dynamic, ?d:Dynamic, ?e:Dynamic) {}, resetClientID: function() {}});
+		set('Discord', {changePresence: function(?a:Dynamic, ?b:Dynamic, ?c:Dynamic, ?d:Dynamic, ?e:Dynamic) {}, resetClientID: function() {}});
+		#end
 		#if ACHIEVEMENTS_ALLOWED
 		set('Achievements', Achievements);
 		#end
 		set('Character', Character);
 		set('Alphabet', Alphabet);
+		set('BGSprite', objects.BGSprite);
+		set('HealthIcon', objects.HealthIcon);
 		set('Note', objects.Note);
+		set('StrumNote', objects.StrumNote);
 		set('CustomSubstate', CustomSubstate);
 		#if (!flash && sys)
 		set('FlxRuntimeShader', flixel.addons.display.FlxRuntimeShader);
@@ -220,7 +292,7 @@ class HScript extends Iris
 		set('keyboardReleased', function(name:String) return Reflect.getProperty(FlxG.keys.justReleased, name));
 
 		set('anyGamepadJustPressed', function(name:String) return FlxG.gamepads.anyJustPressed(name));
-		set('anyGamepadPressed', function(name:String) FlxG.gamepads.anyPressed(name));
+		set('anyGamepadPressed', function(name:String) return FlxG.gamepads.anyPressed(name));
 		set('anyGamepadReleased', function(name:String) return FlxG.gamepads.anyJustReleased(name));
 
 		set('gamepadAnalogX', function(id:Int, ?leftStick:Bool = true)
@@ -321,7 +393,13 @@ class HScript extends Iris
 				if(libPackage.length > 0)
 					str = libPackage + '.';
 
-				set(libName, Type.resolveClass(str + libName));
+				var full:String = str + libName;
+				if (CLASS_REDIRECTS.exists(full))
+					full = CLASS_REDIRECTS.get(full);
+
+				var cls:Dynamic = Type.resolveClass(full);
+				if (cls == null) cls = Type.resolveEnum(full);
+				set(libName, cls);
 			}
 			catch (e:IrisError) {
 				Iris.error(Printer.errorToString(e, false), this.interp.posInfos());
@@ -445,9 +523,13 @@ class HScript extends Iris
 			else if (libName == null)
 				libName = '';
 
-			var c:Dynamic = Type.resolveClass(str + libName);
+			var full:String = str + libName;
+			if (CLASS_REDIRECTS.exists(full))
+				full = CLASS_REDIRECTS.get(full);
+
+			var c:Dynamic = Type.resolveClass(full);
 			if (c == null)
-				c = Type.resolveEnum(str + libName);
+				c = Type.resolveEnum(full);
 
 			if (funk.hscript == null)
 				initHaxeModule(funk);
@@ -607,6 +689,19 @@ class CustomInterp extends crowplexus.hscript.Interp
 		if(parentInstance != null && _instanceFields.contains(id)) {
 			var v = Reflect.getProperty(parentInstance, id);
 			return v;
+		}
+
+		var resolvedName:String = HScript.CLASS_REDIRECTS.exists(id) ? HScript.CLASS_REDIRECTS.get(id) : id;
+		var cls:Dynamic = Type.resolveClass(resolvedName);
+		if (cls != null) {
+			variables.set(id, cls);
+			return cls;
+		}
+
+		var enm:Dynamic = Type.resolveEnum(resolvedName);
+		if (enm != null) {
+			variables.set(id, enm);
+			return enm;
 		}
 
 		error(EUnknownVariable(id));

@@ -195,6 +195,10 @@ class Song
 	{
 		if (folder == null) folder = jsonInput;
 		var path = Paths.json('${Paths.formatToSongPath(folder)}/${Paths.formatToSongPath(jsonInput)}');
+		// Caching is on by default for experienced users; the user can disable it
+		// entirely to keep RAM flat. Ultra fast loading never caches the whole file
+		// in a String (huge spam charts would double RAM just for the raw text).
+		if (!ClientPrefs.data.cacheAllowed || ClientPrefs.data.ultraFastLoading) return;
 		if (_rawCache.exists(path) || _preparseRunning.exists(path))
 			return;
 		#if (cpp && MULTITHREADED_LOADING)
@@ -603,6 +607,15 @@ class Song
 		{
 			#if debug trace('streaming chart parse failed, falling back: $e'); #end
 			clearStreamedNotes();
+			// In ultra fast loading mode a failed streaming parse of a huge chart must
+			// NOT fall back to a full String-based parse (that is what OOMs on 500MB+).
+			if (ClientPrefs.data.ultraFastLoading)
+			{
+				try {
+					if (sys.FileSystem.stat(_lastPath).size > 50 * 1024 * 1024)
+						throw 'Ultra fast loading: chart file is too large to load with the fallback parser (${Std.int(sys.FileSystem.stat(_lastPath).size / 1024 / 1024)} MB)';
+				} catch (e2:Dynamic) { throw e2; }
+			}
 			// Full parse, sectionNotes included: generateSong() adopts them.
 			SongJson.skipChart = false;
 			return getChart(jsonInput, folder);
