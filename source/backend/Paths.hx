@@ -82,8 +82,7 @@ class Paths
 		// run the garbage collector for good measure lmfao
 		if (ClientPrefs.data.disableGC) {
 			MemoryUtil.enable();
-			MemoryUtil.collect(true);
-			// trace('${Std.string(FlxG.state)}');
+			MemoryUtil.collect(false); // light GC outside gameplay, no heavy major/compact here
 			if ((cast FlxG.state) is PlayState) MemoryUtil.disable();
 		} else {
 			// trace("-- Cache dump start --");

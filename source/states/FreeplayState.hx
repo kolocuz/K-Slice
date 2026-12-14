@@ -92,8 +92,7 @@ class FreeplayState extends MusicBeatState
 		
 		if (ClientPrefs.data.disableGC) {
 			MemoryUtil.enable();
-			MemoryUtil.collect(true);
-			MemoryUtil.compact();
+			MemoryUtil.collect(false); // light GC in menus
 		}
 		
 		persistentUpdate = true;
@@ -427,7 +426,7 @@ class FreeplayState extends MusicBeatState
 
 					if (ClientPrefs.data.disableGC && !MemoryUtil.isGcEnabled) {
 						MemoryUtil.enable();
-						MemoryUtil.collect(true);
+						MemoryUtil.collect(false);
 					}
 
 					changeSelection();
@@ -565,7 +564,7 @@ class FreeplayState extends MusicBeatState
 				try {
 					if (ClientPrefs.data.disableGC) {
 						MemoryUtil.enable();
-						MemoryUtil.collect(true);
+						MemoryUtil.collect(false);
 					}
 					Song.loadFromJson(poop, true, songs[curSelected].name.toLowerCase());
 				}
@@ -573,7 +572,7 @@ class FreeplayState extends MusicBeatState
 				{
 					if (ClientPrefs.data.disableGC) {
 						MemoryUtil.enable();
-						MemoryUtil.collect(true);
+						MemoryUtil.collect(false);
 					}
 	
 					var errorStr:String = e.message;
@@ -667,7 +666,7 @@ class FreeplayState extends MusicBeatState
 			{
 				if (ClientPrefs.data.disableGC) {
 					MemoryUtil.enable();
-					MemoryUtil.collect(true);
+					MemoryUtil.collect(false);
 				}
 				Song.loadFromJson(poop, true, songLowercase);
 				PlayState.isStoryMode = false;
@@ -679,7 +678,7 @@ class FreeplayState extends MusicBeatState
 			{
 				if (ClientPrefs.data.disableGC) {
 					MemoryUtil.enable();
-					MemoryUtil.collect(true);
+					MemoryUtil.collect(false);
 				}
 				trace('ERROR! ${e.message}');
 
