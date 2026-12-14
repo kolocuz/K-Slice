@@ -281,7 +281,7 @@ class OptionsState extends MusicBeatState
 	override function destroy()
 	{
 		ClientPrefs.loadPrefs();
-		if (!ClientPrefs.data.disableGC && !MemoryUtil.isGcEnabled) {
+		if (!MemoryUtil.isGcEnabled) {
 			MemoryUtil.enable();
 			MemoryUtil.collect(true);
 			MemoryUtil.compact();

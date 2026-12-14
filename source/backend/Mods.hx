@@ -45,6 +45,9 @@ class Mods
 			var pack:Dynamic = getPack(mod);
 			if(pack != null && pack.runsGlobally) globalMods.push(mod);
 		}
+		#if (HSCRIPT_ALLOWED && MODS_ALLOWED)
+		states.StateOverrides.clearCache();
+		#end
 		return globalMods;
 	}
 
@@ -233,6 +236,10 @@ class Mods
 		var list:Array<String> = Mods.parseList().enabled;
 		if(list != null && list[0] != null)
 			Mods.currentModDirectory = list[0];
+		#end
+
+		#if (HSCRIPT_ALLOWED && MODS_ALLOWED)
+		states.StateOverrides.clearCache();
 		#end
 	}
 }

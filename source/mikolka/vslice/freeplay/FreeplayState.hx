@@ -295,8 +295,9 @@ class FreeplayState extends MusicBeatSubstate
 	override function create():Void
 	{
 		if (ClientPrefs.data.disableGC) {
+			MemoryUtil.enable();
+			MemoryUtil.collect(true);
 			MemoryUtil.compact();
-			MemoryUtil.disable();
 		}
 		
 		//? Psych might've reloaded the mod list. Make sure we select current character's mod for the style
@@ -2014,6 +2015,7 @@ class FreeplayState extends MusicBeatSubstate
 
 	public override function destroy():Void
 	{
+		if (!MemoryUtil.isGcEnabled) MemoryUtil.enable();
 		controls.isInSubstate = false;
 		super.destroy();
 		var daSong:Null<FreeplaySongData> = currentFilteredSongs[curSelected];
@@ -2355,7 +2357,6 @@ class FreeplayState extends MusicBeatSubstate
 			if (ClientPrefs.data.disableGC) {
 				MemoryUtil.enable();
 				MemoryUtil.collect(true);
-				MemoryUtil.disable();
 			}
 			PlayState.SONG = Song.loadFromJson(poop, true, songLowercase);
 			PlayState.isStoryMode = false;

@@ -91,8 +91,9 @@ class FreeplayState extends MusicBeatState
 		Paths.clearUnusedMemory();
 		
 		if (ClientPrefs.data.disableGC) {
+			MemoryUtil.enable();
+			MemoryUtil.collect(true);
 			MemoryUtil.compact();
-			MemoryUtil.disable();
 		}
 		
 		persistentUpdate = true;
@@ -565,7 +566,6 @@ class FreeplayState extends MusicBeatState
 					if (ClientPrefs.data.disableGC) {
 						MemoryUtil.enable();
 						MemoryUtil.collect(true);
-						MemoryUtil.disable();
 					}
 					Song.loadFromJson(poop, true, songs[curSelected].name.toLowerCase());
 				}
@@ -668,7 +668,6 @@ class FreeplayState extends MusicBeatState
 				if (ClientPrefs.data.disableGC) {
 					MemoryUtil.enable();
 					MemoryUtil.collect(true);
-					MemoryUtil.disable();
 				}
 				Song.loadFromJson(poop, true, songLowercase);
 				PlayState.isStoryMode = false;
@@ -916,6 +915,7 @@ class FreeplayState extends MusicBeatState
 
 	override function destroy():Void
 	{
+		if (!MemoryUtil.isGcEnabled) MemoryUtil.enable();
 		if(songSearchText != null)
 		{
 			if(songSearchText.parent != null)

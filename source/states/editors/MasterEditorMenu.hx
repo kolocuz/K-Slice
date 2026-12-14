@@ -40,7 +40,7 @@ class MasterEditorMenu extends MusicBeatState
 		DiscordClient.changePresence("Editors Main Menu", null);
 		#end
 
-		if (!ClientPrefs.data.disableGC && !MemoryUtil.isGcEnabled) {
+		if (!MemoryUtil.isGcEnabled) {
 			MemoryUtil.enable();
 			MemoryUtil.collect(true);
 			MemoryUtil.compact();
