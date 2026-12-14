@@ -110,17 +110,7 @@ class MusicBeatSubstate extends FlxSubState
 
 	override function openSubState(SubState:FlxSubState)
 	{
-		#if (HSCRIPT_ALLOWED && MODS_ALLOWED)
-		if (SubState != null && !Std.isOfType(SubState, psychlua.CustomSubstate))
-		{
-			var subName:String = StateOverrides.className(SubState);
-			var overridePath:String = StateOverrides.findSubstate(subName);
-			if (overridePath != null)
-			{
-				SubState = new psychlua.CustomSubstate(subName);
-			}
-		}
-		#end
+		SubState = StateOverrides.resolveSubstate(SubState);
 		super.openSubState(SubState);
 	}
 

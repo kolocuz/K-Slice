@@ -1,6 +1,7 @@
 package states;
 
 import flixel.FlxState;
+import flixel.FlxSubState;
 import backend.Mods;
 import mikolka.funkin.custom.NativeFileSystem;
 
@@ -11,6 +12,7 @@ import mikolka.funkin.custom.NativeFileSystem;
  * The lookup order is:
  *   1. mods/<current mod>/states/<StateName>.hx
  *   2. mods/<global mod>/states/<StateName>.hx  (for every enabled global mod)
+ *   3. mods/states/<StateName>.hx               (engine-wide fallback)
  */
 class StateOverrides
 {
@@ -27,6 +29,21 @@ class StateOverrides
 
 		var dot:Int = fullName.lastIndexOf('.');
 		return dot > -1 ? fullName.substr(dot + 1) : fullName;
+	}
+
+	/** Replaces an engine substate with its mod HScript override when one exists. */
+	public static function resolveSubstate(subState:FlxSubState):FlxSubState
+	{
+		#if (HSCRIPT_ALLOWED && MODS_ALLOWED)
+		if (subState != null && !Std.isOfType(subState, psychlua.CustomSubstate))
+		{
+			var subName:String = className(subState);
+			var overridePath:String = findSubstate(subName);
+			if (overridePath != null)
+				return new psychlua.CustomSubstate(subName, overridePath);
+		}
+		#end
+		return subState;
 	}
 
 	#if (HSCRIPT_ALLOWED && MODS_ALLOWED)
@@ -53,6 +70,9 @@ class StateOverrides
 			if (!candidates.contains(path))
 				candidates.push(path);
 		}
+
+		// Engine-wide override that doesn't belong to a specific mod.
+		candidates.push('mods/states/' + stateName + '.hx');
 
 		var found:String = null;
 		for (path in candidates)
@@ -89,6 +109,9 @@ class StateOverrides
 			if (!candidates.contains(path))
 				candidates.push(path);
 		}
+
+		// Engine-wide override that doesn't belong to a specific mod.
+		candidates.push('mods/substates/' + substateName + '.hx');
 
 		var found:String = null;
 		for (path in candidates)

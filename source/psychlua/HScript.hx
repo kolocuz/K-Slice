@@ -51,17 +51,19 @@ class HScript extends Iris
 		for (line in lines)
 		{
 			var trimmed:String = line.trim();
-			if (trimmed.startsWith('using ') && trimmed.endsWith(';'))
+			if (trimmed.startsWith('using ') && trimmed.indexOf(';') > 0)
 			{
 				out.push('// ' + line);
 				continue;
 			}
-			if (trimmed.startsWith('import ') && trimmed.endsWith(';'))
+			if (trimmed.startsWith('import ') && trimmed.indexOf(';') > 0)
 			{
-				var imp:String = trimmed.substr(7, trimmed.length - 8).trim();
+				var semi:Int = trimmed.indexOf(';');
+				var imp:String = trimmed.substr(7, semi - 7).trim();
 				if (CLASS_REDIRECTS.exists(imp))
 				{
-					out.push('import ' + CLASS_REDIRECTS.get(imp) + ';');
+					var rest:String = trimmed.substr(semi + 1).trim();
+					out.push('import ' + CLASS_REDIRECTS.get(imp) + ';' + (rest.length > 0 ? ' ' + rest : ''));
 					continue;
 				}
 			}

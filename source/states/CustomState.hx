@@ -178,25 +178,12 @@ class CustomState extends MusicBeatState
 	/** Automatically crops wide 1280x720 content to fill non-16:9 windows without black bars. */
 	public var autoCropWindow:Bool = true;
 	private var _lastCropMult:Float = 1.0;
+	private var _baseZoom:Float = 1.0;
 
 	var started:Bool = false;
 
-	public static final CLASS_REDIRECTS:Map<String, String> = [
-		'backend.Discord' => 'backend.DiscordClient',
-		'substates.GameplayChangersSubstate' => 'options.GameplayChangersSubstate',
-		'substates.GameplayChangersSubState' => 'options.GameplayChangersSubstate',
-		'states.MainMenuState' => 'mikolka.vslice.ui.MainMenuState',
-		'states.StoryMenuState' => 'mikolka.vslice.ui.StoryMenuState',
-		'states.TitleState' => 'mikolka.vslice.ui.title.TitleState',
-		'editors.MasterEditorMenu' => 'states.editors.MasterEditorMenu',
-		'states.MasterEditorState' => 'states.editors.MasterEditorMenu',
-		'flixel.addons.display.FlxRuntimeShader' => 'flixel.addons.display.FlxRuntimeShader',
-		'flixel.system.scaleModes.StageSizeScaleMode' => 'flixel.system.scaleModes.StageSizeScaleMode',
-		'flixel.system.scaleModes.FillScaleMode' => 'flixel.system.scaleModes.FillScaleMode',
-		'flixel.system.scaleModes.RatioScaleMode' => 'flixel.system.scaleModes.RatioScaleMode',
-		'flixel.system.scaleModes.FixedScaleMode' => 'flixel.system.scaleModes.FixedScaleMode',
-		'hxvlc.flixel.FlxVideoSprite' => 'hxvlc.flixel.FlxVideoSprite'
-	];
+	/** Legacy Psych Engine import aliases, shared with psychlua.HScript so both lists stay in sync. */
+	public static final CLASS_REDIRECTS:Map<String, String> = psychlua.HScript.CLASS_REDIRECTS;
 
 	public function new(?scriptPath:String = null)
 	{
@@ -213,6 +200,11 @@ class CustomState extends MusicBeatState
 	/** Convenience: open a state defined by an HScript file. */
 	public static function switchTo(?scriptPath:String = null)
 	{
+		if (scriptPath == null || scriptPath.length == 0 || !NativeFileSystem.exists(scriptPath))
+		{
+			trace('CustomState: script not found: $scriptPath');
+			return;
+		}
 		MusicBeatState.switchState(new CustomState(scriptPath));
 	}
 
@@ -220,39 +212,24 @@ class CustomState extends MusicBeatState
 	{
 		super.create();
 		instance = this;
+		if (FlxG.camera != null)
+			_baseZoom = FlxG.camera.zoom;
 		runScript();
 	}
 
-	function preprocessCode(raw:String):String
+	static function preprocessCode(raw:String):String
 	{
-		var lines:Array<String> = raw.split('\n');
-		var out:Array<String> = [];
-		for (line in lines)
-		{
-			var trimmed:String = line.trim();
-			if (trimmed.startsWith('using ') && trimmed.endsWith(';'))
-			{
-				out.push('// ' + line);
-				continue;
-			}
-			if (trimmed.startsWith('import ') && trimmed.endsWith(';'))
-			{
-				var imp:String = trimmed.substr(7, trimmed.length - 8).trim();
-				if (CLASS_REDIRECTS.exists(imp))
-				{
-					out.push('import ' + CLASS_REDIRECTS.get(imp) + ';');
-					continue;
-				}
-			}
-			out.push(line);
-		}
-		return out.join('\n');
+		return psychlua.HScript.preprocessCode(raw);
 	}
 
-	function runScript()
+	/**
+	 * Loads an HScript file and prepares the shared script environment.
+	 * Throws when the file can't be read or the script fails to execute.
+	 */
+	public static function createScript(scriptPath:String, target:Dynamic, ?extraVars:Map<String, Dynamic>):Iris
 	{
 		if (scriptPath == null || scriptPath.length == 0)
-			return;
+			throw 'No script path';
 
 		var code:String = null;
 		try
@@ -261,24 +238,40 @@ class CustomState extends MusicBeatState
 		}
 		catch (e:Dynamic)
 		{
-			trace('CustomState: could not read "$scriptPath": $e');
-			return;
+			throw 'Could not read "$scriptPath": ' + e;
 		}
+		if (code == null)
+			throw 'File not found: ' + scriptPath;
 
 		code = preprocessCode(code);
 
-		script = new Iris(code, new IrisConfig(scriptPath, false, false));
+		var script:Iris = new Iris(code, new IrisConfig(scriptPath, false, false));
 		var customInterp:CustomStateInterp = new CustomStateInterp();
-		customInterp.parentInstance = this;
+		customInterp.parentInstance = target;
 		customInterp.showPosOnLog = false;
 		script.interp = customInterp;
 
+		setupEnvironment(script, target);
+
+		if (extraVars != null)
+		{
+			for (key => value in extraVars)
+				script.set(key, value);
+		}
+
+		script.execute();
+		return script;
+	}
+
+	/** Shared globals for state and substate scripts. */
+	public static function setupEnvironment(script:Iris, target:Dynamic):Void
+	{
 		// Core context
-		script.set('game', this);
-		script.set('state', this);
-		script.set('this', this);
+		script.set('game', target);
+		script.set('state', target);
+		script.set('this', target);
 		script.set('controls', Controls.instance);
-		script.set('customState', this);
+		script.set('customState', target);
 
 		// Standard Haxe, Lime & OpenFL
 		script.set('Type', Type);
@@ -504,24 +497,30 @@ class CustomState extends MusicBeatState
 		});
 
 		// State helpers
-		script.set('add', function(obj:Dynamic) add(obj));
-		script.set('remove', function(obj:Dynamic, splice:Bool = true) remove(obj, splice));
-		script.set('insert', function(pos:Int, obj:Dynamic) insert(pos, obj));
-		script.set('removeAll', function() clear());
-		script.set('openSubState', function(subState:Dynamic) openSubState(subState));
-		script.set('closeSubState', function() closeSubState());
+		script.set('add', function(obj:Dynamic) target.add(obj));
+		script.set('remove', function(obj:Dynamic, splice:Bool = true) target.remove(obj, splice));
+		script.set('insert', function(pos:Int, obj:Dynamic) target.insert(pos, obj));
+		script.set('removeAll', function() target.clear());
+		script.set('openSubState', function(subState:Dynamic) target.openSubState(subState));
+		script.set('closeSubState', function() target.closeSubState());
 		script.set('initPsychCamera', function() return new PsychCamera());
 		script.set('createGroup', function() return new FlxSpriteGroup());
-		script.set('addIntToInt64', function(a:Dynamic, b:Dynamic) return a + b);
+	}
+
+	function runScript()
+	{
+		if (scriptPath == null || scriptPath.length == 0)
+			return;
 
 		try
 		{
-			script.execute();
+			script = createScript(scriptPath, this);
 		}
 		catch (e:Dynamic)
 		{
 			trace('CustomState: failed to run "$scriptPath": $e');
 			script = null;
+			showError('CustomState: failed to run "' + scriptPath + '"\n' + e);
 			return;
 		}
 
@@ -530,6 +529,19 @@ class CustomState extends MusicBeatState
 			callScript('onCreate');
 		syncFlags();
 		updateAutoCrop();
+		if (hasFunction('onCreatePost'))
+			callScript('onCreatePost');
+	}
+
+	function showError(message:String):Void
+	{
+		var errText:FlxText = new FlxText(0, 0, FlxG.width, message, 16);
+		errText.setFormat(null, 16, FlxColor.RED, CENTER);
+		errText.screenCenter();
+		errText.borderStyle = FlxTextBorderStyle.OUTLINE;
+		errText.borderColor = FlxColor.BLACK;
+		errText.borderSize = 2;
+		add(errText);
 	}
 
 	function updateAutoCrop():Void
@@ -553,9 +565,8 @@ class CustomState extends MusicBeatState
 
 		if (Math.abs(targetMult - _lastCropMult) > 0.001)
 		{
-			var baseZoom:Float = FlxG.camera.zoom / _lastCropMult;
 			_lastCropMult = targetMult;
-			FlxG.camera.zoom = baseZoom * _lastCropMult;
+			FlxG.camera.zoom = _baseZoom * _lastCropMult;
 		}
 	}
 
@@ -605,6 +616,8 @@ class CustomState extends MusicBeatState
 			updateAutoCrop();
 		}
 		super.update(elapsed);
+		if (script != null && started && hasFunction('onUpdatePost'))
+			callScript('onUpdatePost', [elapsed]);
 	}
 
 	override function stepHit()
@@ -644,6 +657,9 @@ class CustomState extends MusicBeatState
 
 		if (instance == this)
 			instance = null;
+
+		if (FlxG.camera != null && _lastCropMult != 1.0)
+			FlxG.camera.zoom = _baseZoom;
 
 		super.destroy();
 	}

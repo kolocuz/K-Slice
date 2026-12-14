@@ -3,6 +3,7 @@ package backend;
 import options.GameplaySettingsSubState;
 import openfl.display.BitmapData;
 import flixel.FlxState;
+import flixel.FlxSubState;
 import backend.PsychCamera;
 import states.StateOverrides;
 
@@ -258,12 +259,14 @@ class MusicBeatState extends FlxState
 		if(nextState == null) nextState = FlxG.state;
 
 		// A mod can replace any engine state with mods/<mod>/states/<StateName>.hx
+		#if (HSCRIPT_ALLOWED && MODS_ALLOWED)
 		if(!Std.isOfType(nextState, states.CustomState))
 		{
 			var overridePath:String = StateOverrides.find(StateOverrides.className(nextState));
 			if(overridePath != null)
 				nextState = new states.CustomState(overridePath);
 		}
+		#end
 
 		if(nextState == FlxG.state)
 		{
@@ -274,6 +277,12 @@ class MusicBeatState extends FlxState
 		if(FlxTransitionableState.skipNextTransIn) FlxG.switchState(nextState);
 		else startTransition(nextState);
 		FlxTransitionableState.skipNextTransIn = false;
+	}
+
+	override function openSubState(SubState:FlxSubState)
+	{
+		SubState = StateOverrides.resolveSubstate(SubState);
+		super.openSubState(SubState);
 	}
 
 	public static function resetState() {
