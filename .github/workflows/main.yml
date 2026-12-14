@@ -43,6 +43,7 @@ on:
 
 permissions:
   contents: write
+  actions: write
 
 # One build/release per version at a time, so two runs can't race and create
 # duplicate draft releases for the same tag.
