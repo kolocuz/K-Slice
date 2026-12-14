@@ -51,10 +51,6 @@ jobs:
         if: steps.load-lib-cache.outputs.cache-hit != 'true'
         run: ${{ inputs.setupScript }}
 
-      - name: Install hxvlc
-        if: steps.load-lib-cache.outputs.cache-hit != 'true'
-        run: haxelib install hxvlc 2.2.2 --quiet
-
       - name: Link local libs
         if: steps.load-lib-cache.outputs.cache-hit != 'true'
         run: |

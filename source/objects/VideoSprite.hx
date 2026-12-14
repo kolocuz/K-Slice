@@ -5,9 +5,6 @@ import substates.PauseSubState;
 #if hxvlc
 import hxvlc.flixel.FlxVideoSprite;
 #end
-#if hxCodec
-import hxcodec.flixel.FlxVideoSprite;
-#end
 
 class VideoSprite extends FlxSpriteGroup {
 	#if VIDEOS_ALLOWED
@@ -27,7 +24,7 @@ class VideoSprite extends FlxSpriteGroup {
 
 	var pauseJustClosed:Bool = false;
 
-	private var doWeLoop:Bool = false; // for hxCodec
+	private var doWeLoop:Bool = false;
 
 	public function new(videoName:String, isWaiting:Bool, canSkip:Bool = false, shouldLoop:Dynamic = false) {
 		super();

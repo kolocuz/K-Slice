@@ -1,11 +1,7 @@
 package mikolka.vslice.ui.title;
 #if VIDEOS_ALLOWED
 import mikolka.compatibility.ModsHelper;
-#if hxCodec
-import hxcodec.flixel.FlxVideoSprite;
-#else
 import hxvlc.flixel.FlxVideoSprite;
-#end
 
 using mikolka.funkin.utils.ArrayTools;
 import mikolka.vslice.ui.title.TitleState;
@@ -52,7 +48,7 @@ class AttractState extends MusicBeatSubstate
 		playVideoHTML5(ATTRACT_VIDEO_PATH);
 		#end
 
-		#if (hxvlc || hxCodec)
+		#if hxvlc
 		if (ATTRACT_VIDEO_PATH == '')
 			ATTRACT_VIDEO_PATH = ModsHelper.collectVideos();
 		#if debug trace('Playing native video ${ATTRACT_VIDEO_PATH}'); #end
@@ -154,7 +150,7 @@ class AttractState extends MusicBeatSubstate
 		}
 		#end
 
-		#if (hxvlc || hxCodec)
+		#if hxvlc
 		if (vid != null)
 		{
 			vid.stop();
@@ -162,7 +158,7 @@ class AttractState extends MusicBeatSubstate
 		}
 		#end
 
-		#if (html5 || hxCodec)
+		#if html5
 		vid.destroy();
 		vid = null;
 		#end
