@@ -87,7 +87,8 @@ class StorageUtil
 		if(ClientPrefs.data.storageType == "INTERNAL") return;
 		if (!isAPI33){
 			trace("Requesting EXTERNAL_STORAGE");
-			AndroidPermissions.requestPermissions(['READ_EXTERNAL_STORAGE', 'WRITE_EXTERNAL_STORAGE']);
+			AndroidPermissions.requestPermission('READ_EXTERNAL_STORAGE');
+            AndroidPermissions.requestPermission('WRITE_EXTERNAL_STORAGE');
 		}
 
 		if (!AndroidEnvironment.isExternalStorageManager())
