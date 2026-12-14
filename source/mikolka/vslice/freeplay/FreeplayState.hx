@@ -296,8 +296,7 @@ class FreeplayState extends MusicBeatSubstate
 	{
 		if (ClientPrefs.data.disableGC) {
 			MemoryUtil.enable();
-			MemoryUtil.collect(true);
-			MemoryUtil.compact();
+			MemoryUtil.collect(false); // light GC in menus
 		}
 		
 		//? Psych might've reloaded the mod list. Make sure we select current character's mod for the style
@@ -903,7 +902,7 @@ class FreeplayState extends MusicBeatSubstate
 	
 		if (ClientPrefs.data.disableGC && !MemoryUtil.isGcEnabled) {
 			MemoryUtil.enable();
-			MemoryUtil.collect(true);
+			MemoryUtil.collect(false);
 		}
 	}
 
@@ -2356,7 +2355,7 @@ class FreeplayState extends MusicBeatSubstate
 		{
 			if (ClientPrefs.data.disableGC) {
 				MemoryUtil.enable();
-				MemoryUtil.collect(true);
+				MemoryUtil.collect(false);
 			}
 			PlayState.SONG = Song.loadFromJson(poop, true, songLowercase);
 			PlayState.isStoryMode = false;
@@ -2369,7 +2368,7 @@ class FreeplayState extends MusicBeatSubstate
 		{
 			if (ClientPrefs.data.disableGC) {
 				MemoryUtil.enable();
-				MemoryUtil.collect(true);
+				MemoryUtil.collect(false);
 			}
 			busy = false;
 			letterSort.inputEnabled = true;

@@ -6159,7 +6159,7 @@ static function set_loaded(value:Bool):Bool {
 		inPlayState = false;
 		if (ClientPrefs.data.disableGC) {
 			MemoryUtil.enable();
-			MemoryUtil.collect(true);
+			MemoryUtil.collect(false); // light GC on exit; full collect happens briefly on next PlayState entry
 		}
 		super.destroy();
 	}
