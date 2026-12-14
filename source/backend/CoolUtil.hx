@@ -613,9 +613,7 @@ class CoolUtil
 
 	public static function showPopUp(title:String, message:String):Void
 	{
-		#if android
-		AndroidTools.showAlertDialog(title, message, {name: "OK", func: null}, null);
-		#elseif windows
+		#if windows
 		sendMsgBox(message, title);
 		#else
 		FlxG.stage.window.alert(message, title);
