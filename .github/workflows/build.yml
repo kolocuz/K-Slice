@@ -13,8 +13,6 @@ on:
       artifactName:
         required: true
         type: string
-      # Optional: upload raw build output instead of the packaged dist/* files.
-      # Kept for compatibility with older callers (e.g. main-dev.yml).
       artifactPath:
         required: false
         type: string
@@ -75,18 +73,6 @@ jobs:
             .haxelib/
           restore-keys: |
             ${{ inputs.cacheLibrariesPath }}
-
-      - name: Relink local libs for current OS
-        shell: bash
-        run: |
-          haxelib dev flixel libs/flixel
-          haxelib dev flxanimate libs/flxanimate
-          haxelib dev funkin.vis libs/funkin.vis
-          haxelib dev grig.audio libs/grig.audio
-
-      - name: Install extension-androidtools
-        if: inputs.exportPath == 'android'
-        run: haxelib install extension-androidtools
 
       - name: Restore existing build cache (fast only)
         if: inputs.buildMode == 'fast'
