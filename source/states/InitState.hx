@@ -44,6 +44,11 @@ class InitState extends MusicBeatState
 		trace("Loading game settings");
 		ClientPrefs.loadPrefs();
 
+		// No GC mode: disable the collector once for the whole session.
+		// Manual collections still work while disabled (cpp.vm.Gc.run).
+		if (ClientPrefs.data.disableGC)
+			mikolka.funkin.utils.MemoryUtil.disable();
+
 		trace("Loading translations");
 		Language.reloadPhrases();
 

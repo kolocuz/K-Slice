@@ -40,10 +40,8 @@ class MasterEditorMenu extends MusicBeatState
 		DiscordClient.changePresence("Editors Main Menu", null);
 		#end
 
-		if (ClientPrefs.data.disableGC && !MemoryUtil.isGcEnabled) {
-			MemoryUtil.enable();
+		if (ClientPrefs.data.disableGC)
 			MemoryUtil.collect(false); // light GC in editors
-		}
 		
 		var bg:FlxSprite = new FlxSprite().loadGraphic(Paths.image('menuDesat'));
 		bg.scrollFactor.set();

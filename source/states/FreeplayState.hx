@@ -90,10 +90,8 @@ class FreeplayState extends MusicBeatState
 		Paths.clearStoredMemory();
 		Paths.clearUnusedMemory();
 		
-		if (ClientPrefs.data.disableGC) {
-			MemoryUtil.enable();
+		if (ClientPrefs.data.disableGC)
 			MemoryUtil.collect(false); // light GC in menus
-		}
 		
 		persistentUpdate = true;
 		PlayState.isStoryMode = false;
@@ -424,10 +422,8 @@ class FreeplayState extends MusicBeatState
 					createSearchUI();
 					scoreText.visible = scoreBG.visible = diffText.visible = bottomBG.visible = bottomText.visible = true;
 
-					if (ClientPrefs.data.disableGC && !MemoryUtil.isGcEnabled) {
-						MemoryUtil.enable();
+					if (ClientPrefs.data.disableGC)
 						MemoryUtil.collect(false);
-					}
 
 					changeSelection();
 					updateTexts(delayTime);
@@ -530,10 +526,6 @@ class FreeplayState extends MusicBeatState
 				player.playingMusic = false;
 				player.switchPlayMusic();
 
-				if (ClientPrefs.data.disableGC) {
-					MemoryUtil.enable();
-				}
-
 				FlxG.sound.playMusic(Paths.music('freakyMenu'), 0);
 				FlxTween.tween(FlxG.sound.music, {volume: ClientPrefs.data.bgmVolume}, 1);
 			}
@@ -562,18 +554,14 @@ class FreeplayState extends MusicBeatState
 				var poop:String = Highscore.formatSong(songs[curSelected].name.toLowerCase(), curDifficulty);
 
 				try {
-					if (ClientPrefs.data.disableGC) {
-						MemoryUtil.enable();
+					if (ClientPrefs.data.disableGC)
 						MemoryUtil.collect(false);
-					}
 					Song.loadFromJson(poop, true, songs[curSelected].name.toLowerCase());
 				}
 				catch(e:haxe.Exception)
 				{
-					if (ClientPrefs.data.disableGC) {
-						MemoryUtil.enable();
+					if (ClientPrefs.data.disableGC)
 						MemoryUtil.collect(false);
-					}
 	
 					var errorStr:String = e.message;
 					if(errorStr.contains('There is no TEXT asset with an ID of')) errorStr = 'Missing file: ' + errorStr.substring(errorStr.indexOf(songLowercase), errorStr.length-1); //Missing chart
@@ -664,10 +652,8 @@ class FreeplayState extends MusicBeatState
 
 			try
 			{
-				if (ClientPrefs.data.disableGC) {
-					MemoryUtil.enable();
+				if (ClientPrefs.data.disableGC)
 					MemoryUtil.collect(false);
-				}
 				Song.loadFromJson(poop, true, songLowercase);
 				PlayState.isStoryMode = false;
 				PlayState.storyDifficulty = curDifficulty;
@@ -676,10 +662,8 @@ class FreeplayState extends MusicBeatState
 			}
 			catch(e:haxe.Exception)
 			{
-				if (ClientPrefs.data.disableGC) {
-					MemoryUtil.enable();
+				if (ClientPrefs.data.disableGC)
 					MemoryUtil.collect(false);
-				}
 				trace('ERROR! ${e.message}');
 
 				var errorStr:String = e.message;
@@ -914,7 +898,6 @@ class FreeplayState extends MusicBeatState
 
 	override function destroy():Void
 	{
-		if (!MemoryUtil.isGcEnabled) MemoryUtil.enable();
 		if(songSearchText != null)
 		{
 			if(songSearchText.parent != null)

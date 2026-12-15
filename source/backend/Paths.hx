@@ -79,23 +79,11 @@ class Paths
 			}
 		}
 		
-		// run the garbage collector for good measure lmfao
-		if (ClientPrefs.data.disableGC) {
-			MemoryUtil.enable();
-			MemoryUtil.collect(false); // light GC outside gameplay, no heavy major/compact here
-			if ((cast FlxG.state) is PlayState) MemoryUtil.disable();
-		} else {
-			// trace("-- Cache dump start --");
-			// @:privateAccess
-			// for(x in FlxG.bitmap._cache.keys()) trace(x);
-			// // run the garbage collector for good measure lmfao
-			// trace("-- END --");
-
-			System.gc();
-		}
-		
+		// No GC mode: light manual collection only; with the option off the engine's
+		// automatic collector handles this by itself.
 		#if cpp
-		cpp.NativeGc.run(true);
+		if (ClientPrefs.data.disableGC)
+			MemoryUtil.collect(false);
 		#end
 	}
 
