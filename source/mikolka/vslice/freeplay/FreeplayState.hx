@@ -294,10 +294,8 @@ class FreeplayState extends MusicBeatSubstate
 
 	override function create():Void
 	{
-		if (ClientPrefs.data.disableGC) {
-			MemoryUtil.enable();
+		if (ClientPrefs.data.disableGC)
 			MemoryUtil.collect(false); // light GC in menus
-		}
 		
 		//? Psych might've reloaded the mod list. Make sure we select current character's mod for the style
 		SongMenuItem.reloadGlobalItemData();
@@ -900,10 +898,8 @@ class FreeplayState extends MusicBeatSubstate
 		missingTextBG.cameras = [FlxG.cameras.list[FlxG.cameras.list.length - 1]];
 		missingText.cameras = [FlxG.cameras.list[FlxG.cameras.list.length - 1]];
 	
-		if (ClientPrefs.data.disableGC && !MemoryUtil.isGcEnabled) {
-			MemoryUtil.enable();
+		if (ClientPrefs.data.disableGC)
 			MemoryUtil.collect(false);
-		}
 	}
 
 	var currentFilter:SongFilter = null;
@@ -2014,7 +2010,6 @@ class FreeplayState extends MusicBeatSubstate
 
 	public override function destroy():Void
 	{
-		if (!MemoryUtil.isGcEnabled) MemoryUtil.enable();
 		controls.isInSubstate = false;
 		super.destroy();
 		var daSong:Null<FreeplaySongData> = currentFilteredSongs[curSelected];
@@ -2353,10 +2348,8 @@ class FreeplayState extends MusicBeatSubstate
 
 		try
 		{
-			if (ClientPrefs.data.disableGC) {
-				MemoryUtil.enable();
+			if (ClientPrefs.data.disableGC)
 				MemoryUtil.collect(false);
-			}
 			PlayState.SONG = Song.loadFromJson(poop, true, songLowercase);
 			PlayState.isStoryMode = false;
 			PlayState.storyDifficulty = diffId;
@@ -2366,10 +2359,8 @@ class FreeplayState extends MusicBeatSubstate
 
 		catch (e:haxe.Exception)
 		{
-			if (ClientPrefs.data.disableGC) {
-				MemoryUtil.enable();
+			if (ClientPrefs.data.disableGC)
 				MemoryUtil.collect(false);
-			}
 			busy = false;
 			letterSort.inputEnabled = true;
 			

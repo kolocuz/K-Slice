@@ -256,6 +256,12 @@ class MusicBeatState extends FlxState
 	}
 
 	public static function switchState(nextState:FlxState = null) {
+		// No GC mode: light manual collection on state transitions instead of automatic GC
+		#if cpp
+		if (ClientPrefs.data.disableGC)
+			mikolka.funkin.utils.MemoryUtil.collect(false);
+		#end
+
 		if(nextState == null) nextState = FlxG.state;
 
 		// A mod can replace any engine state with mods/<mod>/states/<StateName>.hx

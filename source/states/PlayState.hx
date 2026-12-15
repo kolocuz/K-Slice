@@ -1008,11 +1008,10 @@ static function set_loaded(value:Bool):Bool {
 		}
 		#end
 
-		if (ClientPrefs.data.disableGC) {
-			MemoryUtil.enable();
-			MemoryUtil.collect(true);
-			MemoryUtil.disable();
-		}
+		// No GC mode: collector stays disabled for the whole session; a light manual
+		// collection here is enough, the heavy one happens on exit.
+		if (ClientPrefs.data.disableGC)
+			MemoryUtil.collect(false);
 	}
 
 	/** Final settings after super.create() */
@@ -3260,11 +3259,9 @@ static function set_loaded(value:Bool):Bool {
 				botplayTxt.size = Math.round(botplayTxt.size * 0.8);
 			}
 
-			if (gcRate != 0 && frameCount % gcRate == 0) {
-				if (ClientPrefs.data.disableGC) MemoryUtil.enable();
+			if (ClientPrefs.data.disableGC && gcRate != 0 && frameCount % gcRate == 0) {
 				MemoryUtil.collect(gcMain);
 				if (gcMain) MemoryUtil.compact();
-				if (ClientPrefs.data.disableGC) MemoryUtil.disable();
 			}
 		}
 		#end
@@ -6157,10 +6154,9 @@ static function set_loaded(value:Bool):Bool {
 		#end
 
 		inPlayState = false;
-		if (ClientPrefs.data.disableGC) {
-			MemoryUtil.enable();
-			MemoryUtil.collect(false); // light GC on exit; full collect happens briefly on next PlayState entry
-		}
+		// No GC mode: one full collection on exit, then GC stays disabled for the session
+		if (ClientPrefs.data.disableGC)
+			MemoryUtil.collect(true);
 		super.destroy();
 	}
 

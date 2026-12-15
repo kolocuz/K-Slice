@@ -162,9 +162,20 @@ class OptimizeSettingsSubState extends BaseOptionsMenu
 		addOption(option);
 
         var option:Option = new Option('Disable Garbage Collector',
-			"If checked, You can play the main game without GC lag.\nIt only works on loading/playing charts.",
+			"If checked, the GC stays off for the whole game\nand runs manually only on transitions.",
 			'disableGC',
 			BOOL);
+		option.onChange = function() {
+			#if cpp
+			if (ClientPrefs.data.disableGC) {
+				mikolka.funkin.utils.MemoryUtil.collect(false);
+				mikolka.funkin.utils.MemoryUtil.disable();
+			} else {
+				mikolka.funkin.utils.MemoryUtil.enable();
+				mikolka.funkin.utils.MemoryUtil.collect(false);
+			}
+			#end
+		};
 		addOption(option);
 
         var option:Option = new Option('Smooth Song Position',
