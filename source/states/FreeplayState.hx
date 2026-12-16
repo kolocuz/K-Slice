@@ -870,7 +870,8 @@ class FreeplayState extends MusicBeatState
 				oldIcon.visible = oldIcon.active = false;
 		}
 
-		_lastVisibles = [];
+		// Reuse the array: this used to allocate a fresh [] every frame
+		_lastVisibles.resize(0);
 
 		min = Math.round(Math.max(0, Math.min(songs.length, lerpSelected - _drawDistance)));
 		max = Math.round(Math.max(0, Math.min(songs.length, lerpSelected + _drawDistance)));

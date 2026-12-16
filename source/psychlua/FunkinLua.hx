@@ -71,7 +71,10 @@ class FunkinLua {
 
 		this.scriptName = scriptName.trim();
 		curGame = PlayState.instance;
-		if(curGame != null) curGame.luaArray.push(this);
+		if(curGame != null) {
+			curGame.luaArray.push(this);
+			CallbackHandler.scriptListVersion++; // invalidates the "state -> script" cache
+		}
 
 		myFolder = this.scriptName.split('/');
 		#if MODS_ALLOWED
@@ -391,7 +394,16 @@ class FunkinLua {
 				difficultyNum = PlayState.storyDifficulty;
 
 			var poop = Highscore.formatSong(name, difficultyNum);
-			Song.loadFromJson(poop, true, name);
+			// A missing chart now throws instead of handing null to PlayState.
+			try
+			{
+				Song.loadFromJson(poop, true, name);
+			}
+			catch (e:haxe.Exception)
+			{
+				luaTrace('loadSong: could not load chart ${Song.chartPath != null ? Song.chartPath : poop}: ${e.message}', false, false, FlxColor.RED);
+				return;
+			}
 			PlayState.storyDifficulty = difficultyNum;
 			FlxG.state.persistentUpdate = false;
 			LoadingState.loadAndSwitchState(new PlayState());

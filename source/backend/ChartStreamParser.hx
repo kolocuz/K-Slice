@@ -15,13 +15,20 @@ class ChartStreamParser
 	static final CHUNK_SIZE:Int = 131072; // 128 KB
 
 	/**
+	 * Set when a chart uses note data the flat format cannot represent:
+	 * extra note fields (5th and beyond) or object-shaped notes.
+	 * The caller must fall back to the full parser for that chart.
+	 */
+	public static var hasCustomNotes:Bool = false;
+
+	/**
 	 * Estimates the note count by probing the file tail: the last sectionNotes
 	 * block is the densest sample of the file's real bytes-per-note ratio, so
 	 * fileSize / bytesPerNote beats any fixed guess (matters on huge spam charts).
 	 */
 	static function estimateNoteCount(path:String, fileSize:Float):Int
 	{
-		var fallback:Int = Std.int(fileSize / (ClientPrefs.data.ultraFastLoading ? 12 : 40)) + 16;
+		var fallback:Int = Std.int(fileSize / 12) + 16; // safe upper bound for dense spam charts
 		try
 		{
 			var tailSize:Int = 65536;
@@ -100,6 +107,7 @@ class ChartStreamParser
 	public static function parse(path:String, nameForError:String):SwagSong
 	{
 		Song.clearStreamedNotes();
+		hasCustomNotes = false;
 
 		var fileSize:Float = sys.FileSystem.stat(path).size;
 		// Ultra fast loading: spam charts can hold ~12 bytes per note in the JSON.
@@ -283,7 +291,11 @@ class ChartStreamParser
 							case ' '.code, '\r'.code, '\n'.code, '\t'.code:
 							case ','.code:
 								// Comma between fields of one note: [strum, data, sustain, type]
-								if (skipDepth == 0 && depth == 2) fieldIdx++;
+								if (skipDepth == 0 && depth == 2) {
+									fieldIdx++;
+									// 5th and further fields are custom note properties
+									if (fieldIdx > 3) hasCustomNotes = true;
+								}
 							case '"'.code:
 								inString = true;
 								escaped = false;
@@ -298,6 +310,9 @@ class ChartStreamParser
 								}
 								else skipDepth++;
 							case '{'.code:
+								// Object-shaped note (e.g. {"strumTime":..., ...}) is not
+								// representable as [strum, data, sustain, type]
+								if (skipDepth == 0 && depth == 1) hasCustomNotes = true;
 								skipDepth++;
 							case ']'.code, '}'.code:
 								if (skipDepth > 0) skipDepth--;

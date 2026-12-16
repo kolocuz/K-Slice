@@ -190,12 +190,6 @@ class OptimizeSettingsSubState extends BaseOptionsMenu
 			BOOL);
 		addOption(option);
 
-        var option:Option = new Option('Ultra Fast Loading',
-			'If enabled, charts are loaded into flat typed buffers without creating\nper-note objects, drastically reducing RAM usage on huge spam charts.\nMay break custom note properties in Lua/HScript mods.',
-			'ultraFastLoading',
-			BOOL);
-		addOption(option);
-
         var option:Option = new Option('Cache Charts',
 			'If enabled (default), chart files are cached in RAM after the first load\nfor instant re-entry. Disable to keep RAM usage flat on huge spam charts.',
 			'cacheAllowed',

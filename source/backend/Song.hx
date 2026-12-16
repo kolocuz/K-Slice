@@ -89,20 +89,22 @@ class Song
 			{
 				var sec:SwagSection = songJson.notes[secNum];
 
-				var i:Int = 0;
 				var notes:Array<Dynamic> = sec.sectionNotes;
 				var len:Int = notes.length;
-				while(i < len)
+				// Single-pass compaction instead of notes.remove(), which rescanned
+				// the array from the start every time (O(n^2) per section): events go
+				// to songJson.events, event notes are dropped, the rest are shifted
+				// left keeping their original order.
+				var write:Int = 0;
+				for (read in 0...len)
 				{
-					var note:Array<Dynamic> = notes[i];
+					var note:Array<Dynamic> = notes[read];
 					if(note[1] < 0)
-					{
 						songJson.events.push([note[0], [[note[2], note[3], note[4]]]]);
-						notes.remove(note);
-						len = notes.length;
-					}
-					else i++;
+					else
+						notes[write++] = note;
 				}
+				if(write < len) notes.resize(write);
 			}
 		}
 
@@ -139,16 +141,21 @@ class Song
 	public static function loadFromJson(jsonInput:String, ?forPlay:Bool, ?folder:String):SwagSong
 	{
 		folder = folder ?? jsonInput;
+		// skipChart is a metadata-only scrape mode (BPMCache uses it): the parser
+		// drops the whole "notes" array in it. A real chart load always needs the
+		// sections, so the flag is forced off here for every path below.
+		SongJson.skipChart = false;
 		var checkPath:String = Paths.json('${Paths.formatToSongPath(folder)}/${Paths.formatToSongPath(jsonInput)}');
 		#if windows
 		checkPath = checkPath.replace('/', '\\');
 		#end
 		if (forPlay == true && PlayState.SONG != null && PlayState.loadedSong == checkPath && PlayState.unspawnNotes.length > 0)
 			return PlayState.SONG;
-		// Streaming parser now runs for EVERY chart load, not only for gameplay:
+		// Streaming parser runs for EVERY chart load:
 		// notes land in flat typed buffers (no Array<Dynamic>, no boxed values).
 		// Array-based consumers (chart editor, playtest from the editor) get their
 		// sectionNotes rebuilt from those buffers and the buffers are dropped again.
+		// Charts with custom note fields/object notes fall back to the classic parser.
 		PlayState.SONG = getChartStreamed(jsonInput, folder);
 		if (PlayState.SONG != null)
 		{
@@ -165,18 +172,17 @@ class Song
 			StageData.loadDirectory(PlayState.SONG);
 			return PlayState.SONG;
 		}
-		// fall through to the classic path if streaming failed
-		SongJson.skipChart = forPlay;
-		PlayState.SONG = getChart(jsonInput, folder);
-
+		// getChartStreamed() already falls back to the classic parser (missing file,
+		// custom note data, parse error), so a null here means the chart genuinely
+		// could not be loaded. Report it instead of handing null to PlayState, which
+		// used to end in a black screen / soft lock.
 		loadedSongName = folder;
-		chartPath = _lastPath;
+		chartPath = _lastPath != null ? _lastPath : checkPath;
 		#if windows
-		// prevent any saving errors by fixing the path on Windows (being the only OS to ever use backslashes instead of forward slashes for paths)
 		chartPath = chartPath.replace('/', '\\');
 		#end
-		StageData.loadDirectory(PlayState.SONG);
-		return PlayState.SONG;
+		PlayState.SONG = null;
+		throw new haxe.Exception('Chart not found: ' + chartPath);
 	}
 
 	static var _lastPath:String;
@@ -196,9 +202,8 @@ class Song
 		if (folder == null) folder = jsonInput;
 		var path = Paths.json('${Paths.formatToSongPath(folder)}/${Paths.formatToSongPath(jsonInput)}');
 		// Caching is on by default for experienced users; the user can disable it
-		// entirely to keep RAM flat. Ultra fast loading never caches the whole file
-		// in a String (huge spam charts would double RAM just for the raw text).
-		if (!ClientPrefs.data.cacheAllowed || ClientPrefs.data.ultraFastLoading) return;
+		// entirely to keep RAM flat.
+		if (!ClientPrefs.data.cacheAllowed) return;
 		if (_rawCache.exists(path) || _preparseRunning.exists(path))
 			return;
 		#if (cpp && MULTITHREADED_LOADING)
@@ -601,21 +606,21 @@ class Song
 		try
 		{
 			var song:SwagSong = ChartStreamParser.parse(_lastPath, jsonInput);
+			// Custom note properties (5th+ fields) or object-shaped notes cannot be
+			// represented in the flat buffers: use the full parser for this chart.
+			if (ChartStreamParser.hasCustomNotes)
+			{
+				#if debug trace('chart uses custom note data, falling back to full parse'); #end
+				clearStreamedNotes();
+				SongJson.skipChart = false;
+				return getChart(jsonInput, folder);
+			}
 			return song;
 		}
 		catch (e:Dynamic)
 		{
 			#if debug trace('streaming chart parse failed, falling back: $e'); #end
 			clearStreamedNotes();
-			// In ultra fast loading mode a failed streaming parse of a huge chart must
-			// NOT fall back to a full String-based parse (that is what OOMs on 500MB+).
-			if (ClientPrefs.data.ultraFastLoading)
-			{
-				try {
-					if (sys.FileSystem.stat(_lastPath).size > 50 * 1024 * 1024)
-						throw 'Ultra fast loading: chart file is too large to load with the fallback parser (${Std.int(sys.FileSystem.stat(_lastPath).size / 1024 / 1024)} MB)';
-				} catch (e2:Dynamic) { throw e2; }
-			}
 			// Full parse, sectionNotes included: generateSong() adopts them.
 			SongJson.skipChart = false;
 			return getChart(jsonInput, folder);

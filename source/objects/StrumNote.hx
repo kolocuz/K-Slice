@@ -16,6 +16,9 @@ class StrumNote extends FlxSprite
 	public var inSustain:Bool = false;
 	public var frameSustain:Bool = false;
 	
+	// Track previous anim name to only toggle shader when it actually changes
+	private var _lastAnimName:String = "";
+	
 	public var texture(default, set):String = null;
 	private function set_texture(value:String):String {
 		if(texture != value) {
@@ -163,12 +166,20 @@ class StrumNote extends FlxSprite
 	}
 
 	public function playAnim(anim:String, ?force:Bool = false) {
+		var animChanged:Bool = false;
+		
+		if(force || anim != _lastAnimName) {
+			_lastAnimName = anim;
+			animChanged = true;
+		}
+		
 		animation.play(anim, force);
 		if(animation.curAnim != null)
 		{
 			centerOffsets();
 			centerOrigin();
 		}
-		if(useRGBShader) rgbShader.enabled = (animation.curAnim != null && animation.curAnim.name != 'static');
+		// Only toggle shader when anim name actually changes, not every playAnim call
+		if(animChanged && useRGBShader) rgbShader.enabled = (animation.curAnim != null && animation.curAnim.name != 'static');
 	}
 }

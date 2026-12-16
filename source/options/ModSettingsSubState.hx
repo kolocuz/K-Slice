@@ -1,6 +1,7 @@
 package options;
 
 import states.ModsMenuState;
+import psychlua.LuaUtils;
 import flixel.input.keyboard.FlxKey;
 import flixel.input.gamepad.FlxGamepadInputID;
 
@@ -200,6 +201,8 @@ class ModSettingsSubState extends BaseOptionsMenu
 		} catch(e:Dynamic) trace('exploded: $e');
 
 		FlxG.save.data.modSettings.set(folder, save);
+		// Keep the LuaUtils cache in sync, otherwise getModSetting keeps returning the old Map
+		LuaUtils._modSettingsCache.set(folder, save);
 		FlxG.save.flush();
 		super.close();
 	}

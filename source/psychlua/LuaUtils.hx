@@ -20,6 +20,9 @@ typedef LuaTweenOptions = {
 
 class LuaUtils
 {
+	// Parsed mod settings cache: modName -> Map<saveTag, value>
+	public static var _modSettingsCache:Map<String, Map<String, Dynamic>> = new Map<String, Map<String, Dynamic>>();
+
 	public static final Function_Stop:String = "##PSYCHLUA_FUNCTIONSTOP";
 	public static final Function_Continue:String = "##PSYCHLUA_FUNCTIONCONTINUE";
 	public static final Function_StopLua:String = "##PSYCHLUA_FUNCTIONSTOPLUA";
@@ -124,13 +127,22 @@ class LuaUtils
 		#if MODS_ALLOWED
 		if(FlxG.save.data.modSettings == null) FlxG.save.data.modSettings = new Map<String, Dynamic>();
 
-		var settings:Map<String, Dynamic> = FlxG.save.data.modSettings.get(modName);
+		// The cache holds the very same Map as FlxG.save.data.modSettings, so values
+		// saved by the player still win and settings.json is read from disk at most
+		// once per mod per session.
+		var settings:Map<String, Dynamic> = _modSettingsCache.get(modName);
+		if(settings == null)
+		{
+			settings = FlxG.save.data.modSettings.get(modName);
+			if(settings == null) settings = new Map<String, Dynamic>();
+			_modSettingsCache.set(modName, settings);
+		}
+
 		var path:String = Paths.mods('$modName/data/settings.json');
 		if(NativeFileSystem.exists(path))
 		{
-			if(settings == null || !settings.exists(saveTag))
+			if(!settings.exists(saveTag))
 			{
-				if(settings == null) settings = new Map<String, Dynamic>();
 				var data:String = NativeFileSystem.getContent(path);
 				try
 				{
@@ -143,20 +155,14 @@ class LuaUtils
 						{
 							if(sub.type != 'keybind' && sub.type != 'key')
 							{
-								if(sub.value != null)
-								{
-									//FunkinLua.luaTrace('getModSetting: Found unsaved value "${sub.save}" in Mod: "$modName"');
-									settings.set(sub.save, sub.value);
-								}
+								if(sub.value != null) settings.set(sub.save, sub.value);
 							}
 							else
 							{
-								//FunkinLua.luaTrace('getModSetting: Found unsaved keybind "${sub.save}" in Mod: "$modName"');
 								settings.set(sub.save, {keyboard: (sub.keyboard != null ? sub.keyboard : 'NONE'), gamepad: (sub.gamepad != null ? sub.gamepad : 'NONE')});
 							}
 						}
 					}
-					FlxG.save.data.modSettings.set(modName, settings);
 				}
 				catch(e:Dynamic)
 				{
@@ -165,10 +171,12 @@ class LuaUtils
 					CoolUtil.showPopUp(errorMsg, errorTitle);
 					trace('$errorTitle - $errorMsg');
 				}
+				FlxG.save.data.modSettings.set(modName, settings);
 			}
 		}
 		else
 		{
+			_modSettingsCache.remove(modName);
 			FlxG.save.data.modSettings.remove(modName);
 			#if (LUA_ALLOWED || HSCRIPT_ALLOWED)
 			PlayState.instance.addTextToDebug('getModSetting: $path could not be found!', FlxColor.RED);
@@ -179,6 +187,7 @@ class LuaUtils
 		}
 
 		if(settings.exists(saveTag)) return settings.get(saveTag);
+
 		#if (LUA_ALLOWED || HSCRIPT_ALLOWED)
 		PlayState.instance.addTextToDebug('getModSetting: "$saveTag" could not be found inside $modName\'s settings!', FlxColor.RED);
 		#else

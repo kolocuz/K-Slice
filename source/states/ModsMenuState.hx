@@ -2,6 +2,7 @@ package states;
 
 import openfl.display.BitmapData;
 import backend.Mods;
+import psychlua.LuaUtils;
 import flixel.graphics.FlxGraphic;
 import flixel.util.FlxSpriteUtil;
 import options.ModSettingsSubState;
@@ -848,6 +849,9 @@ class ModsMenuState extends MusicBeatState
 		FlxTransitionableState.skipNextTransIn = true;
 		FlxTransitionableState.skipNextTransOut = true;
 		var curMod:ModItem = modsGroup.members[curSelectedMod];
+		// Drop the settings cache: settings.json may have changed, it will be
+		// re-read on the next getModSetting() call
+		LuaUtils._modSettingsCache.clear();
 		MusicBeatState.switchState(new ModsMenuState(curMod != null ? curMod.folder : null));
 	}
 

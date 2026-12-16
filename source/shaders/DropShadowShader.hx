@@ -122,6 +122,8 @@ class DropShadowShader extends FlxShader
   {
     baseHue = val;
     hue.value = [val];
+    uCosHue.value = [Math.cos(val * FlxAngle.TO_RAD)];
+    uSinHue.value = [Math.sin(val * FlxAngle.TO_RAD)];
     return val;
   }
 
@@ -171,7 +173,8 @@ class DropShadowShader extends FlxShader
   function set_angle(val:Float):Float
   {
     angle = val;
-    ang.value = [angle * FlxAngle.TO_RAD];
+    _angleRad = val * FlxAngle.TO_RAD;
+    updateAngleTrig();
     return angle;
   }
 
@@ -229,7 +232,8 @@ class DropShadowShader extends FlxShader
     uFrameBounds.value = [frame.uv.x, frame.uv.y, frame.uv.width, frame.uv.height];
 
     // if a frame is rotated the shader will look completely wrong lol
-    angOffset.value = [frame.angle * FlxAngle.TO_RAD];
+    _angOffsetRad = frame.angle * FlxAngle.TO_RAD;
+    updateAngleTrig();
   }
 
   function set_altMaskImage(_bitmapData:BitmapData):BitmapData
@@ -266,13 +270,15 @@ class DropShadowShader extends FlxShader
       // equals (frame.left, frame.top, frame.right, frame.bottom)
       uniform vec4 uFrameBounds;
 
-      uniform float ang;
+      // Frame-parameter trig computed once on the CPU instead of per-pixel:
+      // uCosAng/uSinAng = cos/sin(angle + frame.angle), uCosHue/uSinHue = cos/sin(hue).
+      uniform float uCosAng;
+      uniform float uSinAng;
+      uniform float uCosHue;
+      uniform float uSinHue;
       uniform float dist;
       uniform float str;
       uniform float thr;
-
-      // need to account for rotated frames... oops
-      uniform float angOffset;
 
       uniform sampler2D altMask;
       uniform bool useMask;
@@ -291,12 +297,12 @@ class DropShadowShader extends FlxShader
 		  const float e = 2.718281828459045;
 
 		  vec3 applyHueRotate(vec3 aColor, float aHue){
-			  float angle = radians(aHue);
+			  // hue trig (cos/sin) is precomputed on the CPU and passed as uCosHue/uSinHue
 
 			  mat3 m1 = mat3(0.213, 0.213, 0.213, 0.715, 0.715, 0.715, 0.072, 0.072, 0.072);
 			  mat3 m2 = mat3(0.787, -0.213, -0.213, -0.715, 0.285, -0.715, -0.072, -0.072, 0.928);
 			  mat3 m3 = mat3(-0.213, 0.143, -0.787, -0.715, 0.140, 0.715, 0.928, -0.283, 0.072);
-			  mat3 m = m1 + cos(angle) * m2 + sin(angle) * m3;
+			  mat3 m = m1 + uCosHue * m2 + uSinHue * m3;
 
 			  return m * aColor;
 		  }
@@ -311,7 +317,9 @@ class DropShadowShader extends FlxShader
 		  vec3 applyContrast(vec3 aColor, float value){
 			  value = (1.0 + (value / 100.0));
 			  if(value > 1.0){
-				  value = (((0.00852259 * pow(e, 4.76454 * (value - 1.0))) * 1.01) - 0.0086078159) * 10.0; //Just roll with it...
+				  // pow(e, x) == exp(x); exp() maps to a single hardware/vector instruction
+				  // instead of a generic pow(), and the result is identical.
+				  value = (((0.00852259 * exp(4.76454 * (value - 1.0))) * 1.01) - 0.0086078159) * 10.0; //Just roll with it...
 				  value += 1.0;
 			  }
         return clamp((aColor - 0.25) * value + 0.25, 0.0, 1.0);
@@ -399,7 +407,7 @@ class DropShadowShader extends FlxShader
         vec2 imageRatio = vec2(1.0/openfl_TextureSize.x, 1.0/openfl_TextureSize.y);
 
         // check the pixel in the direction and distance specified
-        vec2 checkedPixel = vec2(openfl_TextureCoordv.x + (dist * cos(ang + angOffset) * imageRatio.x), openfl_TextureCoordv.y - (dist * sin(ang + angOffset) * imageRatio.y));
+        vec2 checkedPixel = vec2(openfl_TextureCoordv.x + (dist * uCosAng * imageRatio.x), openfl_TextureCoordv.y - (dist * uSinAng * imageRatio.y));
 
         // multiplier for the intensity of the drop shadow
         float dropShadowAmount = 0.0;
@@ -428,6 +436,18 @@ class DropShadowShader extends FlxShader
       }
 
     ')
+  // Angles are cached in radians: cos/sin are computed once when they change
+  // instead of once per pixel in the fragment shader.
+  var _angleRad:Float = 0;
+  var _angOffsetRad:Float = 0;
+
+  inline function updateAngleTrig()
+  {
+    var a:Float = _angleRad + _angOffsetRad;
+    uCosAng.value = [Math.cos(a)];
+    uSinAng.value = [Math.sin(a)];
+  }
+
   public function new()
   {
     super();
@@ -446,6 +466,8 @@ class DropShadowShader extends FlxShader
 
     useAltMask = false;
 
-    angOffset.value = [0];
+    _angleRad = 0;
+    _angOffsetRad = 0;
+    updateAngleTrig();
   }
 }
