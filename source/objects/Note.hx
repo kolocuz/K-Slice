@@ -143,9 +143,19 @@ class Note extends FlxSprite
 	public static final SUSTAIN_SIZE:Int = 44;
 	public static final DEFAULT_NOTE_SKIN:String = 'noteSkins/NOTE_assets';
 
-	// Caching for sustain note scale/crochet updates to avoid redundant calculations
-	public static var _lastSustainSpeed:Float = -1;
-	public static var _lastSustainCrochet:Float = -1;
+	// Per-note cache for the sustain scale. The result depends on songSpeed,
+	// stepCrochet, THIS note's sustainScale (a hold and a hold end differ) and the
+	// pixel zoom, so it must live on the note: the fields used to be static, which
+	// meant one note's scale was reused for every other sustain in the song.
+	var _lastSustainSpeed:Float = -1;
+	var _lastSustainCrochet:Float = -1;
+	var _lastSustainPixelZoom:Float = -1;
+	/**
+	 * Per-frame cache of `Conductor.safeZoneOffset * 20 + 50`, refreshed once per frame
+	 * in `NoteGroup.update()`. Read by every note in `update()` so the multiplication
+	 * isn't repeated for thousands of notes each frame.
+	 */
+	public static var frameSafeZoneThreshold:Float = 0;
 	public static var swagWidth:Float = 160 * 0.7;
 	public static var originalWidth:Float = swagWidth;
 	public static var originalHeight:Float = swagWidth;
@@ -488,7 +498,8 @@ class Note extends FlxSprite
 		if (isBotplay) return;
 		songTime = Conductor.songPosition;
 		safeZone = Conductor.safeZoneOffset;
-		if (!inEditor && (strumTime - songTime) > safeZone * 20 + 50) return; // early exit for distant notes
+		// Use cached per-frame threshold from NoteGroup.update() - avoids computing safeZone * 20 + 50 per-note
+		if (!inEditor && (strumTime - songTime) > Note.frameSafeZoneThreshold) return; // early exit for distant notes
 
 		// FlxSprite.update() drives the frame animation and motion physics. Static arrows
 		// don't need either; only sustains animate, and multi-frame arrows may too.
@@ -596,11 +607,11 @@ class Note extends FlxSprite
 		if (isSustainNote)
 		{
 			// Only recalculate scale/hitbox if songSpeed or stepCrochet changed
-			if (songSpeed != Note._lastSustainSpeed || Conductor.stepCrochet != Note._lastSustainCrochet)
+			if (songSpeed != this._lastSustainSpeed || Conductor.stepCrochet != this._lastSustainCrochet)
 			{
 				scale.set(0.7, animation != null && animation.curAnim != null && animation.curAnim.name.endsWith('end') ? 0.7 : Conductor.stepCrochet * 0.0105 * songSpeed * sustainScale);
-				Note._lastSustainSpeed = songSpeed;
-				Note._lastSustainCrochet = Conductor.stepCrochet;
+				this._lastSustainSpeed = songSpeed;
+				this._lastSustainCrochet = Conductor.stepCrochet;
 				if (PlayState.isPixelStage)
 				{
 					scale.x = PlayState.daPixelZoom;
@@ -617,6 +628,11 @@ class Note extends FlxSprite
 					scale.y *= PlayState.daPixelZoom * 1.19;
 				}
 			}
+
+		// Cache the pixel zoom used for this note's scale, so we avoid recomputing
+		// it every frame when the pixel stage stays the same. The zoom can differ
+		// between songs/charts, so it's per-note now.
+		if (PlayState.isPixelStage) this._lastSustainPixelZoom = PlayState.daPixelZoom;
 		}
 
 		this.distance = -distance;
@@ -713,8 +729,8 @@ class Note extends FlxSprite
 		noAnimation = noMissAnimation = toBool(target.noteData & (1<<13));	 // noAnim
 		blockHit = toBool(target.noteData & (1<<14));				 		 // blockHit
 		ignoreNote = toBool(target.noteData & (1<<15));				 		 // ignoreNote
-		Note._lastSustainSpeed = -1;
-		Note._lastSustainCrochet = -1;
+		this._lastSustainSpeed = -1;
+		this._lastSustainCrochet = -1;
 		noteData = target.noteData & 3;
 		density = target.density ?? 1;
 		doOppStuff = target.doOppStuff ?? false;
@@ -785,6 +801,11 @@ class Note extends FlxSprite
 
 		if (sustainScale != 1 && !isSustainEnds)
 			resizeByRatio(sustainScale);
+		
+		// Reset the per-note sustain caching fields, so the next frame recomputes if needed
+		this._lastSustainSpeed = -1;
+		this._lastSustainCrochet = -1;
+		this._lastSustainPixelZoom = -1;
 		clipRect = null;
 		x += offsetX;
 		return this;

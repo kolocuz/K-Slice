@@ -43,9 +43,43 @@ class HScript extends Iris
 		'states.MasterEditorState' => 'states.editors.MasterEditorMenu'
 	];
 
+	// Script preprocessing cache: raw source -> preprocessed source.
+	// The source itself is the key (no collisions), the size is bounded by
+	// _maxCacheSize entries, and very long scripts are not cached at all so they
+	// are not duplicated in RAM.
+	public static var _preprocessCache:Map<String, String> = new Map<String, String>();
+	// Haxe Map has no size(), so the entry count is tracked manually
+	static var _preprocessCacheCount:Int = 0;
+	public static var _maxCacheSize:Int = 64;
+	public static var _maxCacheLineLen:Int = 2500;
+
 	public static function preprocessCode(raw:String):String
 	{
 		if (raw == null) return '';
+
+		// Don't cache long scripts: saving RAM matters more than skipping a re-run
+		if (raw.length > _maxCacheLineLen) return _preprocess(raw);
+
+		var cached:String = _preprocessCache.get(raw);
+		if (cached != null) return cached;
+
+		var result:String = _preprocess(raw);
+
+		// Simplest eviction: drop the oldest entry (insertion order)
+		while (_preprocessCacheCount >= _maxCacheSize)
+		{
+			var keys:Iterator<String> = _preprocessCache.keys();
+			_preprocessCache.remove(keys.next());
+			_preprocessCacheCount--;
+		}
+		_preprocessCache.set(raw, result);
+		_preprocessCacheCount++;
+
+		return result;
+	}
+
+	static function _preprocess(raw:String):String
+	{
 		var lines:Array<String> = raw.split('\n');
 		var out:Array<String> = [];
 		for (line in lines)

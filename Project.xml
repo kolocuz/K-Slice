@@ -298,6 +298,7 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
     <section if="android">
 	<!-- Who needs v7a these days?-->
 		<architecture name="arm64" />
+        <architecture exclude="armv7" />
 		<haxedef name="HXCPP_ARM64" />
 	</section>
 	

@@ -56,7 +56,6 @@ import states.InitState;
 	public var skipNoteEvent:Bool = true;
 	public var spawnNoteEvent:Bool = true;
 	public var disableGC:Bool = false;
-	public var ultraFastLoading:Bool = false;
 	public var cacheAllowed:Bool = true;
 
 	// Graphic Settings

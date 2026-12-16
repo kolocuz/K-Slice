@@ -353,12 +353,18 @@ class CoolUtil
 		return -1;
 	}
 	
+	// 10^precision for the common precisions: formatTime() is called every frame
+	// (sometimes three times per frame) and Math.pow() always returned the same value.
+	static var _timePrecTable:Array<Int> = [1, 10, 100, 1000, 10000, 100000, 1000000];
+
 	// stolen and modded from FlxStringUtil
 	public static function formatTime(seconds:Float, precision:Int = 0):String
 	{
 		var timeString:String = Math.floor(seconds / 60) + ":";
 		var timeStringHelper:Int = Math.floor(seconds) % 60;
-		var timePresition:Int = Math.round(Math.pow(10, precision));
+		var timePresition:Int = (precision >= 0 && precision < _timePrecTable.length)
+			? _timePrecTable[precision]
+			: Math.round(Math.pow(10, precision));
 
 		if (timeStringHelper < 10)
 		{

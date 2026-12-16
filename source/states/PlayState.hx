@@ -2640,7 +2640,6 @@ static function set_loaded(value:Bool):Bool {
 	var npsTime = 0;
 	var npsMod = false;
 	var bothNpsAdd = false;
-	// NPS ring buffers (fixed 1001-slot window, no per-frame allocation)
 	// NPS window (last 1000 ms) as time-ordered queues instead of 1001-slot ring
 	// buffers that were scanned in full every frame. Entries are appended in
 	// song-position order, so expiry is a simple walk from the head.
@@ -3173,7 +3172,7 @@ static function set_loaded(value:Bool):Bool {
 						case 3:
 							info = 'Processed Real Notes: $processedReal / ${numFormat(processedRealElapsed * 1000, 3)} ms';
 						case 4:
-							info = '${skipAnim[0]} / ${skipAnim[1]} / ${skipAnim[2]}\n${loopVector[0].strumTime} / ${loopVector[1].strumTime}';
+							info = '${skipAnim[0]} / ${skipAnim[1]} / ${skipAnim[2]}\n${_loopVector[0].strumTime} / ${_loopVector[1].strumTime}';
 						case 5:
 							info = '${revStr(hex2bin(hit.hex(2)))}\n${revStr(hex2bin(skipHit.hex(2)))}';
 						case 6:
@@ -3376,7 +3375,7 @@ static function set_loaded(value:Bool):Bool {
 				spamNotes.push({
 					remaining: (skipNoteFrom.cmpSpam[0]),
 					density: skipNoteFrom.cmpSpam[1],
-					seedNote: Reflect.copy(skipNoteFrom)
+					seedNote: castSpamSeed(skipNoteFrom)
 				});
 
 				++from;
@@ -3546,10 +3545,11 @@ static function set_loaded(value:Bool):Bool {
 				isCanPass = !skipSpawnNote || (keepNotes ? !tooLate : timeLimit);
 
 				if (targetNote.cmpSpam != null) {
+					// Copy only the fields recycleNote reads (see castSpamSeed)
 					spamNotes.push({
 						remaining: (targetNote.cmpSpam[0]),
 						density: targetNote.cmpSpam[1],
-						seedNote: Reflect.copy(targetNote)
+						seedNote: castSpamSeed(targetNote)
 					});
 
 					spamSpawn();
@@ -3788,7 +3788,10 @@ static function set_loaded(value:Bool):Bool {
 	}
 
 	var skipResult:Dynamic = null;
-	var loopVector:Vector<Note> = new Vector(2, new Note());
+	// Reusable note slots: allocated once per PlayState instead of once per frame.
+	// Must not be static - FlxSprite graphics depend on PlayState.isPixelStage, so a
+	// Note kept alive for the whole process would hold a destroyed texture.
+	var _loopVector:Vector<Note> = new Vector(2, new Note());
 	var skipArray:Array<Dynamic> = [];
 	var skipAnim:Vector<Bool> = new Vector(3, false);
 	var skipHitSearch:Int;
@@ -3823,20 +3826,20 @@ static function set_loaded(value:Bool):Bool {
 
 			if (skipAnim[0]) {
 				if (skipAnim[1]) {
-					if (betterRecycle) loopVector[0] = skipNotes.spawnNote(skipOpCNote);
-					else loopVector[0] = skipNotes.recycle(Note).recycleNote(skipOpCNote);
-					doAnim(loopVector[0]);
+					if (betterRecycle) _loopVector[0] = skipNotes.spawnNote(skipOpCNote);
+					else _loopVector[0] = skipNotes.recycle(Note).recycleNote(skipOpCNote);
+					doAnim(_loopVector[0]);
 				}
 				if (skipAnim[2] && cpuControlled) {
-					if (betterRecycle) loopVector[1] = skipNotes.spawnNote(skipBfCNote);
-					else loopVector[1] = skipNotes.recycle(Note).recycleNote(skipBfCNote);
-					doAnim(loopVector[1]);
+					if (betterRecycle) _loopVector[1] = skipNotes.spawnNote(skipBfCNote);
+					else _loopVector[1] = skipNotes.recycle(Note).recycleNote(skipBfCNote);
+					doAnim(_loopVector[1]);
 				}
 
 				if (showPopups) {
-					if (!changePopup && skipAnim[2]) popUpHitNote = loopVector[1];
+					if (!changePopup && skipAnim[2]) popUpHitNote = _loopVector[1];
 					else if (changePopup && skipAnim[0]) {
-						popUpHitNote = skipAnim[2] ? loopVector[1] : loopVector[0];
+						popUpHitNote = skipAnim[2] ? _loopVector[1] : _loopVector[0];
 					}
 				}
 
@@ -3846,7 +3849,7 @@ static function set_loaded(value:Bool):Bool {
 						if (skippedAmount == 0) continue;
 						else if (index == 1 && !cpuControlled) break;
 
-						var daNote = loopVector[index];
+						var daNote = _loopVector[index];
 						skipArray = [0, Std.int(Math.abs(daNote.noteData)), daNote.noteType, daNote.isSustainNote];
 
 						var targetStr = index == 0 ? 'opponent' : 'good';
@@ -4838,13 +4841,45 @@ static function set_loaded(value:Bool):Bool {
 					FlxTransitionableState.skipNextTransOut = true;
 					prevCamFollow = camFollow;
 
-					Song.loadFromJson(songLowercase + difficulty, true, songLowercase);
-					
-					FlxG.sound.music.stop();
+					// Free the finished song BEFORE loading the next one: the cleanup at
+					// the end of endSong() would otherwise wipe the fresh streamed buffers
+					// and the next PlayState would spawn zero notes.
+					Song.clearStreamedNotes();
+					unspawnNotes.resize(0);
+					loadedSong = '';
 
+					var nextChartLoaded:Bool = true;
+					try
+					{
+						Song.loadFromJson(songLowercase + difficulty, true, songLowercase);
+					}
+					catch (e:haxe.Exception)
+					{
+						nextChartLoaded = false;
+						var failedPath:String = Song.chartPath != null ? Song.chartPath : (songLowercase + difficulty);
+						trace('Next song chart could not be loaded: $failedPath (${e.message})');
+						addTextToDebug('Next song chart could not be loaded: $failedPath', FlxColor.RED);
+					}
+
+					FlxG.sound.music.stop();
 					canResync = false;
+
+					if (!nextChartLoaded)
+					{
+						// No chart -> no PlayState. Leave to the story menu instead of
+						// switching into a state with a null SONG (black screen).
+						PlayState.storyPlaylist = [];
+						changedDifficulty = false;
+						leavePlayState = true;
+						transitioning = true;
+						MusicBeatState.switchState(new StoryMenuState());
+						return true;
+					}
+
 					LoadingState.prepareToSong();
+					transitioning = true;
 					LoadingState.loadAndSwitchState(new PlayState(), false);
+					return true;
 				}
 			}
 			else
@@ -6094,6 +6129,7 @@ static function set_loaded(value:Bool):Bool {
 			lua.stop();
 		}
 		luaArray = null;
+		CallbackHandler.scriptListVersion++; // invalidates the "state -> script" cache
 		FunkinLua.customFunctions.clear();
 		#end
 
@@ -6413,6 +6449,19 @@ static function set_loaded(value:Bool):Bool {
 	static var _emptyArgs:Array<Dynamic> = [];
 	static var _emptyDynArgs:Array<Dynamic> = [];
 	static var _emptyExclusions:Array<String> = [];
+	// Helper: copies only the CastNote fields Note.recycleNote() actually reads.
+	// Reflect.copy() used to create a full copy of the source object.
+	static inline function castSpamSeed(src:CastNote):CastNote
+	{
+		return {
+			strumTime: src.strumTime,
+			noteData: src.noteData,
+			density: src.density,
+			noteType: src.noteType,
+			holdLength: src.holdLength,
+			doOppStuff: src.doOppStuff
+		};
+	}
 	// Reused every frame for 'onUpdate' instead of allocating a fresh array
 	var _onUpdateArgs:Array<Dynamic> = [0.0];
 	// Same for 'onUpdatePost' (separate array: scripts could keep a reference between the two calls)
@@ -6426,6 +6475,12 @@ static function set_loaded(value:Bool):Bool {
 	var _noteHitArgs:Array<Dynamic> = [];
 	var _noteHitHScriptArgs:Array<Dynamic> = [];
 	static var _defaultExcludeValues:Array<Dynamic> = [LuaUtils.Function_Continue];
+	
+	// Resets the mod settings cache (call when PlayState starts)
+	public static function clearModSettingsCache():Void
+	{
+		LuaUtils._modSettingsCache.clear();
+	}
 	
 	public function callOnScripts(funcToCall:String, args:Array<Dynamic> = null, ignoreStops = false, exclusions:Array<String> = null,
 			excludeValues:Array<Dynamic> = null):Dynamic
@@ -6487,8 +6542,11 @@ static function set_loaded(value:Bool):Bool {
 		}
 
 		if (arr.length > 0)
+		{
 			for (script in arr)
 				luaArray.remove(script);
+			CallbackHandler.scriptListVersion++; // invalidates the "state -> script" cache
+		}
 		#end
 		return returnVal;
 	}

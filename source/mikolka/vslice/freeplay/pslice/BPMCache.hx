@@ -59,6 +59,9 @@ class BPMCache {
                     freeplayBPMs.set(sngDataPath, Std.parseInt(bpmFinder.matched(1)));
                 }*/
             } catch (x) {
+			    // Reset the scrape flags: a failed parse used to leave skipChart
+			    // enabled for the rest of the session.
+			    SongJson.skipChart = false; SongJson.log = true;
 			    #if debug trace('failed to scrap initial BPM for $fileSngName'); #end
             }
 		} else {

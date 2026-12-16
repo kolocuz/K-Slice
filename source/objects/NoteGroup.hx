@@ -58,6 +58,8 @@ class NoteGroup extends FlxTypedGroup<Note>
 
     override function update(elapsed:Float) {
 		if (PlayState.inPlayState && PlayState.instance.cpuControlled) return;
+		// Cache safeZone threshold per frame to avoid per-note computation of safeZone * 20 + 50
+		Note.frameSafeZoneThreshold = Conductor.safeZoneOffset * 20 + 50;
         super.update(elapsed);
     }
 
