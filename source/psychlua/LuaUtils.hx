@@ -1,6 +1,9 @@
 package psychlua;
+import flixel.FlxBasic;
+import haxe.ds.ObjectMap;
 
 import flixel.FlxState;
+import flixel.FlxBasic;
 import objects.Character;
 
 import openfl.display.BlendMode;
@@ -20,6 +23,7 @@ typedef LuaTweenOptions = {
 
 class LuaUtils
 {
+	public static var _noteOverrides:ObjectMap<Dynamic, Map<String, Dynamic>> = new ObjectMap<Dynamic, Map<String, Dynamic>>();
 	// Parsed mod settings cache: modName -> Map<saveTag, value>
 	public static var _modSettingsCache:Map<String, Map<String, Dynamic>> = new Map<String, Map<String, Dynamic>>();
 
@@ -85,6 +89,9 @@ class LuaUtils
 	}
 	public static function getVarInArray(instance:Dynamic, variable:String, allowMaps:Bool = false):Any
 	{
+		if(instance == PlayState.instance) { switch(variable) { case 'unspawnNotes': return PlayState.unspawnNotes; case 'healthBarBG': return PlayState.instance.healthBar != null ? PlayState.instance.healthBar.bg : null; case 'timeBarBG': return PlayState.instance.timeBar != null ? PlayState.instance.timeBar.bg : null; case 'camFollowPos': return PlayState.instance.camFollow; } }
+		if(instance == backend.ClientPrefs && !Reflect.hasField(backend.ClientPrefs, variable) && Reflect.hasField(backend.ClientPrefs.data, variable)) return Reflect.getProperty(backend.ClientPrefs.data, variable);
+		if(instance == PlayState.instance && variable == 'unspawnNotes') return PlayState.unspawnNotes;
 		// Fast path: avoid allocating an array for the common "plainName" case.
 		var splitProps:Array<String> = variable.indexOf('[') == -1 ? null : variable.split('[');
 		if(splitProps != null)
@@ -212,33 +219,93 @@ class LuaUtils
 	}
 
 	public static function setGroupStuff(leArray:Dynamic, variable:String, value:Dynamic, ?allowMaps:Bool = false) {
-		var split:Array<String> = variable.split('.');
-		if(split.length > 1) {
-			var obj:Dynamic = Reflect.getProperty(leArray, split[0]);
-			for (i in 1...split.length-1)
-				obj = Reflect.getProperty(obj, split[i]);
+var split:Array<String> = variable.split('.');
+if(split.length > 1) {
+var obj:Dynamic = Reflect.getProperty(leArray, split[0]);
+for (i in 1...split.length-1)
+obj = Reflect.getProperty(obj, split[i]);
 
-			leArray = obj;
-			variable = split[split.length-1];
-		}
-		if(allowMaps && isMap(leArray)) leArray.set(variable, value);
-		else Reflect.setProperty(leArray, variable, value);
-		return value;
-	}
-	public static function getGroupStuff(leArray:Dynamic, variable:String, ?allowMaps:Bool = false) {
-		var split:Array<String> = variable.split('.');
-		if(split.length > 1) {
-			var obj:Dynamic = Reflect.getProperty(leArray, split[0]);
-			for (i in 1...split.length-1)
-				obj = Reflect.getProperty(obj, split[i]);
+leArray = obj;
+variable = split[split.length-1];
+}
 
-			leArray = obj;
-			variable = split[split.length-1];
-		}
+if(leArray != null && !Std.isOfType(leArray, FlxBasic) && Reflect.hasField(leArray, 'strumTime')) {
+var nd:Int = Reflect.field(leArray, 'noteData');
+switch(variable) {
+case 'mustPress':
+Reflect.setField(leArray, 'noteData', value == true ? (nd | (1 << 8)) : (nd & ~(1 << 8)));
+return value;
+case 'isSustainNote':
+Reflect.setField(leArray, 'noteData', value == true ? (nd | (1 << 9)) : (nd & ~(1 << 9)));
+return value;
+case 'isSustainEnds':
+Reflect.setField(leArray, 'noteData', value == true ? (nd | (1 << 10)) : (nd & ~(1 << 10)));
+return value;
+case 'gfNote':
+Reflect.setField(leArray, 'noteData', value == true ? (nd | (1 << 11)) : (nd & ~(1 << 11)));
+return value;
+case 'altAnim':
+Reflect.setField(leArray, 'noteData', value == true ? (nd | (1 << 12)) : (nd & ~(1 << 12)));
+return value;
+case 'noAnimation' | 'noMissAnimation':
+Reflect.setField(leArray, 'noteData', value == true ? (nd | (1 << 13)) : (nd & ~(1 << 13)));
+return value;
+case 'blockHit':
+Reflect.setField(leArray, 'noteData', value == true ? (nd | (1 << 14)) : (nd & ~(1 << 14)));
+return value;
+case 'ignoreNote' | 'hitCausesMiss':
+Reflect.setField(leArray, 'noteData', value == true ? (nd | (1 << 15)) : (nd & ~(1 << 15)));
+return value;
+case 'noteData':
+Reflect.setField(leArray, 'noteData', (nd & ~3) | (Std.int(value) & 3));
+return value;
+case 'sustainLength':
+Reflect.setField(leArray, 'holdLength', value);
+return value;
+case 'animSuffix':
+if(value == '-alt') Reflect.setField(leArray, 'noteData', nd | (1 << 12));
+return value;
+}
+}
 
-		if(allowMaps && isMap(leArray)) return leArray.get(variable);
-		return Reflect.getProperty(leArray, variable);
-	}
+if(allowMaps && isMap(leArray)) leArray.set(variable, value);
+else Reflect.setProperty(leArray, variable, value);
+return value;
+}
+
+public static function getGroupStuff(leArray:Dynamic, variable:String, ?allowMaps:Bool = false):Dynamic {
+var split:Array<String> = variable.split('.');
+if(split.length > 1) {
+var obj:Dynamic = Reflect.getProperty(leArray, split[0]);
+for (i in 1...split.length-1)
+obj = Reflect.getProperty(obj, split[i]);
+
+leArray = obj;
+variable = split[split.length-1];
+}
+
+if(leArray != null && !Std.isOfType(leArray, FlxBasic) && Reflect.hasField(leArray, 'strumTime')) {
+var nd:Int = Reflect.field(leArray, 'noteData');
+switch(variable) {
+case 'mustPress': return (nd & (1 << 8)) != 0;
+case 'isSustainNote': return (nd & (1 << 9)) != 0;
+case 'isSustainEnds': return (nd & (1 << 10)) != 0;
+case 'gfNote': return (nd & (1 << 11)) != 0;
+case 'altAnim': return (nd & (1 << 12)) != 0;
+case 'noAnimation' | 'noMissAnimation': return (nd & (1 << 13)) != 0;
+case 'blockHit': return (nd & (1 << 14)) != 0;
+case 'ignoreNote' | 'hitCausesMiss': return (nd & (1 << 15)) != 0 || Reflect.field(leArray, 'noteType') == 'Hurt Note';
+case 'noteData': return nd & 3;
+case 'sustainLength':
+var hl:Dynamic = Reflect.field(leArray, 'holdLength');
+return hl != null ? hl : 0;
+case 'animSuffix': return ((nd & (1 << 12)) != 0) ? '-alt' : '';
+}
+}
+
+if(allowMaps && isMap(leArray)) return leArray.get(variable);
+return Reflect.getProperty(leArray, variable);
+}
 
 	public static function getPropertyLoop(split:Array<String>, ?getProperty:Bool=true, ?allowMaps:Bool = false):Dynamic
 	{
@@ -256,6 +323,11 @@ class LuaUtils
 		{
 			case 'this' | 'instance' | 'game':
 				return PlayState.instance;
+			
+			case 'healthBarBG': return PlayState.instance != null && PlayState.instance.healthBar != null ? PlayState.instance.healthBar.bg : null;
+			case 'timeBarBG': return PlayState.instance != null && PlayState.instance.timeBar != null ? PlayState.instance.timeBar.bg : null;
+			case 'camFollowPos': return PlayState.instance != null ? PlayState.instance.camFollow : null;
+			
 			
 			default:
 				var obj:Dynamic = MusicBeatState.getVariables().get(objectName);

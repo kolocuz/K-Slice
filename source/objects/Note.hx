@@ -129,6 +129,8 @@ class Note extends FlxSprite
 	public var eventVal2:String = '';
 
 	public var rgbShader:RGBShaderReference;
+	public var colorSwap:Dynamic = {hue: 0.0, saturation: 0.0, brightness: 0.0};
+	public var multSpeed:Float = 1;
 	public static var globalRgbShaders:Array<RGBPalette> = [];
 	public var inEditor:Bool = false;
 
@@ -603,86 +605,76 @@ class Note extends FlxSprite
 	}
 
 	public function followStrumNote(songSpeed:Float = 1, distance:Float = 0)
-	{
-		if (isSustainNote)
-		{
-			// Only recalculate scale/hitbox if songSpeed or stepCrochet changed
-			if (songSpeed != this._lastSustainSpeed || Conductor.stepCrochet != this._lastSustainCrochet)
-			{
-				scale.set(0.7, animation != null && animation.curAnim != null && animation.curAnim.name.endsWith('end') ? 0.7 : Conductor.stepCrochet * 0.0105 * songSpeed * sustainScale);
-				this._lastSustainSpeed = songSpeed;
-				this._lastSustainCrochet = Conductor.stepCrochet;
-				if (PlayState.isPixelStage)
-				{
-					scale.x = PlayState.daPixelZoom;
-					scale.y *= PlayState.daPixelZoom * 1.19;
-				}
-				updateHitbox();
-			}
-			else
-			{
-				// Still update position/angle even if scale is cached
-				if (PlayState.isPixelStage)
-				{
-					scale.x = PlayState.daPixelZoom;
-					scale.y *= PlayState.daPixelZoom * 1.19;
-				}
-			}
+{
+if (isSustainNote)
+{
+if (songSpeed != this._lastSustainSpeed || Conductor.stepCrochet != this._lastSustainCrochet)
+{
+var isEnd:Bool = animation != null && animation.curAnim != null && animation.curAnim.name.endsWith('end');
+if (PlayState.isPixelStage)
+{
+var pH:Float = frameHeight > 0 ? frameHeight : 6;
+scale.set(
+PlayState.daPixelZoom,
+isEnd ? PlayState.daPixelZoom : (Conductor.stepCrochet * 0.45 * songSpeed * 1.08) / pH
+);
+}
+else
+{
+scale.set(0.7, isEnd ? 0.7 : Conductor.stepCrochet * 0.0105 * songSpeed * sustainScale);
+}
+this._lastSustainSpeed = songSpeed;
+this._lastSustainCrochet = Conductor.stepCrochet;
+updateHitbox();
+}
+else if (PlayState.isPixelStage)
+{
+scale.x = PlayState.daPixelZoom;
+}
 
-		// Cache the pixel zoom used for this note's scale, so we avoid recomputing
-		// it every frame when the pixel stage stays the same. The zoom can differ
-		// between songs/charts, so it's per-note now.
-		if (PlayState.isPixelStage) this._lastSustainPixelZoom = PlayState.daPixelZoom;
-		}
+if (PlayState.isPixelStage) this._lastSustainPixelZoom = PlayState.daPixelZoom;
+}
 
-		this.distance = -distance;
-		
-		angleDir = strum.direction + (strum.downScroll ? 180 : 0); // convert direction to degrees
-		if (angleDir != lastAngleDir)
-		{
-			lastAngleDir = angleDir;
-			angleRad = angleDir * Math.PI / 180;
-			cachedCos = Math.cos(angleRad);
-			cachedSin = Math.sin(angleRad);
-		}
-		if (copyAngle)
-			angle = isSustainNote ? strum.direction - 90 : strum.angle;
+this.distance = -distance;
 
-		if (copyAlpha)
-			alpha = strum.alpha * multAlpha;
+angleDir = strum.direction + (strum.downScroll ? 180 : 0);
+if (angleDir != lastAngleDir)
+{
+lastAngleDir = angleDir;
+angleRad = angleDir * Math.PI / 180;
+cachedCos = Math.cos(angleRad);
+cachedSin = Math.sin(angleRad);
+}
+if (copyAngle)
+angle = isSustainNote ? strum.direction - 90 : strum.angle;
 
-		if (copyX)
-		{
-			x = strum.x + offsetX + cachedCos * this.distance;
-			if (isSustainNote)
-			{
-				// x -= frameWidth * scale.x - Note.swagWidth * (Math.cos(angleRad) * 0.25 - 0.5);
-				x += height * cachedCos * 0.5;
-			}
-		}
+if (copyAlpha)
+alpha = strum.alpha * multAlpha;
 
-		if (copyY)
-		{
-			y = strum.y + offsetY + cachedSin * this.distance;
-			if (isSustainNote)
-			{
-				if(PlayState.isPixelStage)
-				{
-					y -= PlayState.daPixelZoom * 9.5;
-				}
-				y += correctionOffset * cachedSin + (originalHeight - height) * (-cachedSin + 1) * 0.5;
-			}
-		}
+if (copyX)
+{
+x = strum.x + offsetX + cachedCos * this.distance;
+if (isSustainNote)
+{
+x += height * cachedCos * 0.5;
+}
+}
 
-		// wtf is this
-		// if (copyScale) {
-		// 	scale.x = strum.scale.x;
-		// 	if(!isSustainNote) scale.y = strum.scale.y;
-		// 	updateHitbox();
-		// }
-	}
+if (copyY)
+{
+y = strum.y + offsetY + cachedSin * this.distance;
+if (isSustainNote)
+{
+if(PlayState.isPixelStage)
+{
+y -= PlayState.daPixelZoom * 9.5;
+}
+y += correctionOffset * cachedSin + (originalHeight - height) * (-cachedSin + 1) * 0.5;
+}
+}
+}
 
-	var swagRect:FlxRect;
+var swagRect:FlxRect;
 	public function clipToStrumNote()
 	{
 		if((mustPress || !ignoreNote) && (wasGoodHit || hitByOpponent || !canBeHit))
@@ -713,7 +705,14 @@ class Note extends FlxSprite
 		if (target == null)
 			target = DEFAULT_CAST;
 		wasGoodHit = hitByOpponent = tooLate = false;
-		canBeHit = missed = flipY = false; // Don't make an update call of this for the note group
+		canBeHit = missed = flipY = false;
+		hitHealth = 0.02; missHealth = 0.1;
+		lowPriority = hitCausesMiss = ratingDisabled = false;
+		offsetX = offsetY = angle = 0; multSpeed = 1;
+		copyX = copyY = copyAngle = copyAlpha = true;
+		earlyHitMult = lateHitMult = 1; hitsound = 'hitsound'; hitsoundForce = false;
+		noteSplashData.disabled = false; noteSplashData.r = -1; noteSplashData.g = -1; noteSplashData.b = -1;
+		noteSplashData.a = ClientPrefs.data.splashAlpha; extraData.clear();
 		exists = true;
 
 		isBotplay = PlayState.instance != null ? PlayState.instance.cpuControlled : false;
@@ -767,15 +766,12 @@ class Note extends FlxSprite
 			alpha = multAlpha = 0.6;
 
 			if (PlayState.isPixelStage) {
-				offsetX += pixelWidth[0] * 0.5 * PlayState.daPixelZoom;
-				animation.play(colArray[noteData % colArray.length] + (isSustainEnds ? 'holdend' : 'hold'));  // isHoldEnd
-				offsetX -= pixelWidth[1] * 0.5 * PlayState.daPixelZoom;
-
-				if(!isSustainEnds) {
-					// trace(pixelHeight[0], pixelHeight[1]);
-					sustainScale = (PlayState.daPixelZoom / pixelHeight[1]); //Auto adjust note size
-				}
-			} else {
+offsetX = (pixelWidth[0] - pixelWidth[1]) * 0.5 * PlayState.daPixelZoom;
+scale.set(PlayState.daPixelZoom, PlayState.daPixelZoom);
+animation.play(colArray[noteData % colArray.length] + (isSustainEnds ? 'holdend' : 'hold'));
+updateHitbox();
+sustainScale = 1;
+} else {
 				offsetX += width * 0.5;
 				animation.play(colArray[noteData % colArray.length] + (isSustainEnds ? 'holdend' : 'hold'));  // isHoldEnd
 				updateHitbox();

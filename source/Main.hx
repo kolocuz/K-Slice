@@ -279,6 +279,11 @@ class Main extends Sprite
 
 		addChild(gameObject);
 
+                #if haxeui_core
+		trace("Initializing HaxeUI...");
+		haxe.ui.Toolkit.init();
+		#end
+
 		fpsBg = new FPSBg();
 		fpsBg.relocate(0, 0, ClientPrefs.data.wideScreen);
 		fpsVar = new FPSCounter(6, 1, 0xFFFFFF);

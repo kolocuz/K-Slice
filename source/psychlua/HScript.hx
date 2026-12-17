@@ -286,6 +286,34 @@ class HScript extends Iris
 		set('FlxAnimate', FlxAnimate);
 		#end
 
+// Extra Libraries (3D, Perspective, Physics, HaxeUI)
+#if flixel3d
+set('Flx3DScene', flixel3d.Flx3DScene);
+set('Flx3DModel', flixel3d.Flx3DModel);
+set('Flx3DCamera', flixel3d.Flx3DCamera);
+set('Flx3DShadelessColorMaterial', flixel3d.materials.Flx3DShadelessColorMaterial);
+#end
+#if flixel_perspective
+set('PerspectiveSprite', flixel.perspective.PerspectiveSprite);
+set('PerspectiveText', flixel.perspective.PerspectiveText);
+set('PerspectiveGroup', flixel.perspective.PerspectiveGroup);
+set('PerspectiveState', flixel.perspective.PerspectiveState);
+#end
+#if nape_haxe4
+set('FlxNapeSpace', flixel.addons.nape.FlxNapeSpace);
+set('FlxNapeSprite', flixel.addons.nape.FlxNapeSprite);
+set('Body', nape.phys.Body);
+set('BodyType', nape.phys.BodyType);
+set('Vec2', nape.geom.Vec2);
+#end
+
+#if haxeui_core
+set('Toolkit', haxe.ui.Toolkit);
+set('ComponentBuilder', haxe.ui.ComponentBuilder);
+set('RuntimeComponentBuilder', haxe.ui.RuntimeComponentBuilder);
+set('HaxeUIScreen', haxe.ui.core.Screen);
+#end
+
 		// Functions & Variables
 		set('setVar', function(name:String, value:Dynamic) {
 			MusicBeatState.getVariables().set(name, value);
@@ -683,6 +711,36 @@ class CustomFlxColor {
 
 	public static function fromString(str:String):Int
 		return cast FlxColor.fromString(str);
+}
+
+class CastNoteProxy {
+var raw:Dynamic;
+public function new(raw:Dynamic) { this.raw = raw; }
+public function get(field:String):Dynamic return psychlua.LuaUtils.getGroupStuff(raw, field);
+public function set(field:String, val:Dynamic):Dynamic return psychlua.LuaUtils.setGroupStuff(raw, field, val);
+}
+
+class CastNoteArrayProxy {
+public var length(get, never):Int;
+function get_length():Int return states.PlayState.unspawnNotes != null ? states.PlayState.unspawnNotes.length : 0;
+public function new() {}
+public function get(index:Int):Dynamic {
+if (states.PlayState.unspawnNotes == null || index < 0 || index >= states.PlayState.unspawnNotes.length) return null;
+return new CastNoteProxy(states.PlayState.unspawnNotes[index]);
+}
+public function remove(item:Dynamic):Bool {
+if (states.PlayState.unspawnNotes == null) return false;
+var raw:Dynamic = Std.isOfType(item, CastNoteProxy) ? @:privateAccess cast(item, CastNoteProxy).raw : item;
+psychlua.LuaUtils._noteOverrides.remove(raw);
+return states.PlayState.unspawnNotes.remove(raw);
+}
+public function iterator():Iterator<Dynamic> {
+var i = 0;
+return {
+hasNext: function() return states.PlayState.unspawnNotes != null && i < states.PlayState.unspawnNotes.length,
+next: function() return new CastNoteProxy(states.PlayState.unspawnNotes[i++])
+};
+}
 }
 
 class CustomInterp extends crowplexus.hscript.Interp
