@@ -125,9 +125,10 @@ class Song
 				if(Reflect.hasField(section, 'lengthInSteps')) Reflect.deleteField(section, 'lengthInSteps');
 			}
 
+			var isMustHit:Bool = (section.mustHitSection == true);
 			for (note in section.sectionNotes)
 			{
-				var gottaHitNote:Bool = (note[1] < 4) ? section.mustHitSection : !section.mustHitSection;
+				var gottaHitNote:Bool = (note[1] < 4) ? isMustHit : !isMustHit;
 				note[1] = (note[1] % 4) + (gottaHitNote ? 0 : 4);
 
 				if(note[3] != null && !Std.isOfType(note[3], String) && !Std.isOfType(note[3], Array) && note[3].cmpSpam == null)
@@ -149,7 +150,7 @@ class Song
 		#if windows
 		checkPath = checkPath.replace('/', '\\');
 		#end
-		if (forPlay == true && PlayState.SONG != null && PlayState.loadedSong == checkPath && PlayState.unspawnNotes.length > 0)
+		if (forPlay == true && PlayState.SONG != null && PlayState.loadedSong == checkPath && PlayState.unspawnNotes.length > 0 && hasStreamedNotes())
 			return PlayState.SONG;
 		// Streaming parser runs for EVERY chart load:
 		// notes land in flat typed buffers (no Array<Dynamic>, no boxed values).
@@ -258,7 +259,7 @@ class Song
 		}
 		_rawCache.remove(path);
 		_preparseRunning.remove(path);
-				_preparseStarted.remove(path);
+		_preparseStarted.remove(path);
 	}
 
 	static function drainPreparseCache()
@@ -422,8 +423,10 @@ class Song
 					{
 						#if debug trace('converting chart $nameForError with format $fmt to psych_v1 format...'); #end
 						songJson.format = 'psych_v1_convert';
-						convert(songJson);
-						convertStreamed(songJson);
+						if (hasStreamedNotes())
+							convertStreamed(songJson);
+						else
+							convert(songJson);
 					}
 			}
 		}
@@ -449,13 +452,14 @@ class Song
 				Reflect.deleteField(section, 'lengthInSteps');
 			}
 
+			var isMustHit:Bool = (section.mustHitSection == true);
 			var start:Int = secIdx < streamSectionIndices.len ? streamSectionIndices.get(secIdx) : 0;
 			var end:Int = (secIdx + 1) < streamSectionIndices.len ? streamSectionIndices.get(secIdx + 1) : streamNoteDatas.len;
 			for (j in start...end)
 			{
 				var rawData:Int = streamNoteDatas.get(j);
 				if (rawData < 0) continue;
-				var gottaHitNote:Bool = (rawData < 4) ? section.mustHitSection : !section.mustHitSection;
+				var gottaHitNote:Bool = (rawData < 4) ? isMustHit : !isMustHit;
 				streamNoteDatas.data[j] = (rawData % 4) + (gottaHitNote ? 0 : 4);
 			}
 			secIdx++;
