@@ -381,6 +381,35 @@ class CustomState extends MusicBeatState
 		script.set('FlxVideoSprite', FlxVideoSprite);
 		#end
 
+// Extra Libraries (3D, Perspective, Physics, HaxeUI)
+script.set('StateOverrides', StateOverrides);
+#if flixel3d
+script.set('Flx3DScene', flixel3d.Flx3DScene);
+script.set('Flx3DModel', flixel3d.Flx3DModel);
+script.set('Flx3DCamera', flixel3d.Flx3DCamera);
+script.set('Flx3DShadelessColorMaterial', flixel3d.materials.Flx3DShadelessColorMaterial);
+#end
+#if flixel_perspective
+script.set('PerspectiveSprite', flixel.perspective.PerspectiveSprite);
+script.set('PerspectiveText', flixel.perspective.PerspectiveText);
+script.set('PerspectiveGroup', flixel.perspective.PerspectiveGroup);
+script.set('PerspectiveState', flixel.perspective.PerspectiveState);
+#end
+#if nape_haxe4
+script.set('FlxNapeSpace', flixel.addons.nape.FlxNapeSpace);
+script.set('FlxNapeSprite', flixel.addons.nape.FlxNapeSprite);
+script.set('Body', nape.phys.Body);
+script.set('BodyType', nape.phys.BodyType);
+script.set('Vec2', nape.geom.Vec2);
+#end
+
+#if haxeui_core
+script.set('Toolkit', haxe.ui.Toolkit);
+script.set('ComponentBuilder', haxe.ui.ComponentBuilder);
+script.set('RuntimeComponentBuilder', haxe.ui.RuntimeComponentBuilder);
+script.set('HaxeUIScreen', haxe.ui.core.Screen);
+#end
+
 		// Built-in Shaders
 		script.set('AdjustColorShader', AdjustColorShader);
 		script.set('ColorSwap', ColorSwap);

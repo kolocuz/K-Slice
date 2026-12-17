@@ -76,9 +76,9 @@ class ReflectionFunctions
 			if(split.length > 1)
 				realObject = LuaUtils.getPropertyLoop(split, false, allowMaps);
 			else
-				realObject = Reflect.getProperty(LuaUtils.getTargetInstance(), group);
+				realObject = (group == 'unspawnNotes') ? PlayState.unspawnNotes : Reflect.getProperty(LuaUtils.getTargetInstance(), group);
 
-			var groupOrArray:Dynamic = Reflect.getProperty(LuaUtils.getTargetInstance(), group);
+			var groupOrArray:Dynamic = (group == 'unspawnNotes') ? PlayState.unspawnNotes : Reflect.getProperty(LuaUtils.getTargetInstance(), group);
 			if(groupOrArray != null)
 			{
 				switch(Type.typeof(groupOrArray))
@@ -109,7 +109,7 @@ class ReflectionFunctions
 			if(split.length > 1)
 				realObject = LuaUtils.getPropertyLoop(split, false, allowMaps);
 			else
-				realObject = Reflect.getProperty(LuaUtils.getTargetInstance(), group);
+				realObject = (group == 'unspawnNotes') ? PlayState.unspawnNotes : Reflect.getProperty(LuaUtils.getTargetInstance(), group);
 
 			if(realObject != null)
 			{
@@ -142,7 +142,7 @@ class ReflectionFunctions
 				return;
 			}
 
-			var groupOrArray:Dynamic = Reflect.getProperty(LuaUtils.getTargetInstance(), group);
+			var groupOrArray:Dynamic = (group == 'unspawnNotes') ? PlayState.unspawnNotes : Reflect.getProperty(LuaUtils.getTargetInstance(), group);
 			if(groupOrArray == null)
 			{
 				FunkinLua.luaTrace('addToGroup: Group/Array $group is not valid!', false, false, FlxColor.RED);
@@ -185,7 +185,7 @@ class ReflectionFunctions
 				}
 			}
 
-			var groupOrArray:Dynamic = Reflect.getProperty(LuaUtils.getTargetInstance(), group);
+			var groupOrArray:Dynamic = (group == 'unspawnNotes') ? PlayState.unspawnNotes : Reflect.getProperty(LuaUtils.getTargetInstance(), group);
 			if(groupOrArray == null)
 			{
 				FunkinLua.luaTrace('removeFromGroup: Group/Array $group is not valid!', false, false, FlxColor.RED);
@@ -200,7 +200,7 @@ class ReflectionFunctions
 						groupOrArray.remove(obj);
 						if(destroy) obj.destroy();
 					}
-					else groupOrArray.remove(groupOrArray[index]);
+					else if(index >= 0 && index < groupOrArray.length) { var it:Dynamic = groupOrArray[index]; if(group == 'unspawnNotes') LuaUtils._noteOverrides.remove(it); groupOrArray.remove(it); }
 
 				default: //Is Group
 					if(obj == null) obj = groupOrArray.members[index];
@@ -322,7 +322,7 @@ class ReflectionFunctions
 			//? Place here custom mappings for Classes (psych 0.6.3)
 			return switch (name){
 				case "PlayState": return Type.resolveClass("states.PlayState");
-				case "Conductor": return Type.resolveClass("backend.Conductor");
+				case "Conductor": Type.resolveClass("backend.Conductor"); case "ClientPrefs": Type.resolveClass("backend.ClientPrefs"); case "Paths": Type.resolveClass("backend.Paths"); case "CoolUtil": Type.resolveClass("backend.CoolUtil"); case "Highscore": Type.resolveClass("backend.Highscore"); case "Song": Type.resolveClass("backend.Song");
 				default:  Type.resolveClass(name);
 			}
 		}

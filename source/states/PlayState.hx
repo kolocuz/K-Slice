@@ -3597,6 +3597,8 @@ static function set_loaded(value:Bool):Bool {
 		    ? playerStrums
 		    : opponentStrums;
 		dunceNote.strum = strumGroup.members[dunceNote.noteData];
+		var noteOv:Map<String, Dynamic> = LuaUtils._noteOverrides.get(targetNote);
+		if (noteOv != null) { for (k => v in noteOv) Reflect.setProperty(dunceNote, k, v); }
 		
 		dist[availNoteData] = 0.45 * (Conductor.songPosition - dunceNote.strumTime) * songSpeed;
 
@@ -6189,6 +6191,7 @@ static function set_loaded(value:Bool):Bool {
 		}
 		#end
 
+		LuaUtils._noteOverrides.clear();
 		inPlayState = false;
 		// No GC mode: one full collection on exit, then GC stays disabled for the session
 		if (ClientPrefs.data.disableGC)
@@ -6480,6 +6483,7 @@ static function set_loaded(value:Bool):Bool {
 	public static function clearModSettingsCache():Void
 	{
 		LuaUtils._modSettingsCache.clear();
+		LuaUtils._noteOverrides.clear();
 	}
 	
 	public function callOnScripts(funcToCall:String, args:Array<Dynamic> = null, ignoreStops = false, exclusions:Array<String> = null,

@@ -26,4 +26,12 @@ haxelib git lime https://github.com/HRK-EXEX/h-slice-lime-stable.git --quiet
 haxelib install openfl 9.4.1 --quiet --skip-dependencies
 haxelib install hxdiscord_rpc 1.3.0 --quiet --skip-dependencies
 haxelib git linc_luajit https://github.com/superpowers04/linc_luajit 1906c4a96f6bb6df66562b3f24c62f4c5bba14a7 --quiet --skip-dependencies
+#Extra Libraries
+haxelib git flixel-perspective https://github.com/Blossomical/flixel-perspective --quiet --skip-dependencies
+haxelib git flixel3d https://github.com/CodenameCrew/flixel3d.git --quiet --skip-dependencies
+haxelib git nape-haxe4 https://github.com/HaxeFlixel/nape-haxe4.git master haxelib --quiet --skip-dependencies
+haxelib git haxeui-core https://github.com/haxeui/haxeui-core.git --quiet --skip-dependencies
+haxelib git haxeui-flixel https://github.com/haxeui/haxeui-flixel.git --quiet --skip-dependencies
 echo Finished!
+
+
