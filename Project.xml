@@ -343,6 +343,7 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 
 	<!-- Do whatever you want I'm tired uninstall and install everytime -->
 	<!-- Certificate path/password injected via CI secrets; not committed. -->
+        <certificate path="hslice.keystore" password="hslice" alias="hslice" alias-password="hslice" if="android" unless="debug" />
 
 	<!-- Macro fixes -->
 	<haxeflag name="--macro" value="allowPackage('flash')" />
