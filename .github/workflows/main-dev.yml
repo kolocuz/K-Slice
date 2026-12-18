@@ -1,31 +1,41 @@
-name: Auto build the game(main-dev)(ONLY WIN)
+name: Auto build the game (main-dev) (ONLY WIN)
 
 on:
   push:
     branches: [ main-dev ]
+    paths-ignore:
+      - '**.md'
+      - 'docs/**'
+      - '.gitignore'
   workflow_dispatch:
+
+concurrency:
+  group: auto-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: write
+  actions: write
 
 jobs:
   BuildCaches:
-    name: Desktop Cache
-    permissions: write-all
+    name: Windows Cache
     uses: ./.github/workflows/dependencies.yml
     with:
       os: windows-2022
-      CACHE_NAME: K-Slice2.desktop-cache
+      CACHE_PREFIX: K-Slice2.win-cache
       setupScript: cmd /c "cd setup && call windows.bat"
 
   BuildDesktop:
     name: Windows
     needs: BuildCaches
-    permissions: write-all
     uses: ./.github/workflows/build.yml
     with:
       name: Windows
       os: windows-2022
       buildArgs: windows
       exportPath: windows
-      artifactName: K-Slice_0.0.1_windows
-      artifactPath: export\release\windows\bin\*
+      artifactName: K-Slice_dev_windows
       cachePath: K-Slice2.build-windows
-      cacheLibrariesPath: K-Slice2.desktop-cache
+      cacheLibrariesKey: ${{ needs.BuildCaches.outputs.cache-key }}
+      retentionDays: 3

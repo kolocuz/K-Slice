@@ -23,7 +23,7 @@ on:
       cachePath:
         required: true
         type: string
-      cacheLibrariesPath:
+      cacheLibrariesKey:
         required: true
         type: string
       buildMode:
@@ -52,12 +52,13 @@ jobs:
     runs-on: ${{ inputs.os }}
     permissions:
       contents: write
-      actions: write # Нужно для удаления старого кэша через API
+      actions: write
     steps:
       - name: Checkout
         uses: actions/checkout@v4
         with:
           submodules: recursive
+          fetch-depth: 1
 
       - name: Setup Haxe
         uses: krdlab/setup-haxe@master
@@ -76,34 +77,41 @@ jobs:
       - name: Restore Libraries for compilation
         uses: actions/cache/restore@v4
         with:
-          key: ${{ inputs.cacheLibrariesPath }}
+          key: ${{ inputs.cacheLibrariesKey }}
           fail-on-cache-miss: true
-          enableCrossOsArchive: true
           path: .haxelib/
-          restore-keys: |
-            ${{ inputs.cacheLibrariesPath }}
 
       - name: Restore existing build cache (fast only)
         if: inputs.buildMode == 'fast'
         uses: actions/cache/restore@v4
         with:
-          key: ${{ inputs.cachePath }}
+          key: ${{ inputs.cachePath }}-${{ inputs.buildType }}
           path: |
             export/${{ env.BUILD_DIR }}/${{ inputs.exportPath }}/haxe/
             export/${{ env.BUILD_DIR }}/${{ inputs.exportPath }}/obj/
           restore-keys: |
-            ${{ inputs.cachePath }}
+            ${{ inputs.cachePath }}-${{ inputs.buildType }}
 
-      - name: Install libVLC
+      - name: Install & Cache libVLC (Linux)
         if: inputs.exportPath == 'linux'
-        run: sudo apt-get update && sudo apt-get install -y libvlc-dev libvlccore-dev
+        uses: awalsh128/cache-apt-pkgs-action@v1
+        with:
+          packages: libvlc-dev libvlccore-dev
+          version: 1.0
+
+      - name: Setup Gradle Cache (Android)
+        if: inputs.exportPath == 'android'
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          cache-read-only: false
 
       - name: Configure Android
         if: inputs.exportPath == 'android'
+        shell: bash
         run: |
-          haxelib run lime config ANDROID_SDK $ANDROID_HOME
-          haxelib run lime config ANDROID_NDK_ROOT $ANDROID_NDK_LATEST_HOME
-          haxelib run lime config JAVA_HOME $JAVA_HOME_17_X64
+          haxelib run lime config ANDROID_SDK "$ANDROID_HOME"
+          haxelib run lime config ANDROID_NDK_ROOT "$ANDROID_NDK_LATEST_HOME"
+          haxelib run lime config JAVA_HOME "$JAVA_HOME_17_X64"
           haxelib run lime config ANDROID_SETUP true
           LIB_DIR=$(haxelib libpath extension-androidtools)
           find "$LIB_DIR" -name "build.gradle" -exec grep -L "namespace" {} + | xargs -r sed -i 's/android {/android {\n    namespace "org.haxe.extension.androidtools"/'
@@ -126,16 +134,14 @@ jobs:
         shell: pwsh
         run: |
           New-Item -ItemType Directory -Force -Path dist | Out-Null
-          Compress-Archive -Path "export/${{ env.BUILD_DIR }}/windows/bin/*" -DestinationPath "dist/${{ inputs.artifactName }}.zip" -Force
-          Get-ChildItem dist
+          Compress-Archive -Path "export/${{ env.BUILD_DIR }}/windows/bin/*" -DestinationPath "dist/${{ inputs.artifactName }}.zip" -CompressionLevel Optimal -Force
 
       - name: Package artifact (Linux)
         if: inputs.artifactPath == '' && inputs.exportPath == 'linux'
         shell: bash
         run: |
           mkdir -p dist
-          tar -C "export/${{ env.BUILD_DIR }}/linux/bin" -czf "dist/${{ inputs.artifactName }}.tar.gz" .
-          ls -la dist/
+          tar -C "export/${{ env.BUILD_DIR }}/linux/bin" -cf - . | gzip -6 > "dist/${{ inputs.artifactName }}.tar.gz"
 
       - name: Package artifact (Android)
         if: inputs.artifactPath == '' && inputs.exportPath == 'android'
@@ -145,7 +151,6 @@ jobs:
           apk_path="$(find "export/${{ env.BUILD_DIR }}/android/bin" -type f -name '*.apk' | head -n 1)"
           test -n "$apk_path"
           cp "$apk_path" "dist/${{ inputs.artifactName }}.apk"
-          ls -la dist/
 
       - name: Upload Artifact
         uses: actions/upload-artifact@v4
@@ -154,12 +159,13 @@ jobs:
           path: ${{ inputs.artifactPath || 'dist/*' }}
           if-no-files-found: error
           retention-days: ${{ inputs.retentionDays }}
+          compression-level: 0
 
-      - name: Clearing already existing cache
+      - name: Rotate build cache (fast only)
         if: inputs.buildMode == 'fast'
         uses: actions/github-script@v7
         env:
-          CACHE_KEY: ${{ inputs.cachePath }}
+          CACHE_KEY: ${{ inputs.cachePath }}-${{ inputs.buildType }}
         with:
           script: |
             try {
@@ -181,11 +187,11 @@ jobs:
               console.error("Failed to clear cache:", error);
             }
 
-      - name: Uploading new cache
+      - name: Save new build cache
         if: inputs.buildMode == 'fast'
         uses: actions/cache/save@v4
         with:
-          key: ${{ inputs.cachePath }}
+          key: ${{ inputs.cachePath }}-${{ inputs.buildType }}
           path: |
             export/${{ env.BUILD_DIR }}/${{ inputs.exportPath }}/haxe/
             export/${{ env.BUILD_DIR }}/${{ inputs.exportPath }}/obj/

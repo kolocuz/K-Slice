@@ -1,7 +1,7 @@
 on:
   workflow_call:
     inputs:
-      CACHE_NAME:
+      CACHE_PREFIX:
         required: true
         type: string
       os:
@@ -10,32 +10,46 @@ on:
       setupScript:
         required: true
         type: string
+      installVlc:
+        required: false
+        type: boolean
+        default: false
+    outputs:
+      cache-key:
+        description: "Generated cache key with setup hash"
+        value: ${{ jobs.build.outputs.cache-key }}
 
 env:
   HAXE_VERSION: 4.3.6
-  PROJECT_NAME: K-Slice
 
 jobs:
   build:
-    name: Build
+    name: Cache (${{ inputs.CACHE_PREFIX }})
     runs-on: ${{ inputs.os }}
+    outputs:
+      cache-key: ${{ steps.gen-key.outputs.key }}
     steps:
-      - name: Restore Libraries for compilation
+      - name: Checkout setup files only
+        uses: actions/checkout@v4
+        with:
+          sparse-checkout: |
+            setup
+          sparse-checkout-cone-mode: false
+          fetch-depth: 1
+
+      - name: Generate Cache Key
+        id: gen-key
+        shell: bash
+        run: |
+          HASH="${{ hashFiles('setup/**') }}"
+          echo "key=${{ inputs.CACHE_PREFIX }}-${HASH}" >> $GITHUB_OUTPUT
+
+      - name: Restore Libraries cache
         id: load-lib-cache
         uses: actions/cache@v4
         with:
-          key: ${{ inputs.CACHE_NAME }}
-          enableCrossOsArchive: true
-          path: |
-            .haxelib/
-          restore-keys: |
-            ${{ inputs.CACHE_NAME }}
-
-      - name: Checkout
-        if: steps.load-lib-cache.outputs.cache-hit != 'true'
-        uses: actions/checkout@v4
-        with:
-          submodules: recursive
+          key: ${{ steps.gen-key.outputs.key }}
+          path: .haxelib/
 
       - name: Setup Haxe
         if: steps.load-lib-cache.outputs.cache-hit != 'true'
@@ -43,33 +57,15 @@ jobs:
         with:
           haxe-version: ${{ env.HAXE_VERSION }}
 
-      - name: Setup haxelib
-        if: steps.load-lib-cache.outputs.cache-hit != 'true'
-        run: haxelib newrepo
-
-      - name: Install Libraries
-        if: steps.load-lib-cache.outputs.cache-hit != 'true'
-        run: ${{ inputs.setupScript }}
-
-      - name: Link local libs
+      - name: Setup haxelib & Install Libraries
         if: steps.load-lib-cache.outputs.cache-hit != 'true'
         run: |
-          haxelib dev flixel libs/flixel
-          haxelib dev flxanimate libs/flxanimate
-          haxelib dev funkin.vis libs/funkin.vis
-          haxelib dev grig.audio libs/grig.audio
+          haxelib newrepo
+          ${{ inputs.setupScript }}
 
-      - name: Install VLC dependencies (Linux)
-        if: inputs.os == 'ubuntu-latest' && steps.load-lib-cache.outputs.cache-hit != 'true'
-        run: sudo apt-get update && sudo apt-get install -y vlc libvlc-dev libvlccore-dev vlc-bin
-
-      - name: Uploading new cache
-        if: steps.load-lib-cache.outputs.cache-hit != 'true'
-        uses: actions/cache@v4
+      - name: Install & Cache VLC dependencies (Linux)
+        if: inputs.installVlc && startsWith(inputs.os, 'ubuntu')
+        uses: awalsh128/cache-apt-pkgs-action@v1
         with:
-          key: ${{ inputs.CACHE_NAME }}
-          enableCrossOsArchive: true
-          path: |
-            .haxelib/
-          restore-keys: |
-            ${{ inputs.CACHE_NAME }}
+          packages: vlc libvlc-dev libvlccore-dev vlc-bin
+          version: 1.0
