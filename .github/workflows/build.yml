@@ -45,6 +45,9 @@ on:
 
 env:
   HAXE_VERSION: 4.3.6
+  HXCPP_NO_COLOUR: 1
+  HXCPP_COMPILE_CACHE: ${{ github.workspace }}/.hxcpp_cache
+  HXCPP_CACHE_MB: 4096
 
 jobs:
   build:
@@ -81,6 +84,15 @@ jobs:
           fail-on-cache-miss: true
           path: .haxelib/
 
+      - name: Cache HXCPP compile cache
+        uses: actions/cache@v4
+        with:
+          path: .hxcpp_cache
+          key: hxcpp-${{ inputs.exportPath }}-${{ inputs.buildType }}-${{ hashFiles('setup/**') }}
+          restore-keys: |
+            hxcpp-${{ inputs.exportPath }}-${{ inputs.buildType }}-
+            hxcpp-${{ inputs.exportPath }}-
+
       - name: Restore existing build cache (fast only)
         if: inputs.buildMode == 'fast'
         uses: actions/cache/restore@v4
@@ -113,10 +125,12 @@ jobs:
           haxelib run lime config ANDROID_NDK_ROOT "$ANDROID_NDK_LATEST_HOME"
           haxelib run lime config JAVA_HOME "$JAVA_HOME_17_X64"
           haxelib run lime config ANDROID_SETUP true
+
           LIB_DIR=$(haxelib libpath extension-androidtools)
-          find "$LIB_DIR" -name "build.gradle" -exec grep -L "namespace" {} + | xargs -r sed -i 's/android {/android {\n    namespace "org.haxe.extension.androidtools"/'
+          find "$LIB_DIR" -name "build.gradle" -exec grep -L "namespace" {} + | xargs -r sed -i 's/android {/android {\n    namespace "org.haxe.extension.androidtools"/' || true
+
           LIME_DIR=$(haxelib libpath lime)
-          find "$LIME_DIR" -name "GameActivity.java" -exec grep -L "isChromeBook" {} + | xargs -r sed -i 's/public static boolean isChromebook()/public static boolean isChromeBook() { return isChromebook(); }\n    public static boolean isChromebook()/'
+          find "$LIME_DIR" -name "GameActivity.java" -exec grep -L "isChromeBook" {} + | xargs -r sed -i 's/public static boolean isChromebook()/public static boolean isChromeBook() { return isChromebook(); }\n    public static boolean isChromebook()/' || true
 
       - name: Compile
         shell: bash
