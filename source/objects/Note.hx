@@ -685,8 +685,7 @@ var swagRect:FlxRect;
 				swagRect.setPosition(0, 0);
 				swagRect.setSize(frameWidth, frameHeight);
 			}
-			var pixelOffset:Float = PlayState.isPixelStage ? (PlayState.daPixelZoom * 9.5) : 0;
-			swagRect.y = (-distance + pixelOffset) / scale.y;
+			swagRect.y = -distance / scale.y;
 			swagRect.height = frameHeight - swagRect.y;
 
 			@:bypassAccessor clipRect = null; clipRect = swagRect;

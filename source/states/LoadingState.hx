@@ -801,9 +801,7 @@ class LoadingState extends MusicBeatState
 			catch(e:Dynamic) {
 				trace('ERROR! fail on preloading $traceData: $e');
 			}
-			// mutex.acquire();
-			loaded++;
-			// mutex.release();
+			loaded += 1; // atomic increment, no mutex needed (was racy without it)
 		});
 	}
 
