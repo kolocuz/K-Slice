@@ -5,7 +5,9 @@ import flixel.animation.FlxAnimationController;
 import haxe.ds.IntMap;
 import objects.Note;
 import mikolka.vslice.freeplay.FreeplayState as NewFreeplayState;
+#if cpp
 import cpp.vm.Gc;
+#end
 import objects.NoteSplash.NoteSplashConfig;
 import flixel.graphics.frames.FlxFramesCollection;
 import flixel.util.FlxArrayUtil;

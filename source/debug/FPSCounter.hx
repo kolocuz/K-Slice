@@ -3,7 +3,9 @@ package debug;
 import flixel.input.keyboard.FlxKey;
 import openfl.events.KeyboardEvent;
 import lime.ui.Window;
+#if cpp
 import cpp.vm.Gc;
+#end
 import flixel.FlxG;
 import openfl.text.TextField;
 import openfl.text.TextFormat;

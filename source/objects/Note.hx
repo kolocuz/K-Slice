@@ -685,7 +685,8 @@ var swagRect:FlxRect;
 				swagRect.setPosition(0, 0);
 				swagRect.setSize(frameWidth, frameHeight);
 			}
-			swagRect.y = -distance / scale.y;
+			var pixelOffset:Float = PlayState.isPixelStage ? (PlayState.daPixelZoom * 9.5) : 0;
+			swagRect.y = (-distance + pixelOffset) / scale.y;
 			swagRect.height = frameHeight - swagRect.y;
 
 			@:bypassAccessor clipRect = null; clipRect = swagRect;
@@ -755,7 +756,7 @@ var swagRect:FlxRect;
 		// copyAngle = !isSustainNote;
 
 		// Juuuust in case we recycle a sustain note to a regular note
-		if (PlayState.isPixelStage || !isSustainNote){
+		if (!isSustainNote){
 			animation.play(colArray[noteData % colArray.length] + 'Scroll', true);
 			offsetX = 0;
 		}
@@ -772,7 +773,7 @@ animation.play(colArray[noteData % colArray.length] + (isSustainEnds ? 'holdend'
 updateHitbox();
 sustainScale = 1;
 } else {
-				offsetX += width * 0.5;
+				offsetX += Note.swagWidth * 0.5;
 				animation.play(colArray[noteData % colArray.length] + (isSustainEnds ? 'holdend' : 'hold'));  // isHoldEnd
 				updateHitbox();
 				offsetX -= width * 0.5;

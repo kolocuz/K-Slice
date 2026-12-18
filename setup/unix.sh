@@ -1,12 +1,12 @@
 #!/bin/sh
 
-SETUP FOR MAC AND LINUX SYSTEMS!!!
+#SETUP FOR MAC AND LINUX SYSTEMS!!!
 
 
-REMINDER THAT YOU NEED HAXE INSTALLED PRIOR TO USING THIS
+#REMINDER THAT YOU NEED HAXE INSTALLED PRIOR TO USING THIS
 
 
-https://haxe.org/download
+#https://haxe.org/download
 
 echo Installing dependencies...
 #Universal

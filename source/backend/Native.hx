@@ -121,7 +121,7 @@ class Native
 			#endif
 		');
 		#end
-	}
+	} 
 
 	private static var fixedScaling:Bool = false;
 	public static function fixScaling():Void

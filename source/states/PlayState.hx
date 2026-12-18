@@ -5077,16 +5077,22 @@ static function set_loaded(value:Bool):Bool {
 
 	public function KillNotes()
 	{
-		while (notes.length > 0)
-		{
-			var daNote:Note = notes.members[0];
-			daNote.active = false;
-			daNote.visible = false;
-			invalidateNote(daNote);
+		var i:Int = notes.members.length - 1;
+		while (i >= 0) {
+			var daNote:Note = notes.members[i];
+			if (daNote != null) {
+				daNote.active = false;
+				daNote.visible = false;
+				daNote.exists = false;
+				notes.untrackNote(daNote);
+			}
+			notes.members.splice(i, 1);
+			i--;
 		}
 		unspawnNotes = [];
 		eventNotes = [];
 	}
+
 
 	public var totalPlayed:Float = 0.0;
 	public var totalNotesHit:Float = 0.0;
