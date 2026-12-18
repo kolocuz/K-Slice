@@ -321,46 +321,106 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 	<haxedef name="message.reporting" value="pretty" />
 
 	<!-- ==================== RELEASE BUILD OPTIMIZATIONS ==================== -->
-	<!-- NOTE: hxcpp already compiles with -O2 for any non-debug build
-	     (see haxelib/hxcpp/git/toolchain/msvc-toolchain.xml: "-O2" unless="debug"),
-	     so no define is needed for basic optimization.
-	     The defines below are the ones hxcpp actually reads. -->
 	<section unless="debug">
-		<!-- Real link-time optimization for MSVC: adds -GL to the compiler
-		     and -LTCG to the linker (whole-program optimization + dead code
-		     removal at link time). Slower to build, faster and smaller binary. -->
 		<haxedef name="HXCPP_OPTIMIZE_LINK" if="desktop release" />
-
-		<!-- Pass -Zc:inline (removes unreferenced inline functions/COMDAT).
-		     hxcpp silently skips this if HXCPP_OPTIMIZE_LINK is set. -->
 		<haxedef name="HXCPP_FAST_LINK" />
-
-		<!-- NOTE: DCE is intentionally left at Haxe's default ("std").
-		     "--dce full" strips reflected classes/symbols used by Lua, HScript and
-		     mod loading, which would break scripting. Do not raise it. -->
 	</section>
 
+	<!-- ==================== FULL HAXE & LIBS EXPOSURE ==================== -->
+	<haxeflag name="-dce" value="no" />
 
-	<!-- Do whatever you want I'm tired uninstall and install everytime -->
-	<!-- Certificate path/password injected via CI secrets; not committed. -->
-        <certificate path="hslice.keystore" password="hslice" alias="hslice" alias-password="hslice" if="android" unless="debug" />
-
-	<!-- Macro fixes -->
+	<!-- Macro Fixes -->
 	<haxeflag name="--macro" value="allowPackage('flash')" />
 	<haxeflag name="--macro" value="include('my.pack')" />
-        <haxeflag name="--macro" value="include('openfl')" />
-        <haxeflag name="--macro" value="include('flixel.addons.display')" />
-        <haxeflag name="--macro" value="include('flixel.addons.effects')" />
-        <haxeflag name="--macro" value="include('flixel.addons.nape')" />
-        <haxeflag name="--macro" value="include('flixel.addons.text')" />
-        <haxeflag name="--macro" value="include('flixel.addons.tile')" />
-        <haxeflag name="--macro" value="include('flixel.addons.transition')" />
-        <haxeflag name="--macro" value="include('flixel.addons.ui')" />
-        <haxeflag name="--macro" value="include('flixel.addons.util')" />
-        <haxeflag name="--macro" value="include('flixel.perspective')" />
-        <haxeflag name="--macro" value="include('flixel3d')" />
-        <haxeflag name="--macro" value="include('nape')" />
-	<!-- This macro allows addition of new functionality to existing Flixel. -->
+
+	<!-- OpenFL -->
+	<haxeflag name="--macro" value="include('openfl')" />
+
+	<!-- HaxeFlixel Core -->
+	<haxeflag name="--macro" value="include('flixel.animation')" />
+	<haxeflag name="--macro" value="include('flixel.effects')" />
+	<haxeflag name="--macro" value="include('flixel.graphics')" />
+	<haxeflag name="--macro" value="include('flixel.group')" />
+	<haxeflag name="--macro" value="include('flixel.input')" />
+	<haxeflag name="--macro" value="include('flixel.math')" />
+	<haxeflag name="--macro" value="include('flixel.path')" />
+	<haxeflag name="--macro" value="include('flixel.sound')" />
+	<haxeflag name="--macro" value="include('flixel.system.frontEnds')" />
+	<haxeflag name="--macro" value="include('flixel.system.replay')" />
+	<haxeflag name="--macro" value="include('flixel.system.scaleModes')" />
+	<haxeflag name="--macro" value="include('flixel.system.ui')" />
+	<haxeflag name="--macro" value="include('flixel.text')" />
+	<haxeflag name="--macro" value="include('flixel.tile')" />
+	<haxeflag name="--macro" value="include('flixel.tweens')" />
+	<haxeflag name="--macro" value="include('flixel.ui')" />
+	<haxeflag name="--macro" value="include('flixel.util')" />
+
+	<!-- HaxeFlixel Addons -->
+	<haxeflag name="--macro" value="include('flixel.addons.api')" />
+	<haxeflag name="--macro" value="include('flixel.addons.display')" />
+	<haxeflag name="--macro" value="include('flixel.addons.effects')" />
+	<haxeflag name="--macro" value="include('flixel.addons.nape')" />
+	<haxeflag name="--macro" value="include('flixel.addons.plugin')" />
+	<haxeflag name="--macro" value="include('flixel.addons.text')" />
+	<haxeflag name="--macro" value="include('flixel.addons.tile')" />
+	<haxeflag name="--macro" value="include('flixel.addons.transition')" />
+	<haxeflag name="--macro" value="include('flixel.addons.ui')" />
+	<haxeflag name="--macro" value="include('flixel.addons.util')" />
+	<haxeflag name="--macro" value="include('flixel.addons.weapon')" />
+
+	<!-- Extra Libraries -->
+	<haxeflag name="--macro" value="include('flixel.perspective')" />
+	<haxeflag name="--macro" value="include('flixel3d')" />
+	<haxeflag name="--macro" value="include('nape')" />
+	<haxeflag name="--macro" value="include('tjson')" />
+	<haxeflag name="--macro" value="include('flxanimate')" />
+	<haxeflag name="--macro" value="include('funkin.vis')" />
+	<haxeflag name="--macro" value="include('crowplexus.iris.Iris')" />
+	<haxeflag name="--macro" value="include('crowplexus.hscript.Interp')" />
+	<haxeflag name="--macro" value="include('crowplexus.hscript.Parser')" />
+	<haxeflag name="--macro" value="include('crowplexus.hscript.Printer')" />
+
+	<!-- Haxe Standard Library -->
+	<haxeflag name="--macro" value="include('haxe.CallStack')" />
+	<haxeflag name="--macro" value="include('haxe.EntryPoint')" />
+	<haxeflag name="--macro" value="include('haxe.Int32')" />
+	<haxeflag name="--macro" value="include('haxe.Int64')" />
+	<haxeflag name="--macro" value="include('haxe.Json')" />
+	<haxeflag name="--macro" value="include('haxe.MainLoop')" />
+	<haxeflag name="--macro" value="include('haxe.Resource')" />
+	<haxeflag name="--macro" value="include('haxe.Serializer')" />
+	<haxeflag name="--macro" value="include('haxe.Template')" />
+	<haxeflag name="--macro" value="include('haxe.Timer')" />
+	<haxeflag name="--macro" value="include('haxe.Unserializer')" />
+	<haxeflag name="--macro" value="include('haxe.crypto')" />
+	<haxeflag name="--macro" value="include('haxe.display')" />
+	<haxeflag name="--macro" value="include('haxe.ds')" />
+	<haxeflag name="--macro" value="include('haxe.exceptions')" />
+	<haxeflag name="--macro" value="include('haxe.extern')" />
+	<haxeflag name="--macro" value="include('haxe.format')" />
+	<haxeflag name="--macro" value="include('haxe.http')" />
+	<haxeflag name="--macro" value="include('haxe.io')" />
+	<haxeflag name="--macro" value="include('haxe.iterators')" />
+	<haxeflag name="--macro" value="include('haxe.rtti')" />
+	<haxeflag name="--macro" value="include('haxe.xml')" />
+	<haxeflag name="--macro" value="include('haxe.zip')" />
+
+	<!-- Native Sys & C++ Runtime -->
+	<section if="cpp">
+		<haxeflag name="--macro" value="include('sys.FileSystem')" />
+		<haxeflag name="--macro" value="include('sys.Http')" />
+		<haxeflag name="--macro" value="include('sys.io')" />
+		<haxeflag name="--macro" value="include('sys.net')" />
+		<haxeflag name="--macro" value="include('sys.ssl')" />
+		<haxeflag name="--macro" value="include('sys.thread')" />
+		<haxeflag name="--macro" value="include('cpp.abi')" />
+		<haxeflag name="--macro" value="include('cpp.link')" />
+		<haxeflag name="--macro" value="include('cpp.net')" />
+		<haxeflag name="--macro" value="include('cpp.rtti')" />
+		<haxeflag name="--macro" value="include('cpp.zip')" />
+	</section>
+
+	<!-- Required Engine Build Macro -->
 	<haxeflag name="--macro" value="addMetadata('@:build(mikolka.FlxMacro.buildFlxBasic())', 'flixel.FlxBasic')" />
 
 	<!-- more verbose HScript-->
