@@ -1,6 +1,8 @@
 package backend;
 
+#if cpp
 import cpp.Float64;
+#end
 
 #if windows
 @:cppFileCode('

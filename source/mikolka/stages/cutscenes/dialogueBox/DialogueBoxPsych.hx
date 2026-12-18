@@ -418,7 +418,9 @@ class DialogueBoxPsych extends FlxSpriteGroup
 		var curDialogue:DialogueLine = null;
 		do
 		{
+			if (currentText >= dialogueList.dialogue.length) { curDialogue = null; break; }
 			curDialogue = dialogueList.dialogue[currentText];
+			currentText++;
 		}
 		while (curDialogue == null);
 

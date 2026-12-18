@@ -125,7 +125,7 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 	<!-- _____________________________ Path Settings ____________________________ -->
 
 	<set name="BUILD_DIR" value="export/debug" if="debug" />
-	<set name="BUILD_DIR" value="export/tracy" if="HXCPP_TRACY" />
+	<set name="BUILD_DIR" value="export/release" if="HXCPP_TRACY" />
 	<set name="BUILD_DIR" value="export/release" unless="debug || HXCPP_TRACY" />
 	<set name="BUILD_DIR" value="export/32bit" if="32bits" />
 
@@ -342,7 +342,7 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 
 
 	<!-- Do whatever you want I'm tired uninstall and install everytime -->
-	<certificate path="hslice.keystore" password="hslice" alias="hslice" alias-password="hslice" if="android" unless="debug" />
+	<!-- Certificate path/password injected via CI secrets; not committed. -->
 
 	<!-- Macro fixes -->
 	<haxeflag name="--macro" value="allowPackage('flash')" />
