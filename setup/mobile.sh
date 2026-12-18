@@ -6,7 +6,7 @@ echo Installing dependencies...
 haxelib git flixel https://github.com/kolocuz/p-slice-1.0-flixel.git kslice --quiet --skip-dependencies
 haxelib git grig.audio https://github.com/kolocuz/grig.audio.git kslice --quiet --skip-dependencies
 haxelib install tink_core 1.26.0 --quiet
-haxelib git flxanimate https://github.com/kolocuz/FlxAnimate.git kslice --quiet --skip-dependencies
+haxelib git flxanimate https://github.com/kolocuz/FlxAnimate.git --quiet --skip-dependencies
 haxelib git funkin.vis https://github.com/FunkinCrew/funkVis.git 22b1ce089dd924f15cdc4632397ef3504d464e90 --quiet --skip-dependencies
 haxelib git hxcpp https://github.com/Psych-Slice/hxcpp.git a6d5f5572dd4f6d8f636c62f5d1fb62045082fa1 --quiet --skip-dependencies
 haxelib install flixel-addons 3.3.2 --quiet --skip-dependencies
