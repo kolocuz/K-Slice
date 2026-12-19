@@ -110,7 +110,7 @@ class DialogueBoxPsych extends FlxSpriteGroup
 
 		var text = #if LEGACY_PSYCH 'Press BACK to Skip' #else Language.getPhrase('dialogue_skip', 'Press BACK to Skip') #end;
 		skipText = new FlxText(FlxG.width - 320, FlxG.height - 30, 300, text, 16);
-		skipText.setFormat(null, 16, FlxColor.WHITE, RIGHT, OUTLINE_FAST, FlxColor.BLACK);
+		skipText.setFormat(Paths.font("vcr.ttf"), 16, FlxColor.WHITE, RIGHT, OUTLINE_FAST, FlxColor.BLACK);
 		skipText.borderSize = 2;
 		skipText.antialiasing = ClientPrefs.data.antialiasing;
 		add(skipText);
