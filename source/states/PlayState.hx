@@ -2221,7 +2221,7 @@ static function set_loaded(value:Bool):Bool {
 						roundSus = Math.round(swagNote.holdLength / curStepCrochet);
 						if (roundSus > 0)
 						{
-							for (susNote in 0...roundSus + 1)
+							for (susNote in 0...roundSus)
 							{
 								sustainNote = {
 									strumTime: swagNote.strumTime + curStepCrochet * susNote,
@@ -2232,7 +2232,7 @@ static function set_loaded(value:Bool):Bool {
 								if (!Math.isNaN(swagNote.density)) sustainNote.density = swagNote.density;
 
 								sustainNote.noteData |= 1<<9; // isHold
-								sustainNote.noteData |= susNote == roundSus ? 1<<10 : 0; // isHoldEnd
+								sustainNote.noteData |= (susNote == roundSus - 1) ? 1<<10 : 0; // isHoldEnd
 
 								unspawnSustainNotes.push(sustainNote);
 
@@ -3329,21 +3329,26 @@ static function set_loaded(value:Bool):Bool {
 	var castHold = false;
 	var castMust = false;
 	var fixedPosition:Float = 0;
+	var availNoteData:Int = 0;
+
+	var susEnds:Int = 0;
+
 	var iDist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
-	var lDist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
-	var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
+var lDist:Array<Float> = [Math.NaN, Math.NaN, Math.NaN, Math.NaN, Math.NaN, Math.NaN, Math.NaN, Math.NaN];
+var lastSusTime:Array<Float> = [Math.NaN, Math.NaN, Math.NaN, Math.NaN, Math.NaN, Math.NaN, Math.NaN, Math.NaN];
+var lastSusEnd:Array<Bool> = [false, false, false, false, false, false, false, false];
+var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 
 	inline function resetDistArrays():Void
 	{
 		for (i in 0...8)
 		{
-			lDist[i] = 0;
+			lDist[i] = Math.NaN;
+			lastSusTime[i] = Math.NaN;
+			lastSusEnd[i] = false;
 			dist[i] = 0;
 		}
 	}
-	var availNoteData:Int = 0;
-
-	var susEnds:Int = 0;
 
 	inline function initSpawnInfo(casted:CastNote) {
 		noteDataInfo = casted.noteData;
@@ -3453,6 +3458,7 @@ static function set_loaded(value:Bool):Bool {
 	}
 	
 	// Do not declare inside loops. This causes memory leaks.
+	// Do not declare inside loops. This causes memory leaks.
 	var prevStrumTime:Float;
 	var bulkSkipCount:Float;
 	var noteInterval:Float;
@@ -3515,6 +3521,86 @@ static function set_loaded(value:Bool):Bool {
 				timeLimit = (nanoPosition ? CoolUtil.getNanoTime() : Timer.stamp()) - timeout < shownRealTime;
 			}
 		}
+	}
+
+	function spawn(targetNote:CastNote) {
+		if (betterRecycle) {
+			dunceNote = notes.spawnNote(targetNote);
+		} else dunceNote = notes.recycle(Note).recycleNote(targetNote);
+		notes.trackNote(dunceNote);
+
+		strumGroup = (dunceNote.mustPress != opponentChart)
+		    ? playerStrums
+		    : opponentStrums;
+		dunceNote.strum = strumGroup.members[dunceNote.noteData];
+		var noteOv:Map<String, Dynamic> = LuaUtils._noteOverrides.get(targetNote);
+		if (noteOv != null) { for (k => v in noteOv) Reflect.setProperty(dunceNote, k, v); }
+		
+		dist[availNoteData] = 0.45 * (Conductor.songPosition - dunceNote.strumTime) * songSpeed;
+
+		if (hideOverlapped > 0) {
+if (!dunceNote.isSustainNote) {
+iDist[availNoteData] = dist[availNoteData] - lDist[availNoteData];
+dunceNote.visible = Math.isNaN(lDist[availNoteData]) || Math.abs(iDist[availNoteData]) >= hideOverlapped;
+if (dunceNote.visible) lDist[availNoteData] = dist[availNoteData];
+} else {
+var normalStepPx:Float = 0.45 * Conductor.stepCrochet * songSpeed;
+var minSusGap:Float = Math.min(hideOverlapped, normalStepPx * 0.8);
+var deltaPx:Float = Math.abs(0.45 * (dunceNote.strumTime - lastSusTime[availNoteData]) * songSpeed);
+
+if (dunceNote.isSustainEnds) {
+dunceNote.visible = !lastSusEnd[availNoteData] || Math.isNaN(lastSusTime[availNoteData]) || deltaPx >= minSusGap;
+} else {
+dunceNote.visible = Math.isNaN(lastSusTime[availNoteData]) || deltaPx >= minSusGap;
+}
+
+if (dunceNote.visible) {
+lastSusTime[availNoteData] = dunceNote.strumTime;
+lastSusEnd[availNoteData] = dunceNote.isSustainEnds;
+}
+}
+
+if (dunceNote.visible) {
+if (ClientPrefs.data.noteShaders && dunceNote.rgbShader != null) {
+dunceNote.rgbShader.enabled = true;
+dunceNote.defaultRGB();
+if (dunceNote.hitCausesMiss) {
+dunceNote.rgbShader.r = 0xFF101010;
+dunceNote.rgbShader.g = 0xFFFF0000;
+dunceNote.rgbShader.b = 0xFF990022;
+}
+}
+} else if (dunceNote.rgbShader != null) {
+dunceNote.rgbShader.enabled = false;
+}
+} else dunceNote.visible = true;
+
+		if (spawnNoteEvent) {
+			var noteArgs = _spawnNoteArgs;
+			noteArgs.resize(0);
+			noteArgs.push(currentId);
+			noteArgs.push(dunceNote.noteData);
+			noteArgs.push(dunceNote.noteType);
+			noteArgs.push(dunceNote.isSustainNote);
+			noteArgs.push(dunceNote.strumTime);
+			callOnLuas('onSpawnNote', noteArgs);
+
+			var hsArgs = _spawnNoteHScriptArgs;
+			hsArgs.resize(0);
+			hsArgs.push(dunceNote);
+			callOnHScript('onSpawnNote', hsArgs);
+		}
+
+		if (processFirst) {
+			if (dunceNote.visible) {
+				dunceNote.followStrumNote(songSpeed, dist[availNoteData]);
+				if (canBeHit && dunceNote.isSustainNote && dunceNote.strum.sustainReduce) {
+					dunceNote.clipToStrumNote();
+				}
+				++shownCnt;
+			}
+		} else ++shownCnt;
+		++limitCount;
 	}
 
 	public function noteSpawn()
@@ -3589,67 +3675,6 @@ static function set_loaded(value:Bool):Bool {
 		spamSpawn();
 	}
 	
-	function spawn(targetNote:CastNote) {
-		if (betterRecycle) {
-			dunceNote = notes.spawnNote(targetNote);
-		} else dunceNote = notes.recycle(Note).recycleNote(targetNote);
-		notes.trackNote(dunceNote); // idempotent; spawnNote() already tracks
-
-		strumGroup = (dunceNote.mustPress != opponentChart)
-		    ? playerStrums
-		    : opponentStrums;
-		dunceNote.strum = strumGroup.members[dunceNote.noteData];
-		var noteOv:Map<String, Dynamic> = LuaUtils._noteOverrides.get(targetNote);
-		if (noteOv != null) { for (k => v in noteOv) Reflect.setProperty(dunceNote, k, v); }
-		
-		dist[availNoteData] = 0.45 * (Conductor.songPosition - dunceNote.strumTime) * songSpeed;
-
-		if (hideOverlapped > 0) {
-			iDist[availNoteData] = dist[availNoteData] - lDist[availNoteData];
-			dunceNote.visible = prevSus[availNoteData] != currSus[availNoteData] || Math.abs(iDist[availNoteData]) >= hideOverlapped;
-			// trace(availNoteData, prevSus[availNoteData], currSus[availNoteData], numFormat(dist[availNoteData], 3), numFormat(lDist[availNoteData], 3), dunceNote.visible ? "shown" : "hideeeeeeeeeeeeeeeeeeeee");
-			if (dunceNote.visible) {
-				lDist[availNoteData] = dist[availNoteData];
-				if (ClientPrefs.data.noteShaders) {
-					dunceNote.rgbShader.enabled = true;
-					dunceNote.defaultRGB();
-					if (dunceNote.hitCausesMiss) {
-						dunceNote.rgbShader.r = 0xFF101010;
-						dunceNote.rgbShader.g = 0xFFFF0000;
-						dunceNote.rgbShader.b = 0xFF990022;
-					}
-				}
-			} else dunceNote.rgbShader.enabled = false;
-		} else dunceNote.visible = true;
-
-		if (spawnNoteEvent) {
-			// OPTIMIZATION: reuse scratch arrays, no per-note allocation.
-			var noteArgs = _spawnNoteArgs;
-			noteArgs.resize(0);
-			noteArgs.push(currentId);
-			noteArgs.push(dunceNote.noteData);
-			noteArgs.push(dunceNote.noteType);
-			noteArgs.push(dunceNote.isSustainNote);
-			noteArgs.push(dunceNote.strumTime);
-			callOnLuas('onSpawnNote', noteArgs);
-
-			var hsArgs = _spawnNoteHScriptArgs;
-			hsArgs.resize(0);
-			hsArgs.push(dunceNote);
-			callOnHScript('onSpawnNote', hsArgs);
-		}
-
-		if (processFirst) {
-			if (dunceNote.visible) {
-				dunceNote.followStrumNote(songSpeed, dist[availNoteData]);
-				if (canBeHit && dunceNote.isSustainNote && dunceNote.strum.sustainReduce) {
-					dunceNote.clipToStrumNote();
-				}
-				++shownCnt;
-			}
-		} else ++shownCnt;
-		++limitCount;
-	}
 
 	function skipNote(targetNote:CastNote) {
 		// Skip notes without spawning
@@ -3725,7 +3750,7 @@ static function set_loaded(value:Bool):Bool {
 
 								invalidateNote(daNote);
 								canBeHit = false;
-							} else if (hideOverlapped > 0) {
+							} else if (hideOverlapped > 0 && !daNote.isSustainNote) {
 								availNoteData = daNote.noteData + (daNote.mustPress ? 4 : 0);
 								dist[availNoteData] = 0.45 * (Conductor.songPosition - daNote.strumTime) * songSpeed;
 								
@@ -5193,7 +5218,7 @@ static function set_loaded(value:Bool):Bool {
 			ratingPop.setupRatingData(uiPrefix + ratingImage + uiPostfix);
 		}
 
-		if (showCombo && combo >= 10) {
+		if (showCombo && (changePopup || combo >= 10)) {
 			comboPop = popUpGroup.spawn();
 			comboPop.setupComboData(uiPrefix + 'combo' + uiPostfix);
 		}

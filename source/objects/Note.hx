@@ -608,20 +608,21 @@ class Note extends FlxSprite
 {
 if (isSustainNote)
 {
+flipY = strum.downScroll;
+
 if (songSpeed != this._lastSustainSpeed || Conductor.stepCrochet != this._lastSustainCrochet)
 {
-var isEnd:Bool = animation != null && animation.curAnim != null && animation.curAnim.name.endsWith('end');
 if (PlayState.isPixelStage)
 {
 var pH:Float = frameHeight > 0 ? frameHeight : 6;
 scale.set(
 PlayState.daPixelZoom,
-isEnd ? PlayState.daPixelZoom : (Conductor.stepCrochet * 0.45 * songSpeed * 1.08) / pH
+isSustainEnds ? PlayState.daPixelZoom : (Conductor.stepCrochet * 0.45 * songSpeed) / pH
 );
 }
 else
 {
-scale.set(0.7, isEnd ? 0.7 : Conductor.stepCrochet * 0.0105 * songSpeed * sustainScale);
+scale.set(0.7, isSustainEnds ? 0.7 : Conductor.stepCrochet * 0.0105 * songSpeed * sustainScale);
 }
 this._lastSustainSpeed = songSpeed;
 this._lastSustainCrochet = Conductor.stepCrochet;
@@ -653,10 +654,15 @@ alpha = strum.alpha * multAlpha;
 
 if (copyX)
 {
-x = strum.x + offsetX + cachedCos * this.distance;
+x = strum.x + cachedCos * this.distance;
 if (isSustainNote)
 {
-x += height * cachedCos * 0.5;
+var strumW:Float = (strum != null && strum.width > 0) ? strum.width : Note.swagWidth;
+x += (strumW - width) * 0.5;
+}
+else
+{
+x += offsetX;
 }
 }
 
@@ -665,32 +671,64 @@ if (copyY)
 y = strum.y + offsetY + cachedSin * this.distance;
 if (isSustainNote)
 {
-if(PlayState.isPixelStage)
+if (strum.downScroll)
 {
-y -= PlayState.daPixelZoom * 9.5;
+if (isSustainEnds)
+{
+y += 10.5 * (Conductor.stepCrochet / 400) * 1.5 * songSpeed + (46 * (songSpeed - 1));
+y -= 46 * (1 - (Conductor.stepCrochet / 600)) * songSpeed;
+if (PlayState.isPixelStage)
+y += 8 + (6 - originalHeight) * PlayState.daPixelZoom;
+else
+y -= 19;
 }
-y += correctionOffset * cachedSin + (originalHeight - height) * (-cachedSin + 1) * 0.5;
+y += (Note.swagWidth / 2) - (60.5 * (songSpeed - 1));
+y += 27.5 * ((PlayState.SONG.bpm / 100) - 1) * (songSpeed - 1);
+}
+else
+{
+y += Note.swagWidth / 2;
+}
 }
 }
 }
 
 var swagRect:FlxRect;
-	public function clipToStrumNote()
-	{
-		if((mustPress || !ignoreNote) && (wasGoodHit || hitByOpponent || !canBeHit))
-		{
-			if (swagRect == null) {
-				swagRect = new FlxRect(0, 0, frameWidth, frameHeight);
-			} else {
-				swagRect.setPosition(0, 0);
-				swagRect.setSize(frameWidth, frameHeight);
-			}
-			swagRect.y = -distance / scale.y;
-			swagRect.height = frameHeight - swagRect.y;
+public function clipToStrumNote()
+{
+if((mustPress || !ignoreNote) && (wasGoodHit || hitByOpponent || !canBeHit))
+{
+var center:Float = strum.y + offsetY + Note.swagWidth / 2;
+if (swagRect == null) {
+swagRect = new FlxRect(0, 0, frameWidth, frameHeight);
+} else {
+swagRect.set(0, 0, frameWidth, frameHeight);
+}
 
-			@:bypassAccessor clipRect = null; clipRect = swagRect;
-		}
-	}
+if (strum.downScroll)
+{
+if (y - offset.y * scale.y + height >= center)
+{
+swagRect.height = (center - y) / scale.y;
+swagRect.y = frameHeight - swagRect.height;
+}
+}
+else
+{
+if (y + offset.y * scale.y <= center)
+{
+swagRect.y = (center - y) / scale.y;
+swagRect.height = frameHeight - swagRect.y;
+}
+}
+
+if (swagRect.y > 0 || swagRect.height < frameHeight)
+{
+@:bypassAccessor clipRect = null;
+clipRect = swagRect;
+}
+}
+}
 
 	override function kill() {
 		active = visible = false;
@@ -706,6 +744,8 @@ var swagRect:FlxRect;
 			target = DEFAULT_CAST;
 		wasGoodHit = hitByOpponent = tooLate = false;
 		canBeHit = missed = flipY = false;
+		offset.set(0, 0);
+		origin.set(0, 0);
 		hitHealth = 0.02; missHealth = 0.1;
 		lowPriority = hitCausesMiss = ratingDisabled = false;
 		offsetX = offsetY = angle = 0; multSpeed = 1;
@@ -720,14 +760,14 @@ var swagRect:FlxRect;
 		strumTime = target.strumTime;
 		if (!inEditor) strumTime += ClientPrefs.data.noteOffset;
 
-		mustPress = toBool(target.noteData & (1<<8));						 // mustHit
-		isSustainNote = toBool(target.noteData & (1<<9));					 // isHold
-		isSustainEnds = toBool(target.noteData & (1<<10));					 // isHoldEnd
-		gfNote = toBool(target.noteData & (1<<11));							 // gfNote
-		animSuffix = toBool(target.noteData & (1<<12)) ? "-alt" : "";		 // altAnim
-		noAnimation = noMissAnimation = toBool(target.noteData & (1<<13));	 // noAnim
-		blockHit = toBool(target.noteData & (1<<14));				 		 // blockHit
-		ignoreNote = toBool(target.noteData & (1<<15));				 		 // ignoreNote
+		mustPress = toBool(target.noteData & (1<<8));
+		isSustainNote = toBool(target.noteData & (1<<9));
+		isSustainEnds = toBool(target.noteData & (1<<10));
+		gfNote = toBool(target.noteData & (1<<11));
+		animSuffix = toBool(target.noteData & (1<<12)) ? "-alt" : "";
+		noAnimation = noMissAnimation = toBool(target.noteData & (1<<13));
+		blockHit = toBool(target.noteData & (1<<14));
+		ignoreNote = toBool(target.noteData & (1<<15));
 		this._lastSustainSpeed = -1;
 		this._lastSustainCrochet = -1;
 		noteData = target.noteData & 3;
@@ -736,25 +776,18 @@ var swagRect:FlxRect;
 
 		hitsoundDisabled = isSustainNote;
 
-		// Absoluty should be here, or messing pixel texture glitches...
 		if (!PlayState.isPixelStage) {
 			if (!CoolUtil.notBlank(chartArrowSkin)) texture = chartArrowSkin = initSkin;
 			else if (chartArrowSkin != texture) texture = chartArrowSkin;
 		} else reloadNote(texture);
 
 		try {
-			if (target.noteType is String) noteType = target.noteType; // applying note color on damage notes
+			if (target.noteType is String) noteType = target.noteType;
 			else noteType = DEFAULT_NOTE_TYPES[Std.parseInt(target.noteType)];
 		} catch (e:Dynamic) {}
 
 		sustainLength = target.holdLength ?? 0;
 
-		// this.parent = parent;
-		// if (this.parent != null) parent.tail = [];
-
-		// copyAngle = !isSustainNote;
-
-		// Juuuust in case we recycle a sustain note to a regular note
 		if (!isSustainNote){
 			animation.play(colArray[noteData % colArray.length] + 'Scroll', true);
 			offsetX = 0;
@@ -766,21 +799,21 @@ var swagRect:FlxRect;
 			alpha = multAlpha = 0.6;
 
 			if (PlayState.isPixelStage) {
-offsetX = (pixelWidth[0] - pixelWidth[1]) * 0.5 * PlayState.daPixelZoom;
-scale.set(PlayState.daPixelZoom, PlayState.daPixelZoom);
-animation.play(colArray[noteData % colArray.length] + (isSustainEnds ? 'holdend' : 'hold'));
-updateHitbox();
-sustainScale = 1;
-} else {
+				offsetX = Note.swagWidth * 0.5;
+				scale.set(PlayState.daPixelZoom, PlayState.daPixelZoom);
+				animation.play(colArray[noteData % colArray.length] + (isSustainEnds ? 'holdend' : 'hold'));
+				updateHitbox();
+				offset.set(0, 0);
+				offsetX -= width * 0.5;
+				sustainScale = 1;
+			} else {
 				offsetX += Note.swagWidth * 0.5;
-				animation.play(colArray[noteData % colArray.length] + (isSustainEnds ? 'holdend' : 'hold'));  // isHoldEnd
+				animation.play(colArray[noteData % colArray.length] + (isSustainEnds ? 'holdend' : 'hold'));
 				updateHitbox();
 				offsetX -= width * 0.5;
 
 				if (!isSustainEnds) sustainScale = Note.SUSTAIN_SIZE / frameHeight;
 			}
-			
-			// correctionOffset = 55;
 		} else {
 			alpha = multAlpha = sustainScale = 1;
 
@@ -798,11 +831,12 @@ sustainScale = 1;
 		if (sustainScale != 1 && !isSustainEnds)
 			resizeByRatio(sustainScale);
 		
-		// Reset the per-note sustain caching fields, so the next frame recomputes if needed
 		this._lastSustainSpeed = -1;
 		this._lastSustainCrochet = -1;
 		this._lastSustainPixelZoom = -1;
 		clipRect = null;
+		dirty = true;
+		calcFrame();
 		x += offsetX;
 		return this;
 	}
