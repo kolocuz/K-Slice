@@ -120,6 +120,8 @@ class ChartStreamParser
 		var fieldIdx:Int = 0;
 		var skipDepth:Int = 0;
 		var noteHasData:Bool = false;
+		var isObj:Bool = false;
+		var readVal:Bool = false;
 
 		var input = sys.io.File.read(path, true);
 		var chunk = haxe.io.Bytes.alloc(CHUNK_SIZE);
@@ -263,20 +265,34 @@ class ChartStreamParser
 							else if (c == '"'.code)
 							{
 								inString = false;
-								if (fieldIdx == 3)
-									curTypeIdx = Song.internNoteType(strBuf.toString());
-								noteHasData = true;
+								var sVal:String = strBuf.toString();
+								if (isObj && !readVal)
+								{
+									fieldIdx = resolveField(sVal);
+									if (fieldIdx < 0) hasCustomNotes = true;
+									readVal = true;
+								}
+								else
+								{
+									if (fieldIdx == 3)
+										curTypeIdx = Song.internNoteType(sVal);
+									noteHasData = true;
+									readVal = false;
+								}
 								strBuf = new StringBuf();
 							}
 							else strBuf.addChar(c);
 						}
 						else switch (c)
 						{
-							case ' '.code, '\r'.code, '\n'.code, '\t'.code:
+							case ' '.code, '\r'.code, '\n'.code, '\t'.code, ':'.code:
 							case ','.code:
 								if (skipDepth == 0 && depth == 2) {
-									fieldIdx++;
-									if (fieldIdx > 3) hasCustomNotes = true;
+									if (isObj) readVal = false;
+									else {
+										fieldIdx++;
+										if (fieldIdx > 3) hasCustomNotes = true;
+									}
 								}
 							case '"'.code:
 								inString = true;
@@ -286,18 +302,30 @@ class ChartStreamParser
 								if (skipDepth == 0 && depth == 1)
 								{
 									depth = 2;
+									isObj = false;
+									readVal = false;
 									fieldIdx = 0;
 									curStrum = 0; curData = 0; curSustain = 0; curTypeIdx = 0;
 									noteHasData = false;
 								}
 								else skipDepth++;
 							case '{'.code:
-								if (skipDepth == 0 && depth == 1) hasCustomNotes = true;
-								skipDepth++;
+								if (skipDepth == 0 && depth == 1)
+								{
+									depth = 2;
+									isObj = true;
+									readVal = false;
+									fieldIdx = 0;
+									curStrum = 0; curData = 0; curSustain = 0; curTypeIdx = 0;
+									noteHasData = false;
+								}
+								else skipDepth++;
 							case ']'.code, '}'.code:
 								if (skipDepth > 0) skipDepth--;
 								else if (depth == 2)
 								{
+									isObj = false;
+									readVal = false;
 									if (!noteHasData) { depth = 1; fieldIdx = 0; continue; }
 									Song.streamStrumTimes.push(curStrum);
 									Song.streamNoteDatas.push(curData);
@@ -313,12 +341,13 @@ class ChartStreamParser
 									lastSig = ']'.code;
 								}
 							default:
-								if ((c >= '0'.code && c <= '9'.code) || c == '-'.code)
+								if ((c >= '0'.code && c <= '9'.code) || c == '-'.code || c == '+'.code || c == '.'.code)
 								{
 									numBuf.addChar(c);
 									mode = NUM;
 								}
 						}
+
 				}
 			}
 			if (eof) break;
@@ -328,5 +357,12 @@ class ChartStreamParser
 
 		return Song.parseJSON(skeleton.toString(), nameForError);
 		#end
+	}
+
+	static function resolveField(key:String):Int {
+		if (key == "t" || key == "strumTime") return 0;
+		if (key == "d" || key == "noteData") return 1;
+		if (key == "l" || key == "sustainLength") return 2;
+		return (key == "k" || key == "type" || key == "kind") ? 3 : -1;
 	}
 }
