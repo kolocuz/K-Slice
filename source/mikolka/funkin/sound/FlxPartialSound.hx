@@ -11,7 +11,7 @@ import lime.net.HTTPRequest;
 import lime.net.HTTPRequestHeader;
 import openfl.media.Sound;
 import openfl.utils.Assets;
-#if (target.threaded)
+#if (target.threaded && sys)
 import lime.system.ThreadPool;
 #end
 #if sys
@@ -21,22 +21,11 @@ import sys.FileSystem;
 #if lime_vorbis
 import lime.media.vorbis.VorbisFile;
 #end
-#if lime_vorbis
-import lime.media.vorbis.VorbisFile;
-#end
 
 using StringTools;
 
 class FlxPartialSound
 {
-	/**
-	 * Loads partial sound bytes from a file, returning a Sound object.
-	 * Will play the sound after loading via FlxG.sound.play()
-	 * @param path
-	 * @param rangeStart what percent of the song should it start at
-	 * @param rangeEnd what percent of the song should it end at
-	 * @return Future<Sound>
-	 */
 	public static function partialLoadAndPlayFile(path:String, ?rangeStart:Float = 0, ?rangeEnd:Float = 1):Future<Sound>
 	{
 		return partialLoadFromFile(path, rangeStart, rangeEnd).future.onComplete(function(sound:Sound)
@@ -45,15 +34,6 @@ class FlxPartialSound
 		});
 	}
 
-	/**
-	 * Loads partial sound bytes from a file, returning a Sound object.
-	 * Will load via HTTP Range header on HTML5, and load the bytes from the file on native.
-	 * On subsequent calls, will return a cached Sound object from Assets.cache
-	 * @param path
-	 * @param rangeStart what percent of the song (between 0 and 1) should it start at
-	 * @param rangeEnd what percent of the song should it end at
-	 * @return Future<Sound>
-	 */
 	public static function partialLoadFromFile(audioPath:String, ?rangeStart:Float = 0, ?rangeEnd:Float = 1, ?paddedIntro:Bool = false):Promise<Sound>
 	{
 		var promise:Promise<Sound> = new Promise<Sound>();
@@ -83,14 +63,12 @@ class FlxPartialSound
 			return null;
 		}
 
-		// streaming audio has been iffy on windows, need to investigate further
 		#if (lime_vorbis && !windows)
 		var vorb:VorbisFile = VorbisFile.fromFile(audioPath);
 		var snd = Sound.fromAudioBuffer(AudioBuffer.fromVorbisFile(vorb));
 		promise.complete(snd);
 		#else
 		var byteNum:Int = 0;
-		// on native, it will always be an ogg file, although eventually we might want to add WAV?
 		loadBytes(audioPath).onComplete(function(data:Bytes)
 		{
 			var input = new BytesInput(data);
@@ -163,7 +141,7 @@ class FlxPartialSound
 		return promise;
 	}
 
-	static function partialLoadHttp(audioPath:String, promise:Promise<Sound>, rangeStart, rangeEnd, cacheName)
+	static function partialLoadHttp(audioPath:String, promise:Promise<Sound>, rangeStart:Float, rangeEnd:Float, cacheName:String)
 	{
 		requestContentLength(audioPath).onComplete(function(contentLength:Int)
 		{
@@ -171,9 +149,6 @@ class FlxPartialSound
 			var endByte:Int = Std.int(contentLength * rangeEnd);
 			var byteRange:String = startByte + '-' + endByte;
 
-			// for ogg files, we want to get a certain amount of header info stored at the beginning of the file
-			// which I believe helps initiate the audio stream properly for any section of audio
-			// 0-6400 is a random guess, could be fuckie with other audio
 			if (Path.extension(audioPath) == "ogg")
 				byteRange = '0-' + Std.string(16 * 400);
 
@@ -238,30 +213,12 @@ class FlxPartialSound
 		return promise.future;
 	}
 
-	/**
-	 * Parses bytes from a partial mp3 file, and returns an AudioBuffer with proper sound data.
-	 * @param data bytes from an MP3 file
-	 * @param startByte how many bytes into the original audio are we reading from, to use to calculate extra metadata (introLengthMs)
-	 * @return {buf:AudioBuffer, kbps:Int, introLengthMs:Int} AudioBuffer, kbps of the audio, and the length of the intro in milliseconds
-	 */
 	public static function parseBytesMp3(data:Bytes, ?startByte:Int = 0):{buf:AudioBuffer, ?kbps:Int, ?introLengthMs:Int}
 	{
-		// need to find the first "frame" of the mp3 data, which would be a byte with the value 255
-		// followed by a byte with the value where the value is 251, 250, or 243
-		// reading
-		// http://www.multiweb.cz/twoinches/mp3inside.htm#FrameHeaderA
-		// http://mpgedit.org/mpgedit/mpeg_format/MP3Format.html
-		// we start it as -1 so we can check the very first frame bytes (byte 0)
 		var frameSyncBytePos = -1;
-		// unsure if we need to keep track of the last frame, but doing so just in case
 		var lastFrameSyncBytePos = 0;
-
-		// BytesInput to read front to back of the data easier
 		var byteInput:BytesInput = new BytesInput(data);
-
-		// How many mp3 frames we found
 		var frameCount:Int = 0;
-
 		var bitrateAvg:Map<Int, Int> = new Map();
 
 		for (byte in 0...data.length)
@@ -269,13 +226,11 @@ class FlxPartialSound
 			var byteValue = byteInput.readByte();
 			var nextByte = data.get(byte + 1);
 
-			// the start of a frame sync, which should be a byte with all bits set to 1 (255)
 			if (byteValue == 255)
 			{
-				var mpegVersion = (nextByte & 0x18) >> 3; // gets the 4th and 5th bits of the next byte, for MPEG version
-				var nextFrameSync = (nextByte & 0xE0) >> 5; // gets the first 3 bits of the next byte, which should be 111
+				var mpegVersion = (nextByte & 0x18) >> 3;
+				var nextFrameSync = (nextByte & 0xE0) >> 5;
 
-				// i stole the values from "nextByte" from how Lime checks for valid mp3 frame data
 				if (nextFrameSync == 7 && (nextByte == 251 || nextByte == 250 || nextByte == 243))
 				{
 					frameCount++;
@@ -294,13 +249,11 @@ class FlxPartialSound
 					if (frameSyncBytePos == -1)
 						frameSyncBytePos = byte;
 
-					// assume this byte is the last frame sync byte we'll find
 					lastFrameSyncBytePos = byte;
 				}
 			}
 		}
 
-		// what we'll actually return
 		var outputInfo:Dynamic = {};
 
 		var mostCommonBitrate = 0;
@@ -310,14 +263,8 @@ class FlxPartialSound
 				mostCommonBitrate = bitrate;
 		}
 
-		// bitrate is in bits rather than kilobits, so we're getting the milliseconds of the intro
-		// also since it's in bits, we divide by 8 to get bytes
 		var introLengthMs:Int = Math.round(startByte / (mostCommonBitrate / 8));
-
-		// length of an mp3 frame in milliseconds
 		var frameLengthMs:Float = 26;
-
-		// how many frames we need to pad the intro with
 		var framesNeeded = Math.floor(introLengthMs / frameLengthMs);
 
 		outputInfo.introLengthMs = introLengthMs;
@@ -375,7 +322,7 @@ class FlxPartialSound
 		return output;
 	}
 
-	#if (target.threaded)
+	#if (target.threaded && sys)
 	public static function loadBytes(path:String):Future<Bytes>
 	{
 		var promise = new Promise<Bytes>();
@@ -441,9 +388,6 @@ class FlxPartialSound
 	}
 	#end
 
-	/**
-	 * @return String the platforms temp/cache directory.
-	 */
 	static function getCacheDir():String
 	{
 		#if sys
@@ -458,6 +402,8 @@ class FlxPartialSound
 		#else
 		return ".cache/";
 		#end
+		#else
+		return ".cache/";
 		#end
 	}
 }

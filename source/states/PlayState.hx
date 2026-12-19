@@ -2913,11 +2913,13 @@ static function set_loaded(value:Bool):Bool {
 				+ ' gain=' + healthGain + ' loss=' + healthLoss + ' hitHealth=' + hitHealth);
 		#end
 
-		// Shader Update Zone
+				// Shader Update Zone
 		if (shaderEnabled) {
+			#if LUA_ALLOWED
 			for(wig in wiggleMap) {
 				wig.update(globalElapsed);
 			}
+			#end
 
 			if (allowDisableAt == curStep || isDead)
 				allowDisable = true;
@@ -6508,8 +6510,9 @@ static function set_loaded(value:Bool):Bool {
 			callResult = callOnHScript(funcToCall, args, ignoreStops, exclusions, excludeValues);
 		return callResult;
 	}
-
+        #if LUA_ALLOWED
 	var arr:Array<FunkinLua> = [];
+        #end
 	var myValue:Dynamic;
 	public function callOnLuas(funcToCall:String, args:Array<Dynamic> = null, ignoreStops = false, exclusions:Array<String> = null,
 			excludeValues:Array<Dynamic> = null):Dynamic

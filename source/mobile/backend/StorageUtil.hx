@@ -1,11 +1,15 @@
-
-
 package mobile.backend;
 
 import lime.system.System as LimeSystem;
 import haxe.io.Path;
 import haxe.Exception;
+#if sys
 import sys.FileSystem;
+import sys.io.File;
+#if android
+import sys.io.Process;
+#end
+#end
 
 /**
  * A storage class for mobile.
@@ -126,6 +130,16 @@ class StorageUtil
 		return daPath;
 	}
 	#end
+	#else
+	public static function getStorageDirectory(?force:Bool = false):String
+	{
+		return '';
+	}
+
+	public static function saveContent(fileName:String, fileData:String, ?alert:Bool = true):Void
+	{
+		trace('StorageUtil.saveContent is not supported on web: $fileName');
+	}
 	#end
 }
 

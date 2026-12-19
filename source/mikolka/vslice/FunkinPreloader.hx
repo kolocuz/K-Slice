@@ -24,9 +24,6 @@ import backend.Paths;
 
 using StringTools;
 
-// Annotation embeds the asset in the executable for faster loading.
-// Polymod can't override this, so we can't use this technique elsewhere.
-
 @:bitmap("art/banner.png")
 class LogoImage extends BitmapData
 {
@@ -44,30 +41,14 @@ class TouchHereToPlayImage extends BitmapData
  */
 class FunkinPreloader extends FlxBasePreloader
 {
-	/**
-	 * The logo image width at the base resolution.
-	 * Scaled up/down appropriately as needed.
-	 */
 	static final BASE_WIDTH:Float = 1280;
-
-	/**
-	 * Margin at the sides and bottom, around the loading bar.
-	 */
 	static final BAR_PADDING:Float = 20;
-
 	static final BAR_HEIGHT:Int = 12;
-
-	/**
-	 * Logo takes this long (in seconds) to fade in.
-	 */
 	static final LOGO_FADE_TIME:Float = 2.5;
 
-	// Ratio between window size and BASE_WIDTH
 	var ratio:Float = 0;
-
 	var currentState:FunkinPreloaderState = FunkinPreloaderState.NotStarted;
 
-	// private var downloadingAssetsStartTime:Float = -1;
 	private var downloadingAssetsPercent:Float = -1;
 	private var downloadingAssetsComplete:Bool = false;
 
@@ -104,12 +85,8 @@ class FunkinPreloader extends FlxBasePreloader
 	private var parsingSongsComplete:Bool = false;
 
 	private var initializingScriptsPercent:Float = -1;
-
 	private var cachingCoreAssetsPercent:Float = -1;
 
-	/**
-	 * The timestamp when the other steps completed and the `Finishing up` step started.
-	 */
 	private var completeTime:Float = -1;
 
 	// Graphics
@@ -128,51 +105,40 @@ class FunkinPreloader extends FlxBasePreloader
 	var enhancedText:TextField;
 	var stereoText:TextField;
 
+	#if !html5
 	var vfdShader:VFDOverlay;
 	var vfdBitmap:Bitmap;
+	#end
 	var box:Sprite;
 	var progressLines:Sprite;
 
 	public function new()
 	{
 		super(0.0, ["psych-slice.github.io", FlxBasePreloader.LOCAL]);
-
-		// We can't even call trace() yet, until Flixel loads.
 		trace('Initializing custom preloader...');
-
 		this.siteLockTitleText = "You Loser!";
-		// this.siteLockBodyText = "This isn't Newgrounds!\nGo play Friday Night Funkin' on Newgrounds:";
 	}
 
 	override function create():Void
 	{
-		// Nothing happens in the base preloader.
 		super.create();
 
-		// Background color.
 		Lib.current.stage.color = 0xFF000000;
 		Lib.current.stage.frameRate = 30;
 
-		// Width and height of the preloader.
 		this._width = Lib.current.stage.stageWidth;
 		this._height = Lib.current.stage.stageHeight;
 
-		// Tux icon!!!
 		Main.loadGameEarly();
 
-		// Scale assets to the screen size.
 		ratio = this._width / BASE_WIDTH / 2.0;
 
-		// Create the logo.
 		logo = createBitmap(LogoImage, function(bmp:Bitmap)
 		{
-			// Scale and center the logo.
-			// We have to do this inside the async call, after the image size is known.
 			bmp.scaleX = bmp.scaleY = ratio;
 			bmp.x = (this._width - bmp.width) / 2;
 			bmp.y = (this._height - bmp.height) / 2;
 		});
-		// addChild(logo);
 
 		var amountOfPieces:Int = 16;
 		progressBarPieces = [];
@@ -184,11 +150,6 @@ class FunkinPreloader extends FlxBasePreloader
 		progressLines.graphics.lineStyle(2, 0xFFA4FF11);
 		progressLines.graphics.drawRect(-2, this._height - BAR_PADDING - BAR_HEIGHT - 208, this._width + 4, 30);
 		addChild(progressLines);
-
-		var progressBarPiece = new Sprite();
-		progressBarPiece.graphics.beginFill(0xFFA4FF11);
-		progressBarPiece.graphics.drawRoundRect(0, 0, pieceWidth - pieceGap, BAR_HEIGHT, 4, 4);
-		progressBarPiece.graphics.endFill();
 
 		for (i in 0...amountOfPieces)
 		{
@@ -202,6 +163,7 @@ class FunkinPreloader extends FlxBasePreloader
 			addChild(piece);
 			progressBarPieces.push(piece);
 		}
+
 		progressLeftText = new TextField();
 		dspText = new TextField();
 		fnfText = new TextField();
@@ -217,10 +179,8 @@ class FunkinPreloader extends FlxBasePreloader
 		progressLeftText.text = backend.Language.getPhrase('downloading_assets', 'Downloading assets...');
 		progressLeftText.x = BAR_PADDING;
 		progressLeftText.y = this._height - BAR_PADDING - BAR_HEIGHT - 290;
-		// progressLeftText.shader = new VFDOverlay();
 		addChild(progressLeftText);
 
-		// Create the progress %.
 		progressRightText = new TextField();
 
 		var progressRightTextFormat = new TextFormat("DS-Digital", 16, 0xFFA4FF11, true);
@@ -282,26 +242,18 @@ class FunkinPreloader extends FlxBasePreloader
 		stereoText.y = -40;
 		box.addChild(stereoText);
 
-		// var dummyMatrix:openfl.geom.Matrix = new Matrix();
-		// dummyMatrix.createGradientBox(this._width, this._height * 0.1, 90 * Math.PI / 180);
-
-		// var gradient:Sprite = new Sprite();
-		// gradient.graphics.beginGradientFill(GradientType.LINEAR, [0xFFFFFF, 0x000000], [1, 1], [0, 255], dummyMatrix, SpreadMethod.REFLECT);
-		// gradient.graphics.drawRect(0, 0, this._width, this._height);
-		// gradient.graphics.endFill();
-		// addChild(gradient);
-
+		// Avoid full-screen BitmapData + custom shader allocation on HTML5 to save WebGL RAM
+		#if !html5
 		vfdBitmap = new Bitmap(new BitmapData(this._width, this._height, true, 0xFFFFFFFF));
 		addChild(vfdBitmap);
 
 		vfdShader = new VFDOverlay();
 		vfdBitmap.shader = vfdShader;
+		#end
 
 		#if TOUCH_HERE_TO_PLAY
 		touchHereToPlay = createBitmap(TouchHereToPlayImage, function(bmp:Bitmap)
 		{
-			// Scale and center the touch to start image.
-			// We have to do this inside the async call, after the image size is known.
 			bmp.scaleX = bmp.scaleY = ratio;
 			bmp.x = (this._width - bmp.width) / 2;
 			bmp.y = (this._height - bmp.height) / 2;
@@ -321,8 +273,9 @@ class FunkinPreloader extends FlxBasePreloader
 	{
 		var elapsed:Float = (Date.now().getTime() - this._startTime) / 1000.0;
 
-		vfdShader.update(elapsed * 100);
-		// trace('Time since last frame: ' + (lastElapsed - elapsed));
+		#if !html5
+		if (vfdShader != null) vfdShader.update(elapsed * 100);
+		#end
 
 		downloadingAssetsPercent = percent;
 		var loadPercent:Float = updateState(percent, elapsed);
@@ -342,7 +295,6 @@ class FunkinPreloader extends FlxBasePreloader
 				return percent;
 
 			case FunkinPreloaderState.DownloadingAssets:
-				// Sometimes percent doesn't go to 100%, it's a floating point error.
 				if (downloadingAssetsPercent >= 1.0 || (elapsed > 0.0 && downloadingAssetsComplete))
 					currentState = FunkinPreloaderState.PreloadingPlayAssets;
 
@@ -354,27 +306,13 @@ class FunkinPreloader extends FlxBasePreloader
 					preloadingPlayAssetsStartTime = elapsed;
 					preloadingPlayAssetsPercent = 0.0;
 
-					// This is quick enough to do synchronously.
-					// ? Some misc caching
-					// Cache assets list for future use
 					NativeFileSystem.openFlAssets = Assets.list();
 
-					/*
-						// Make a future to retrieve the manifest
-						var future:Future<lime.utils.AssetLibrary> = Assets.preloadLibrary('gameplay');
-
-						future.onProgress((loaded:Int, total:Int) -> {
-						  preloadingPlayAssetsPercent = loaded / total;
-						});
-						future.onComplete((library:lime.utils.AssetLibrary) -> {
-						});
-					 */
-
-					// TODO: Reimplement this.
 					preloadingPlayAssetsPercent = 1.0;
 					preloadingPlayAssetsComplete = true;
 					return 0.0;
-				} {
+				}
+				{
 					if (preloadingPlayAssetsComplete)
 						currentState = FunkinPreloaderState.InitializingScripts;
 				}
@@ -385,20 +323,6 @@ class FunkinPreloader extends FlxBasePreloader
 				if (initializingScriptsPercent < 0.0)
 				{
 					initializingScriptsPercent = 0.0;
-
-					// ? THis loads mods
-					/*
-						var future:Future<Array<String>> = []; // PolymodHandler.loadNoModsAsync();
-
-						future.onProgress((loaded:Int, total:Int) -> {
-						  trace('PolymodHandler.loadNoModsAsync() progress: ' + loaded + '/' + total);
-						  initializingScriptsPercent = loaded / total;
-						});
-						future.onComplete((result:Array<String>) -> {
-						  trace('Completed initializing scripts: ' + result);
-						});
-					 */
-
 					initializingScriptsPercent = 1.0;
 					currentState = FunkinPreloaderState.CachingGraphics;
 					return 0.0;
@@ -411,11 +335,8 @@ class FunkinPreloader extends FlxBasePreloader
 				{
 					cachingGraphicsPercent = 0.0;
 					cachingGraphicsStartTime = elapsed;
-					#if !LEGACY_PSYCH
-					// ? P-Slice precache commonly used graphics
-					//* FIles here won't be editable by mods
+					#if (!LEGACY_PSYCH && !html5)
 					var assetsToCache:Array<String> = [
-						// "images/cursor-default.png",
 						#if TOUCH_CONTROLS_ALLOWED
 						'mobile/images/touchpad/bg.png', 'mobile/images/touchpad/A.png', 'mobile/images/touchpad/B.png', 'mobile/images/touchpad/BACK.png',
 						'mobile/images/touchpad/PAUSE.png', 'mobile/images/touchpad/X.png', 'mobile/images/touchpad/Y.png', 'mobile/images/touchpad/UP.png',
@@ -424,8 +345,8 @@ class FunkinPreloader extends FlxBasePreloader
 						"images/fonts/capsule-text.png",
 						"images/fonts/freeplay-clear.png",
 						"images/charSelect/lockedChill/spritemap1.png",
-						"images/freeplay/albumRoll/volume4.png" // "images/ui/cursor.png"
-					]; // Assets.listGraphics('core');
+						"images/freeplay/albumRoll/volume4.png"
+					];
 
 					var promise = new Promise<Any>();
 					new Future(() ->
@@ -434,7 +355,6 @@ class FunkinPreloader extends FlxBasePreloader
 						{
 							try
 							{
-								
 								if (Paths.cacheBitmap(item) != null)
 								{
 									#if debug trace("Cached: " + item); #end
@@ -450,7 +370,7 @@ class FunkinPreloader extends FlxBasePreloader
 							promise.progress(index + 1, assetsToCache.length);
 						}
 						promise.complete(null);
-					}, #if mac false #else true #end); // Assets.cacheAssets(assetsToCache);
+					}, #if mac false #else true #end);
 
 					promise.future.onProgress((loaded:Int, total:Int) ->
 					{
@@ -462,13 +382,15 @@ class FunkinPreloader extends FlxBasePreloader
 						trace('Completed caching graphics.');
 					});
 					#else
-
+					// Skip eager BitmapData GPU upload on HTML5 to prevent massive RAM usage at boot
 					cachingGraphicsComplete = true;
 					cachingGraphicsPercent = 1.0;
 					#end
 
 					return 0.0;
-				} else {
+				}
+				else
+				{
 					if (cachingGraphicsComplete)
 					{
 						currentState = FunkinPreloaderState.CachingAudio;
@@ -484,25 +406,11 @@ class FunkinPreloader extends FlxBasePreloader
 				{
 					cachingAudioPercent = 0.0;
 					cachingAudioStartTime = elapsed;
-
-					var assetsToCache:Array<String> = []; // Assets.listSound('core');
-
-					/*
-						var future:Future<Array<String>> = []; // Assets.cacheAssets(assetsToCache);
-
-						future.onProgress((loaded:Int, total:Int) -> {
-						  cachingAudioPercent = loaded / total;
-						});
-						future.onComplete((_result) -> {
-						  trace('Completed caching audio.');
-						});
-					 */
-
-					// TODO: Reimplement this.
 					cachingAudioPercent = 1.0;
 					cachingAudioComplete = true;
 					return 0.0;
-				} {
+				}
+				{
 					if (cachingAudioComplete)
 					{
 						currentState = FunkinPreloaderState.CachingData;
@@ -518,21 +426,16 @@ class FunkinPreloader extends FlxBasePreloader
 				{
 					cachingDataPercent = 0.0;
 					cachingDataStartTime = elapsed;
-					#if !LEGACY_PSYCH
-
+					#if (!LEGACY_PSYCH && !html5)
 					var assetsToCache:Array<String> = [
-					"freeplay/freeplayStars",
-					"freeplay/albumRoll/freeplayAlbum",
-					"freeplay/sortedLetters",
-					"charSelect/charSelectStage"
+						"freeplay/freeplayStars",
+						"freeplay/albumRoll/freeplayAlbum",
+						"freeplay/sortedLetters",
+						"charSelect/charSelectStage"
 					];
 
 					trace("Load misc");
-					// ? Some misc caching
-					// Cache assets list for future use
-					// load 6.4MB json file
-
-						var promise = new Promise<Any>();
+					var promise = new Promise<Any>();
 					new Future(() ->
 					{
 						for (index => item in assetsToCache)
@@ -544,17 +447,17 @@ class FunkinPreloader extends FlxBasePreloader
 								if (jsonBlob != null)
 								{
 									#if debug trace("Cached JSON: " + item); #end
-									mikolka.funkin.FlxAtlasSprite.ANIMATION_OBJECTS.set(item,jsonBlob);
+									mikolka.funkin.FlxAtlasSprite.ANIMATION_OBJECTS.set(item, jsonBlob);
 								}
-								else trace("JSON is null: " + item);
-								
+								else
+									trace("JSON is null: " + item);
 							}
 							catch (x:Exception)
 								trace("Exception when caching Anim JSON: " + x.message);
 							promise.progress(index + 1, assetsToCache.length);
 						}
 						promise.complete(null);
-					}, true); // Assets.cacheAssets(assetsToCache);
+					}, true);
 
 					promise.future.onProgress((loaded:Int, total:Int) ->
 					{
@@ -566,12 +469,14 @@ class FunkinPreloader extends FlxBasePreloader
 						trace('Completed caching JSONs.');
 					});
 					#else
-
+					// Load heavy FlxAtlasSprite JSONs lazily when entering Freeplay/CharSelect on HTML5
 					cachingDataComplete = true;
 					cachingDataPercent = 1.0;
 					#end
 					return 0.0;
-				} else {
+				}
+				else
+				{
 					if (cachingDataComplete)
 					{
 						currentState = FunkinPreloaderState.ParsingSpritesheets;
@@ -586,24 +491,11 @@ class FunkinPreloader extends FlxBasePreloader
 				{
 					parsingSpritesheetsPercent = 0.0;
 					parsingSpritesheetsStartTime = elapsed;
-
-					// Core spritesheets
-					var sparrowFramesToCache = []; // Assets.listXML('core').map((xml:String) -> xml.replace('.xml', '').replace('core:assets/core/', ''));
-					// We're not caching gameplay spritesheets here because they're fetched on demand.
-
-					/*
-						var future:Future<Array<String>> = []; // Assets.cacheSparrowFrames(sparrowFramesToCache, true);
-						future.onProgress((loaded:Int, total:Int) -> {
-						  parsingSpritesheetsPercent = loaded / total;
-						});
-						future.onComplete((_result) -> {
-						  trace('Completed parsing spritesheets.');
-						});
-					 */
 					parsingSpritesheetsPercent = 1.0;
 					parsingSpritesheetsComplete = true;
 					return 0.0;
-				} {
+				}
+				{
 					if (parsingSpritesheetsComplete)
 					{
 						currentState = FunkinPreloaderState.ParsingStages;
@@ -618,24 +510,11 @@ class FunkinPreloader extends FlxBasePreloader
 				{
 					parsingStagesPercent = 0.0;
 					parsingStagesStartTime = elapsed;
-
-					/*
-						// TODO: Reimplement this.
-						var future:Future<Array<String>> = []; // StageDataParser.loadStageCacheAsync();
-
-						future.onProgress((loaded:Int, total:Int) -> {
-						  parsingStagesPercent = loaded / total;
-						});
-
-						future.onComplete((_result) -> {
-						  trace('Completed parsing stages.');
-						});
-					 */
-
 					parsingStagesPercent = 1.0;
 					parsingStagesComplete = true;
 					return 0.0;
-				} {
+				}
+				{
 					if (parsingStagesComplete)
 					{
 						currentState = FunkinPreloaderState.ParsingCharacters;
@@ -650,24 +529,11 @@ class FunkinPreloader extends FlxBasePreloader
 				{
 					parsingCharactersPercent = 0.0;
 					parsingCharactersStartTime = elapsed;
-
-					/*
-						// TODO: Reimplement this.
-						var future:Future<Array<String>> = []; // CharacterDataParser.loadCharacterCacheAsync();
-
-						future.onProgress((loaded:Int, total:Int) -> {
-						  parsingCharactersPercent = loaded / total;
-						});
-
-						future.onComplete((_result) -> {
-						  trace('Completed parsing characters.');
-						});
-					 */
-
 					parsingCharactersPercent = 1.0;
 					parsingCharactersComplete = true;
 					return 0.0;
-				} {
+				}
+				{
 					if (parsingStagesComplete)
 					{
 						currentState = FunkinPreloaderState.ParsingSongs;
@@ -682,26 +548,11 @@ class FunkinPreloader extends FlxBasePreloader
 				{
 					parsingSongsPercent = 0.0;
 					parsingSongsStartTime = elapsed;
-
-					/*
-						// TODO: Reimplement this.
-						var future:Future<Array<String>> = ;
-						// SongDataParser.loadSongCacheAsync();
-
-						future.onProgress((loaded:Int, total:Int) -> {
-						  parsingSongsPercent = loaded / total;
-						});
-
-						future.onComplete((_result) -> {
-						  trace('Completed parsing songs.');
-						});
-					 */
-
 					parsingSongsPercent = 1.0;
 					parsingSongsComplete = true;
-
 					return 0.0;
-				} {
+				}
+				{
 					if (parsingSongsComplete)
 					{
 						currentState = FunkinPreloaderState.Complete;
@@ -729,7 +580,10 @@ class FunkinPreloader extends FlxBasePreloader
 				{
 					touchHereSprite.buttonMode = true;
 					touchHereToPlay.alpha = 1.0;
-					removeChild(vfdBitmap);
+					#if !html5
+					if (vfdBitmap != null && vfdBitmap.parent != null)
+						removeChild(vfdBitmap);
+					#end
 
 					addEventListener(MouseEvent.CLICK, onTouchHereToPlay);
 					touchHereSprite.addEventListener(MouseEvent.MOUSE_OVER, overTouchHereToPlay);
@@ -741,7 +595,6 @@ class FunkinPreloader extends FlxBasePreloader
 			#end
 
 			default:
-				// Do nothing.
 		}
 
 		return 0.0;
@@ -777,7 +630,6 @@ class FunkinPreloader extends FlxBasePreloader
 		touchHereSprite.removeEventListener(MouseEvent.MOUSE_OUT, outTouchHereToPlay);
 		touchHereSprite.removeEventListener(MouseEvent.MOUSE_DOWN, mouseDownTouchHereToPlay);
 
-		// This is the actual thing that makes the game load.
 		immediatelyStartGame();
 	}
 	#end
@@ -789,7 +641,6 @@ class FunkinPreloader extends FlxBasePreloader
 
 	function updateGraphics(percent:Float, elapsed:Float):Void
 	{
-		// Cycle ellipsis count to show loading
 		var ellipsisCount:Int = Std.int(elapsed / ELLIPSIS_TIME) % 3 + 1;
 		var ellipsis:String = '';
 		for (i in 0...ellipsisCount)
@@ -799,55 +650,75 @@ class FunkinPreloader extends FlxBasePreloader
 		var percentage = CoolUtil.floatToStringPrecision(newPercent * 100.0, 1);
 		var loadTime:Float = CoolUtil.floorDecimal(elapsed, 3);
 		previousSteps = currentSteps;
-		// Render status text
+
 		switch (currentState)
 		{
-			// case FunkinPreloaderState.NotStarted:
 			default:
-				currentSteps = 0; updateProgressLeftText('Loading \n$currentSteps/$TOTAL_STEPS $ellipsis');
+				currentSteps = 0;
+				updateProgressLeftText('Loading 
+$currentSteps/$TOTAL_STEPS $ellipsis');
 			case FunkinPreloaderState.DownloadingAssets:
-				currentSteps = 1; updateProgressLeftText('Downloading assets \n$currentSteps/$TOTAL_STEPS $ellipsis');
+				currentSteps = 1;
+				updateProgressLeftText('Downloading assets 
+$currentSteps/$TOTAL_STEPS $ellipsis');
 			case FunkinPreloaderState.PreloadingPlayAssets:
-				currentSteps = 2; updateProgressLeftText('Preloading assets \n$currentSteps/$TOTAL_STEPS $ellipsis');
+				currentSteps = 2;
+				updateProgressLeftText('Preloading assets 
+$currentSteps/$TOTAL_STEPS $ellipsis');
 			case FunkinPreloaderState.InitializingScripts:
-				currentSteps = 3; updateProgressLeftText('Initializing scripts \n$currentSteps/$TOTAL_STEPS $ellipsis');
+				currentSteps = 3;
+				updateProgressLeftText('Initializing scripts 
+$currentSteps/$TOTAL_STEPS $ellipsis');
 			case FunkinPreloaderState.CachingGraphics:
-				currentSteps = 4; updateProgressLeftText('Caching graphics \n$currentSteps/$TOTAL_STEPS $ellipsis');
+				currentSteps = 4;
+				updateProgressLeftText('Caching graphics 
+$currentSteps/$TOTAL_STEPS $ellipsis');
 			case FunkinPreloaderState.CachingAudio:
-				currentSteps = 5; updateProgressLeftText('Caching audio \n$currentSteps/$TOTAL_STEPS $ellipsis');
+				currentSteps = 5;
+				updateProgressLeftText('Caching audio 
+$currentSteps/$TOTAL_STEPS $ellipsis');
 			case FunkinPreloaderState.CachingData:
-				currentSteps = 6; updateProgressLeftText('Caching data \n$currentSteps/$TOTAL_STEPS $ellipsis');
+				currentSteps = 6;
+				updateProgressLeftText('Caching data 
+$currentSteps/$TOTAL_STEPS $ellipsis');
 			case FunkinPreloaderState.ParsingSpritesheets:
-				currentSteps = 7; updateProgressLeftText('Parsing spritesheets \n$currentSteps/$TOTAL_STEPS $ellipsis');
+				currentSteps = 7;
+				updateProgressLeftText('Parsing spritesheets 
+$currentSteps/$TOTAL_STEPS $ellipsis');
 			case FunkinPreloaderState.ParsingStages:
-				currentSteps = 8; updateProgressLeftText('Parsing stages \n$currentSteps/$TOTAL_STEPS $ellipsis');
+				currentSteps = 8;
+				updateProgressLeftText('Parsing stages 
+$currentSteps/$TOTAL_STEPS $ellipsis');
 			case FunkinPreloaderState.ParsingCharacters:
-				currentSteps = 9; updateProgressLeftText('Parsing characters \n$currentSteps/$TOTAL_STEPS $ellipsis');
+				currentSteps = 9;
+				updateProgressLeftText('Parsing characters 
+$currentSteps/$TOTAL_STEPS $ellipsis');
 			case FunkinPreloaderState.ParsingSongs:
-				currentSteps = 10; updateProgressLeftText('Parsing songs \n$currentSteps/$TOTAL_STEPS $ellipsis');
+				currentSteps = 10;
+				updateProgressLeftText('Parsing songs 
+$currentSteps/$TOTAL_STEPS $ellipsis');
 			case FunkinPreloaderState.Complete:
-				currentSteps = TOTAL_STEPS; updateProgressLeftText('Finishing up \n$currentSteps/$TOTAL_STEPS $ellipsis');
+				currentSteps = TOTAL_STEPS;
+				updateProgressLeftText('Finishing up 
+$currentSteps/$TOTAL_STEPS $ellipsis');
 			#if TOUCH_HERE_TO_PLAY
 			case FunkinPreloaderState.TouchHereToPlay:
 				updateProgressLeftText(null);
 			#end
 		}
-		
-		if (previousSteps != currentSteps) Eseq.p('Preloader state ($currentSteps/$TOTAL_STEPS) $currentState ($percentage%, ${loadTime}s)\n');
 
-		// Render percent text
+		if (previousSteps != currentSteps)
+			Eseq.p('Preloader state ($currentSteps/$TOTAL_STEPS) $currentState ($percentage%, ${loadTime}s)
+');
+
 		progressRightText.text = '$percentage%';
 
-		// Render logo (including transitions)
 		if (completeTime > 0.0)
 		{
 			var elapsedFinished:Float = renderLogoFadeOut(elapsed);
-			// trace('Fading out logo... (' + elapsedFinished + 's)');
 			if (elapsedFinished > LOGO_FADE_TIME)
 			{
 				#if TOUCH_HERE_TO_PLAY
-				// The logo has faded out, but we're not quite done yet.
-				// In order to prevent autoplay issues, we need the user to click after the loading finishes.
 				currentState = FunkinPreloaderState.TouchHereToPlay;
 				#else
 				immediatelyStartGame();
@@ -858,9 +729,6 @@ class FunkinPreloader extends FlxBasePreloader
 		{
 			renderLogoFadeIn(elapsed);
 
-			// Render progress bar
-			var maxWidth = this._width - BAR_PADDING * 2;
-			// var barWidth = maxWidth * percent;
 			var piecesToRender:Int = Std.int(newPercent * progressBarPieces.length);
 
 			for (i => piece in progressBarPieces)
@@ -868,8 +736,6 @@ class FunkinPreloader extends FlxBasePreloader
 				piece.alpha = i <= piecesToRender ? 0.9 : 0.1;
 			}
 		}
-
-		// progressBar.width = barWidth;
 
 		super.update(percent);
 	}
@@ -884,14 +750,13 @@ class FunkinPreloader extends FlxBasePreloader
 			}
 			else if (progressLeftText.text != text)
 			{
-				// We have to keep updating the text format, because the font can take a frame or two to load.
 				var progressLeftTextFormat = new TextFormat("DS-Digital", 32, 0xFFA4FF11, true);
 				progressLeftTextFormat.align = TextFormatAlign.LEFT;
 				progressLeftText.defaultTextFormat = progressLeftTextFormat;
 				progressLeftText.text = text;
 
 				dspText.defaultTextFormat = new TextFormat("Quantico", 20, 0x000000, false);
-				dspText.text = 'DSP'; // fukin dum....
+				dspText.text = 'DSP';
 				dspText.textColor = 0x000000;
 
 				fnfText.defaultTextFormat = new TextFormat("Quantico", 20, 0x000000, false);
@@ -913,14 +778,8 @@ class FunkinPreloader extends FlxBasePreloader
 		_loaded = true;
 	}
 
-	/**
-	 * Fade out the logo.
-	 * @param	elapsed Elapsed time since the preloader started.
-	 * @return	Elapsed time since the logo started fading out.
-	 */
 	function renderLogoFadeOut(elapsed:Float):Float
 	{
-		// Fade-out takes LOGO_FADE_TIME seconds.
 		var elapsedFinished = elapsed - completeTime;
 
 		logo.alpha = 1.0 - MathUtil.easeInOutCirc(elapsedFinished / LOGO_FADE_TIME);
@@ -929,8 +788,6 @@ class FunkinPreloader extends FlxBasePreloader
 		logo.x = (this._width - logo.width) / 2;
 		logo.y = (this._height - logo.height) / 2;
 
-		// Fade out progress bar too.
-		// progressBar.alpha = logo.alpha;
 		progressLeftText.alpha = logo.alpha;
 		progressRightText.alpha = logo.alpha;
 		box.alpha = logo.alpha;
@@ -948,7 +805,6 @@ class FunkinPreloader extends FlxBasePreloader
 
 	function renderLogoFadeIn(elapsed:Float):Void
 	{
-		// Fade-in takes LOGO_FADE_TIME seconds.
 		logo.alpha = MathUtil.easeInOutCirc(elapsed / LOGO_FADE_TIME);
 		logo.scaleX = MathUtil.easeOutBack(elapsed / LOGO_FADE_TIME) * ratio;
 		logo.scaleY = MathUtil.easeOutBack(elapsed / LOGO_FADE_TIME) * ratio;
@@ -957,21 +813,10 @@ class FunkinPreloader extends FlxBasePreloader
 	}
 
 	#if html5
-	// These fields only exist on Web builds.
-
-	/**
-	 * Format the layout of the site lock screen.
-	 */
 	override function createSiteLockFailureScreen():Void
 	{
-		// addChild(createSiteLockFailureBackground(Constants.COLOR_PRELOADER_LOCK_BG, Constants.COLOR_PRELOADER_LOCK_BG));
-		// addChild(createSiteLockFailureIcon(Constants.COLOR_PRELOADER_LOCK_FG, 0.9));
-		// addChild(createSiteLockFailureText(30));
 	}
 
-	/**
-	 * Format the text of the site lock screen.
-	 */
 	override function adjustSiteLockTextFields(titleText:TextField, bodyText:TextField, hyperlinkText:TextField):Void
 	{
 		var titleFormat = titleText.defaultTextFormat;
@@ -993,19 +838,43 @@ class FunkinPreloader extends FlxBasePreloader
 
 	override function destroy():Void
 	{
-		// Ensure the graphics are properly destroyed and GC'd.
-		removeChild(logo);
-		// removeChild(progressBar);
-		logo = null;
+		if (logo != null)
+		{
+			if (logo.parent != null)
+				removeChild(logo);
+			if (logo.bitmapData != null)
+				logo.bitmapData.dispose();
+			logo = null;
+		}
+
+		#if !html5
+		if (vfdBitmap != null)
+		{
+			if (vfdBitmap.parent != null)
+				removeChild(vfdBitmap);
+			if (vfdBitmap.bitmapData != null)
+				vfdBitmap.bitmapData.dispose();
+			vfdBitmap = null;
+		}
+		vfdShader = null;
+		#end
+
+		if (progressBarPieces != null)
+		{
+			for (piece in progressBarPieces)
+			{
+				if (piece != null && piece.parent != null)
+					removeChild(piece);
+			}
+			progressBarPieces = null;
+		}
+
 		super.destroy();
 	}
 
 	override function onLoaded():Void
 	{
 		super.onLoaded();
-		// We're not ACTUALLY finished.
-		// This function gets called when the DownloadingAssets step is done.
-		// We need to wait for the other steps, then the logo to fade out.
 		_loaded = false;
 		downloadingAssetsComplete = true;
 	}
@@ -1013,76 +882,19 @@ class FunkinPreloader extends FlxBasePreloader
 
 enum FunkinPreloaderState
 {
-	/**
-	 * The state before downloading has begun.
-	 * Moves to either `DownloadingAssets` or `CachingGraphics` based on platform.
-	 */
 	NotStarted;
-
-	/**
-	 * Downloading assets.
-	 * On HTML5, Lime will do this for us, before calling `onLoaded`.
-	 * On Desktop, this step will be completed immediately, and we'll go straight to `CachingGraphics`.
-	 */
 	DownloadingAssets;
-
-	/**
-	 * Preloading play assets.
-	 * Loads the `manifest.json` for the `gameplay` library.
-	 * If we make the base preloader do this, it will download all the assets as well,
-	 * so we have to do it ourselves.
-	 */
 	PreloadingPlayAssets;
-
-	/**
-	 * Loading FireTongue, loading Polymod, parsing and instantiating module scripts.
-	 */
 	InitializingScripts;
-
-	/**
-	 * Loading all graphics from the `core` library to the cache.
-	 */
 	CachingGraphics;
-
-	/**
-	 * Loading all audio from the `core` library to the cache.
-	 */
 	CachingAudio;
-
-	/**
-	 * Loading all data files from the `core` library to the cache.
-	 */
 	CachingData;
-
-	/**
-	 * Parsing all XML files from the `core` library into FlxFramesCollections and caching them.
-	 */
 	ParsingSpritesheets;
-
-	/**
-	 * Parsing stage data and scripts.
-	 */
 	ParsingStages;
-
-	/**
-	 * Parsing character data and scripts.
-	 */
 	ParsingCharacters;
-
-	/**
-	 * Parsing song data and scripts.
-	 */
 	ParsingSongs;
-
-	/**
-	 * Finishing up.
-	 */
 	Complete;
-
 	#if TOUCH_HERE_TO_PLAY
-	/**
-	 * Touch Here to Play is displayed.
-	 */
 	TouchHereToPlay;
 	#end
 }

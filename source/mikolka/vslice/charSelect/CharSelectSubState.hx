@@ -207,8 +207,6 @@ class CharSelectSubState extends MusicBeatSubState
 			add(playerChill);
 		}
 
-		// I think I can do the character preselect thing here? This better work
-		// Edit: [UH-OH!] yes! It does!
 		if (curChar != null && curChar != Constants.DEFAULT_CHARACTER)
 		{
 			setupPlayerChill(curChar);
@@ -220,7 +218,6 @@ class CharSelectSubState extends MusicBeatSubState
 					break;
 				}
 			}
-			// @:bypassAccessor curChar = rememberedChar;
 		}
 		else
 			setupPlayerChill(Constants.DEFAULT_CHARACTER);
@@ -264,11 +261,12 @@ class CharSelectSubState extends MusicBeatSubState
 		chooseDipshit.loadGraphic(Paths.image('charSelect/chooseDipshit'));
 		add(chooseDipshit);
 
-		// ? P-SLice code
-		#if MODS_ALLOWED
 		var UICam = new FunkinCamera("special", 0, 0, FlxG.width, FlxG.height);
 		UICam.bgColor = 0x00FFFFFF;
 		FlxG.cameras.add(UICam, false);
+
+		// ? P-SLice code
+		#if MODS_ALLOWED
 		modSelector = new ModSelector(this);
 		modSelector.camera = UICam;
 		add(modSelector);
@@ -323,8 +321,6 @@ class CharSelectSubState extends MusicBeatSubState
 		chrSelectCursor.loadGraphic(Paths.image('charSelect/charSelector'));
 		chrSelectCursor.color = 0xFFFFFF00;
 
-		// FFCC00
-
 		cursorBlue = new FlxSprite(0, 0);
 		cursorBlue.loadGraphic(Paths.image('charSelect/charSelector'));
 		cursorBlue.color = 0xFF3EBBFF;
@@ -354,13 +350,13 @@ class CharSelectSubState extends MusicBeatSubState
 		grpCursors.add(cursorBlue);
 		grpCursors.add(chrSelectCursor);
 
-		selectSound = FunkinSound.load(Paths.sound('CS_select'), 0.7); // ? fix loaders
+		selectSound = FunkinSound.load(Paths.sound('CS_select'), 0.7);
 		selectSound.pitch = 1;
 
 		FlxG.sound.defaultSoundGroup.add(selectSound);
 		FlxG.sound.list.add(selectSound);
 
-		unlockSound = FunkinSound.load(Paths.sound('CS_unlock'), 0); // ? fix loaders
+		unlockSound = FunkinSound.load(Paths.sound('CS_unlock'), 0);
 		unlockSound.pitch = 1;
 
 		unlockSound.play(true);
@@ -368,29 +364,25 @@ class CharSelectSubState extends MusicBeatSubState
 		FlxG.sound.defaultSoundGroup.add(unlockSound);
 		FlxG.sound.list.add(unlockSound);
 
-		lockedSound = FunkinSound.load(Paths.sound('CS_locked'), 1); // ? fix loaders
+		lockedSound = FunkinSound.load(Paths.sound('CS_locked'), 1);
 		lockedSound.pitch = 1;
 
 		FlxG.sound.defaultSoundGroup.add(lockedSound);
 		FlxG.sound.list.add(lockedSound);
 
-		staticSound = FunkinSound.load(Paths.sound('static loop'), 0.6, true); // ? fix loaders
+		staticSound = FunkinSound.load(Paths.sound('static loop'), 0.6, true);
 		staticSound.pitch = 1;
 
 		FlxG.sound.defaultSoundGroup.add(staticSound);
 		FlxG.sound.list.add(staticSound);
 
-		// playing it here to preload it. not doing this makes a super awkward pause at the end of the intro
-		// TODO: probably make an intro thing for funkinSound itself that preloads the next audio?
 		FunkinSound.playMusic('stayFunky', {
 			startingVolume: 0,
 			overrideExisting: true,
 			restartTrack: true,
 		});
-		// ? I did some tweaks here
 		FreeplayHelpers.BPM = 90;
 		initLocks();
-		// ?
 
 		for (index => member in grpIcons.members)
 		{
@@ -404,8 +396,6 @@ class CharSelectSubState extends MusicBeatSubState
 
 		FlxTween.color(chrSelectCursor, 0.2, 0xFFFFFF00, 0xFFFFCC00, {type: PINGPONG});
 
-		// FlxG.debugger.track(chrSelectCursor);
-
 		FlxG.debugger.addTrackerProfile(new TrackerProfile(CharSelectSubState, ["curChar", "grpXSpread", "grpYSpread"]));
 		FlxG.debugger.track(this);
 
@@ -413,18 +403,10 @@ class CharSelectSubState extends MusicBeatSubState
 		add(camFollow);
 		camFollow.screenCenter();
 
-		// FlxG.camera.follow(camFollow, LOCKON, 0.01);
 		FlxG.camera.follow(camFollow, LOCKON);
 
 		var fadeShaderFilter:ShaderFilter = new ShaderFilter(fadeShader);
 		ModsHelper.setFiltersOnCam(FlxG.camera, [fadeShaderFilter]);
-
-		// var temp:FlxSprite = new FlxSprite(); //? why was this a thing?
-		// temp.loadGraphic(Paths.image('charSelect/placement'));
-		// add(temp);
-		// temp.alpha = 0.0;
-
-		// FlxG.debugger.track(temp, "tempBG");
 
 		transitionGradient = new FlxSprite(0, 0).loadGraphic(Paths.image('freeplay/transitionGradient'));
 		transitionGradient.scale.set(1280, 1);
@@ -451,7 +433,7 @@ class CharSelectSubState extends MusicBeatSubState
 		blackScreen.y = -(FlxG.height * 0.5);
 		add(blackScreen);
 
-		introSound = FunkinSound.load(Paths.sound('CS_Lights'), 0); // ? fix call
+		introSound = FunkinSound.load(Paths.sound('CS_Lights'), 0);
 		introSound.pitch = 1;
 
 		FlxG.sound.defaultSoundGroup.add(introSound);
@@ -474,8 +456,8 @@ class CharSelectSubState extends MusicBeatSubState
 		}
 		#end
 
-		remove(blackScreen); // ? There was supposed to be a video, but we don't lock characters
-		checkNewChar(); // ? so no reason for unlock video lol
+		remove(blackScreen);
+		checkNewChar();
 
 		subStateClosed.addOnce((_) ->
 		{
@@ -495,7 +477,6 @@ class CharSelectSubState extends MusicBeatSubState
 		#if TOUCH_CONTROLS_ALLOWED
 		addTouchPad('NONE', 'NONE');
 		addTouchPadCamera();
-		// if (allowInput && pressedSelect && controls.BACK) onAcceptPress();
 		#end
 	}
 
@@ -521,8 +502,6 @@ class CharSelectSubState extends MusicBeatSubState
 					@:privateAccess
 					gfChill.analyzer = new SpectralAnalyzer(ModsHelper.getSoundChannel(FlxG.sound.music), 7, 0.1);
 					#if (desktop || mobile)
-					// On native it uses FFT stuff that isn't as optimized as the direct browser stuff we use on HTML5
-					// So we want to manually change it!
 					@:privateAccess
 					gfChill.analyzer.fftN = 512;
 					#end
@@ -542,7 +521,6 @@ class CharSelectSubState extends MusicBeatSubState
 		add(grpIcons);
 
 		FlxG.debugger.addTrackerProfile(new TrackerProfile(FlxSpriteGroup, ["x", "y"]));
-		// FlxG.debugger.track(grpIcons, "iconGrp");
 
 		for (i in 0...9)
 		{
@@ -563,11 +541,6 @@ class CharSelectSubState extends MusicBeatSubState
 
 				var temp:Lock = new Lock(0, 0, i);
 				temp.ID = 1;
-
-				// temp.onAnimationComplete.add(function(anim) {
-				//   if (anim == "unlock") playerChill.playAnimation("unlock", true);
-				// });
-
 				grpIcons.add(temp);
 			}
 		}
@@ -594,7 +567,6 @@ class CharSelectSubState extends MusicBeatSubState
 		}
 
 		var xThing = (copy - index - 2) * -1;
-		// Look, I'd write better code but I had better aneurysms, my bad - Cheems
 		cursorY = yThing;
 		cursorX = xThing;
 
@@ -646,7 +618,6 @@ class CharSelectSubState extends MusicBeatSubState
 				updateIconPositions();
 				playerChillOut.onAnimationComplete.addOnce((_) -> if (_ == "death")
 				{
-					// sync = false;
 					playerChillOut.visible = false;
 					playerChillOut.switchChar(char);
 				});
@@ -672,8 +643,6 @@ class CharSelectSubState extends MusicBeatSubState
 							@:privateAccess
 							gfChill.analyzer = new SpectralAnalyzer(ModsHelper.getSoundChannel(FlxG.sound.music), 7, 0.1);
 							#if (desktop || mobile)
-							// On native it uses FFT stuff that isn't as optimized as the direct browser stuff we use on HTML5
-							// So we want to manually change it!
 							@:privateAccess
 							gfChill.analyzer.fftN = 512;
 							#end
@@ -717,12 +686,6 @@ class CharSelectSubState extends MusicBeatSubState
 		@:privateAccess
 		if (sync && unlockSound.time > 0)
 		{
-			// if (playerChillOut.anim.framerate > 0)
-			// {
-			//   if (syncLock != null) syncLock.anim.framerate = 0;
-			//   playerChillOut.anim.framerate = 0;
-			// }
-
 			playerChillOut.anim._tick = 0;
 			if (syncLock != null)
 				syncLock.anim._tick = 0;
@@ -741,14 +704,12 @@ class CharSelectSubState extends MusicBeatSubState
 	function goToFreeplay():Void
 	{
 		allowInput = false;
-		autoFollow = false; // ! Add mod support
-		// ? P-Slice mods
-		VsliceOptions.LAST_MOD = {mod_dir: modSelector?.curMod ?? "", char_name: curChar}; // ? save selected character
+		autoFollow = false;
+		VsliceOptions.LAST_MOD = {mod_dir: modSelector?.curMod ?? "", char_name: curChar};
 		#if MODS_ALLOWED
 		modSelector.allowInput = false;
 		FlxTween.tween(modSelector, {y: modSelector.y + 80}, 0.8, {ease: FlxEase.backIn});
 		#end
-		// ?
 		FlxTween.tween(chrSelectCursor, {alpha: 0}, 0.8, {ease: FlxEase.expoOut});
 		FlxTween.tween(cursorBlue, {alpha: 0}, 0.8, {ease: FlxEase.expoOut});
 		FlxTween.tween(cursorDarkBlue, {alpha: 0}, 0.8, {ease: FlxEase.expoOut});
@@ -765,7 +726,6 @@ class CharSelectSubState extends MusicBeatSubState
 
 		for (index => member in grpIcons.members)
 		{
-			// member.y += 300;
 			FlxTween.tween(member, {y: member.y + 300}, 0.8, {ease: FlxEase.backIn});
 		}
 		FlxG.camera.follow(camFollow, LOCKON);
@@ -776,7 +736,7 @@ class CharSelectSubState extends MusicBeatSubState
 			onComplete: function(_)
 			{
 				if (!FlxG.random.bool(0.01))
-					FlxTransitionableState.skipNextTransOut = true; // ? a fix
+					FlxTransitionableState.skipNextTransOut = true;
 				FlxG.switchState(FreeplayState.build(null));
 				FlxG.switchState(FreeplayState.build({
 					{
@@ -978,12 +938,11 @@ class CharSelectSubState extends MusicBeatSubState
 		cursorLocIntended.x += cursorOffsetX;
 		cursorLocIntended.y += cursorOffsetY;
 
-		chrSelectCursor.x = MathUtil.coolLerp(chrSelectCursor.x, cursorLocIntended.x, lerpAmnt, false); // ? disable wobbling here
+		chrSelectCursor.x = MathUtil.coolLerp(chrSelectCursor.x, cursorLocIntended.x, lerpAmnt, false);
 		chrSelectCursor.y = MathUtil.coolLerp(chrSelectCursor.y, cursorLocIntended.y, lerpAmnt, false);
 
 		cursorBlue.x = MathUtil.coolLerp(cursorBlue.x, chrSelectCursor.x, lerpAmnt * 0.4, false);
 		cursorBlue.y = MathUtil.coolLerp(cursorBlue.y, chrSelectCursor.y, lerpAmnt * 0.4, false);
-		// ! buggy code
 		cursorDarkBlue.x = MathUtil.coolLerp(cursorDarkBlue.x, cursorLocIntended.x, lerpAmnt * 0.2, false);
 		cursorDarkBlue.y = MathUtil.coolLerp(cursorDarkBlue.y, cursorLocIntended.y, lerpAmnt * 0.2, false);
 	}
@@ -1010,7 +969,7 @@ class CharSelectSubState extends MusicBeatSubState
 
 			grpCursors.visible = false;
 
-			FunkinSound.playOnce(Paths.sound('CS_confirm')); // ? replace with FunkinSound call
+			FunkinSound.playOnce(Paths.sound('CS_confirm'));
 
 			FlxTween.tween(FlxG.sound.music, {pitch: 0.1}, 1, {ease: FlxEase.quadInOut});
 			FlxTween.tween(FlxG.sound.music, {volume: 0.0}, 1.5, {ease: FlxEase.quadInOut});
@@ -1020,12 +979,6 @@ class CharSelectSubState extends MusicBeatSubState
 			selectTimer.start(1.5, (_) ->
 			{
 				pressedSelect = false;
-				// FlxG.switchState(FreeplayState.build(
-				//   {
-				//     {
-				//       character: curChar
-				//     }
-				//   }));
 				goToFreeplay();
 			});
 		}
@@ -1106,13 +1059,13 @@ class CharSelectSubState extends MusicBeatSubState
 
 	override function beatHit()
 	{
-		super.beatHit(); // ? We have no enevt system here.
-		playerChill.onBeatHit(); // ? emulate beats here
+		super.beatHit();
+		playerChill.onBeatHit();
 		gfChill.onBeatHit(this.curBeat);
 	}
 
 	override function stepHit()
-	{ // ? emulate Conductor, which would call this every step
+	{
 		spamOnStep();
 		super.stepHit();
 	}
@@ -1121,7 +1074,6 @@ class CharSelectSubState extends MusicBeatSubState
 	{
 		if (spamUp || spamDown || spamLeft || spamRight)
 		{
-			// selectSound.changePitchBySemitone(1);
 			if (selectSound.pitch > 5)
 				selectSound.pitch = 5;
 			selectSound.play(true);
@@ -1178,8 +1130,6 @@ class CharSelectSubState extends MusicBeatSubState
 
 					if (index == getCurrentSelected())
 					{
-						// memb.pixels = memb.withDropShadow.clone();
-
 						if (bopPlay)
 						{
 							if (bopRefX == 0)
@@ -1208,7 +1158,6 @@ class CharSelectSubState extends MusicBeatSubState
 					}
 					else
 					{
-						// memb.pixels = memb.noDropShadow.clone();
 						memb.filters = null;
 						memb.scale.set(2, 2);
 					}
@@ -1224,7 +1173,6 @@ class CharSelectSubState extends MusicBeatSubState
 		return gridPosition;
 	}
 
-	// Moved this code into a function because is now used twice
 	function setCursorPosition(index:Int)
 	{
 		var copy = 3;
@@ -1238,7 +1186,6 @@ class CharSelectSubState extends MusicBeatSubState
 
 		var xThing = (copy - index - 2) * -1;
 
-		// Look, I'd write better code but I had better aneurysms, my bad - Cheems
 		cursorY = yThing;
 		cursorX = xThing;
 	}

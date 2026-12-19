@@ -167,6 +167,7 @@ class Main extends Sprite
 		FlxG.save.bind('funkin', CoolUtil.getSavePath(), (rawSave, error) ->
 		{
 			trace("Couldn't load main save. Attempting to extract");
+			#if sys
 			try
 			{
 				var badSave = File.write(StorageUtil.getStorageDirectory() + "/funkin.sol.bad");
@@ -179,6 +180,7 @@ class Main extends Sprite
 				trace(x);
 				trace("Failed to backup. Discarding..");
 			}
+                        #end
 			return
 			{
 			};

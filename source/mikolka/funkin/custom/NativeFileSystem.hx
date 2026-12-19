@@ -13,12 +13,6 @@ import openfl.utils.Assets as OpenFlAssets;
 import sys.FileSystem as FileSystem;
 #end
 
-/**
-	**Works only on paths relative to game's root dorectory*
-
-	Basically NativeFileSystem, but we can emulate it on OpenFL.
-	It can either
-**/
 class NativeFileSystem
 {
 	public static var openFlAssets:Array<String> = null;
@@ -61,7 +55,6 @@ class NativeFileSystem
 		return null;
 	}
 
-	// Loads a given file as raw bytes. Returns null if it doesn't exist
 	public static function getBytes(path:String):Null<haxe.io.Bytes>
 	{
 		var isModded = path.startsWith("mods");
@@ -91,7 +84,6 @@ class NativeFileSystem
 		return null;
 	}
 
-	// Loads a given bitmap. Returns null if it doesn't exist
 	public static function getBitmap(path:String):Null<BitmapData>
 	{
 		var isModded = path.startsWith("mods");
@@ -99,7 +91,6 @@ class NativeFileSystem
 		#if OPENFL_LOOKUP
 		if (#if NATIVE_LOOKUP !isModded #else true #end)
 		{
-			// OpenFlAssets.getBitmapData looks the asset up in the Lime libraries itself.
 			var result:Null<BitmapData> = null;
 			try
 			{
@@ -140,11 +131,6 @@ class NativeFileSystem
 				result = OpenFlAssets.getSound(path);
 			}
 			catch (e:Dynamic) {}
-			#if nativesys_profile
-			var timeEnd = Sys.cpuTime() - timeStart;
-			if (timeEnd > 1.2)
-				trace('Getting native ${path} took: $timeEnd');
-			#end
 			if (result != null)
 				return result;
 		}
@@ -159,23 +145,12 @@ class NativeFileSystem
 		if (sys_path != null)
 		{
 			var result = Sound.fromFile(sys_path);
-			#if nativesys_profile
-			var timeEnd = Sys.cpuTime() - timeStart;
-			if (timeEnd > 1.2)
-				trace('Getting system sound ${path} took: $timeEnd');
-			#end
 			return result;
 		}
-		#end
-		#if nativesys_profile
-		var timeEnd = Sys.cpuTime() - timeStart;
-		if (timeEnd > 1.2)
-			trace('Getting failed sound ${path} took: $timeEnd');
 		#end
 		return null;
 	}
 
-	// Check if the file exists
 	public static function exists(path:String):Bool
 	{
 		var isModded = path.startsWith("mods");
@@ -192,7 +167,6 @@ class NativeFileSystem
 			if (isFile)
 				return true;
 
-			// Fallback to the list (with lazy-init)
 			var list = _getAssetsList();
 			if (list.contains(path))
 				return true;
@@ -220,9 +194,6 @@ class NativeFileSystem
 	public static function readDirectory(directory:String):Array<String>
 	{
 		var isModded = directory.startsWith("mods");
-		#if nativesys_profile
-		var timeStart = Sys.time();
-		#end
 
 		#if OPENFL_LOOKUP
 		if (#if NATIVE_LOOKUP !isModded #else true #end)
@@ -248,11 +219,6 @@ class NativeFileSystem
 					}
 				}
 			}
-			#if nativesys_profile
-			var timeEnd = Sys.cpuTime() - timeStart;
-			if (timeEnd > 1.2)
-				trace('Getting native directory ${directory} took: $timeEnd');
-			#end
 			if (dirs.length > 0)
 				return dirs;
 		}
@@ -263,11 +229,6 @@ class NativeFileSystem
 		if (testdir != null)
 		{
 			var result = FileSystem.readDirectory(testdir);
-			#if nativesys_profile
-			var timeEnd = Sys.cpuTime() - timeStart;
-			if (timeEnd > 1.2)
-				trace('Getting system directory ${directory} took: $timeEnd');
-			#end
 			return result;
 		}
 		#end
@@ -275,19 +236,10 @@ class NativeFileSystem
 		return [];
 	}
 
-	/**
-	 * Checks if the given path is a valid directory.
-	 * @param directory A path **relative** to the working directory
-	 * @return Bool Is it a valid directory
-	 */
-	//
 	public static function isDirectory(directory:String):Bool
 	{
 		var result = false;
 		var isModded = directory.startsWith("mods");
-		#if nativesys_profile
-		var timeStart = Sys.cpuTime();
-		#end
 
 		#if OPENFL_LOOKUP
 		if (!result && !isModded)
@@ -315,7 +267,6 @@ class NativeFileSystem
 		return result;
 	}
 
-	// Not available without sys
 	public static function createDirectory(modFolder:String)
 	{
 		#if NATIVE_LOOKUP
@@ -325,7 +276,6 @@ class NativeFileSystem
 		#end
 	}
 
-	// Not available without sys
 	public static function deleteFile(s:String)
 	{
 		#if NATIVE_LOOKUP
@@ -335,11 +285,6 @@ class NativeFileSystem
 		#end
 	}
 
-	/**
-		Adds the current root dir to the path.
-
-		Depends a lot on the target system!
-	**/
 	private static function addCwd(directory:String):String
 	{
 		#if desktop
@@ -354,14 +299,8 @@ class NativeFileSystem
 	}
 
 	#if (linux || ios)
-		/**
-	 * Returns a path to the existing file similar to the given one.
-	 * (For instance "mod/firelight" and  "Mod/FireLight" are *similar* paths)
-	 * @param path The path to find
-	 * @return Null<String> Found path or null if such doesn't exist
-	 */
 	public static function getPathLike(path:String):Null<String> {
-		var path = addCwd(path);// fir ios
+		var path = addCwd(path);
 		if(sys.FileSystem.exists(path)) return path;
 
 		var baseParts:Array<String> = path.replace('\\', '/').split('/');
@@ -389,13 +328,6 @@ class NativeFileSystem
 
 		return nextDir;
 	}
-	/**
-	 * Searches a given directory and returns a name of the existing file/directory
-	 * *similar* to the **key**
-	 * @param dir Base directory to search
-	 * @param key The file/directory you want to find
-	 * @return Either a file name, or null if the one doesn't exist
-	 */
 	private static function findNode(dir:String, key:String):Null<String> {
 		try {
 			var allFiles:Array<String> = sys.FileSystem.readDirectory(dir);
@@ -411,18 +343,13 @@ class NativeFileSystem
 		}
 	}
 	#else
-
-	/**
-	 * Returns a path to the existing file similar to the given one.
-	 * (For instance "mod/firelight" and  "Mod/FireLight" are *similar* paths)
-	 * @param path
-	 * @return Null<String>
-	 */
 	public static function getPathLike(path:String):Null<String>
 	{
+		#if NATIVE_LOOKUP
 		var cwd_path = addCwd(path);
 		if (sys.FileSystem.exists(cwd_path))
 			return cwd_path;
+		#end
 		return null;
 	}
 	#end

@@ -1,5 +1,7 @@
 package options;
+#if sys
 import mikolka.vslice.components.crash.Logger;
+#end
 import options.Option;
 
 class BaseGameSubState extends BaseOptionsMenu {
@@ -27,7 +29,7 @@ class BaseGameSubState extends BaseOptionsMenu {
 			'loggingType',
 			STRING,
 			["None", "Console", "File", "Console & File"]);
-		option.onChange = Logger.updateLogType;
+		option.onChange = updateLogType;
 		addOption(option);
 		logOption = option;
 		#end
@@ -57,7 +59,7 @@ class BaseGameSubState extends BaseOptionsMenu {
 		addOption(option);
 
 		var option:Option = new Option('Force "New" tag',
-			'If enabled, it will force every uncompleted song to show a "new" tag even if it\'s disabled',
+			"If enabled, it will force every uncompleted song to show a 'new' tag even if it's disabled",
 			'vsliceForceNewTag',
 			BOOL);
 		addOption(option);
@@ -68,8 +70,10 @@ class BaseGameSubState extends BaseOptionsMenu {
 		FlxG.mouse.useSystemCursor = !cursorOption.getValue();
 	}
 
+	#if sys
 	function updateLogType() {
 		ClientPrefs.data.loggingType = logOption.getValue();
 		Logger.updateLogType();
 	}
+	#end
 }

@@ -5,34 +5,21 @@ import backend.Song.SwagSong;
 
 /**
  * Hybrid streaming chart parser (used for forPlay == true).
- * Reads the chart file in 128 KB chunks and never loads the whole file into a String.
- * Everything outside sectionNotes arrays is copied into a compact JSON skeleton which
- * is then parsed by the regular SongJson.parse(); sectionNotes contents are parsed
- * directly into flat typed buffers on Song (no Array<Dynamic>, no boxed floats).
  */
 class ChartStreamParser
 {
 	static final CHUNK_SIZE:Int = 131072; // 128 KB
 
-	/**
-	 * Set when a chart uses note data the flat format cannot represent:
-	 * extra note fields (5th and beyond) or object-shaped notes.
-	 * The caller must fall back to the full parser for that chart.
-	 */
 	public static var hasCustomNotes:Bool = false;
 
-	/**
-	 * Estimates the note count by probing the file tail: the last sectionNotes
-	 * block is the densest sample of the file's real bytes-per-note ratio, so
-	 * fileSize / bytesPerNote beats any fixed guess (matters on huge spam charts).
-	 */
+	#if sys
 	static function estimateNoteCount(path:String, fileSize:Float):Int
 	{
-		var fallback:Int = Std.int(fileSize / 12) + 16; // safe upper bound for dense spam charts
+		var fallback:Int = Std.int(fileSize / 12) + 16;
 		try
 		{
 			var tailSize:Int = 65536;
-			if (fileSize > 1048576) tailSize = 1048576; // 1 MB probe on big files
+			if (fileSize > 1048576) tailSize = 1048576;
 			if (fileSize > tailSize * 2)
 			{
 				var fi = sys.io.File.read(path, true);
@@ -47,19 +34,15 @@ class ChartStreamParser
 				if (probe != null)
 				{
 					var tail = probe.toString();
-					// Only trust a complete last-notes sample: search from the end so
-					// we land on the final sectionNotes block, and require its `]`.
 					var cut:Int = tail.lastIndexOf('"sectionNotes"');
 					if (cut >= 0)
 					{
 						tail = tail.substr(cut);
 						var close:Int = tail.lastIndexOf(']');
 						if (close > 1) tail = tail.substr(0, close + 1);
-						// else: partial block, keep the sample as-is
 					}
 					else return fallback;
 
-					// Count notes: each starts with '[' at depth 0 of the array.
 					var noteStarts:Int = 0;
 					var depth:Int = 0;
 					var inStr:Bool = false;
@@ -69,19 +52,18 @@ class ChartStreamParser
 						var c:Int = tail.charCodeAt(i);
 						if (inStr) {
 							if (esc) esc = false;
-							else if (c == 92) esc = true; // backslash
+							else if (c == 92) esc = true;
 							else if (c == 34) inStr = false;
 							continue;
 						}
 						if (c == 34) inStr = true;
-						else if (c == 91) { if (depth == 0) noteStarts++; depth++; } // '['
-						else if (c == 93) depth--; // ']'
-						else if (c == 123) depth++; // '{' (object notes like events)
+						else if (c == 91) { if (depth == 0) noteStarts++; depth++; }
+						else if (c == 93) depth--;
+						else if (c == 123) depth++;
 						else if (c == 125) depth--;
 					}
 					if (noteStarts >= 50)
 					{
-						// bytes per note across the sample (sample includes the key text)
 						var bytesPerNote:Float = tail.length / noteStarts;
 						if (bytesPerNote > 0)
 						{
@@ -98,19 +80,23 @@ class ChartStreamParser
 		catch (e:Dynamic) {}
 		return fallback;
 	}
+	#end
 
-	static inline var META:Int = 0;   // copying to skeleton
-	static inline var STR:Int = 1;    // inside a string (meta)
-	static inline var NUM:Int = 2;    // inside a number (notes)
-	static inline var NOTES:Int = 3;  // inside sectionNotes array
+	static inline var META:Int = 0;
+	static inline var STR:Int = 1;
+	static inline var NUM:Int = 2;
+	static inline var NOTES:Int = 3;
 
 	public static function parse(path:String, nameForError:String):SwagSong
 	{
+		#if !sys
+		hasCustomNotes = true;
+		return null;
+		#else
 		Song.clearStreamedNotes();
 		hasCustomNotes = false;
 
 		var fileSize:Float = sys.FileSystem.stat(path).size;
-		// Ultra fast loading: spam charts can hold ~12 bytes per note in the JSON.
 		var estimate:Int = estimateNoteCount(path, fileSize);
 		Song.streamStrumTimes = new FBuf(estimate);
 		Song.streamNoteDatas = new IBuf(estimate);
@@ -141,8 +127,6 @@ class ChartStreamParser
 		var pending:String = "";
 		var eof:Bool = false;
 
-		// Decode only complete UTF-8 sequences; hold back trailing bytes that
-		// may be a multibyte char split across chunk boundaries.
 		function decodePending():Void
 		{
 			var b = pendingBytes;
@@ -153,9 +137,9 @@ class ChartStreamParser
 				while (back < 4 && back < safe)
 				{
 					var cb:Int = b.get(safe - 1 - back);
-					if ((cb & 0xC0) != 0x80) // not a continuation byte
+					if ((cb & 0xC0) != 0x80)
 					{
-						if (cb >= 0x80) // lead byte: check expected sequence length
+						if (cb >= 0x80)
 						{
 							var expected:Int = cb >= 0xF0 ? 4 : (cb >= 0xE0 ? 3 : 2);
 							if (back + 1 < expected) safe -= back + 1;
@@ -290,10 +274,8 @@ class ChartStreamParser
 						{
 							case ' '.code, '\r'.code, '\n'.code, '\t'.code:
 							case ','.code:
-								// Comma between fields of one note: [strum, data, sustain, type]
 								if (skipDepth == 0 && depth == 2) {
 									fieldIdx++;
-									// 5th and further fields are custom note properties
 									if (fieldIdx > 3) hasCustomNotes = true;
 								}
 							case '"'.code:
@@ -310,8 +292,6 @@ class ChartStreamParser
 								}
 								else skipDepth++;
 							case '{'.code:
-								// Object-shaped note (e.g. {"strumTime":..., ...}) is not
-								// representable as [strum, data, sustain, type]
 								if (skipDepth == 0 && depth == 1) hasCustomNotes = true;
 								skipDepth++;
 							case ']'.code, '}'.code:
@@ -347,5 +327,6 @@ class ChartStreamParser
 		input.close();
 
 		return Song.parseJSON(skeleton.toString(), nameForError);
+		#end
 	}
 }

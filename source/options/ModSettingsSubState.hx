@@ -1,5 +1,6 @@
 package options;
 
+#if MODS_ALLOWED
 import states.ModsMenuState;
 import psychlua.LuaUtils;
 import flixel.input.keyboard.FlxKey;
@@ -207,3 +208,4 @@ class ModSettingsSubState extends BaseOptionsMenu
 		super.close();
 	}
 }
+#end

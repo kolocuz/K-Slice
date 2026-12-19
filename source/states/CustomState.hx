@@ -470,7 +470,9 @@ script.set('HaxeUIScreen', haxe.ui.core.Screen);
 		script.set('FreeplayState', FreeplayState);
 		script.set('NewFreeplayState', NewFreeplayState);
 		script.set('CreditsState', CreditsState);
+                #if MODS_ALLOWED
 		script.set('ModsMenuState', ModsMenuState);
+                #end
 		script.set('AchievementsMenuState', AchievementsMenuState);
 		script.set('OptionsState', OptionsState);
 		script.set('MasterEditorMenu', MasterEditorMenu);

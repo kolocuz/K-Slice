@@ -39,9 +39,13 @@ class FreeplayHelpers {
         WeekData.reloadWeekFiles(false);
 
 		var bpmList:Dynamic = null;
+		#if sys
 		try {
 			bpmList = Json.parse(File.getContent("cache/bpmList.json"));
 		} catch (e) {trace('Bpm list file not found'); noCache = true;}
+		#else
+		noCache = true;
+		#end
 
 		// programmatically adds the songs via LevelRegistry and SongRegistry
 		var songName:String = null;
@@ -94,16 +98,16 @@ class FreeplayHelpers {
 		}
 		Eseq.nl();
 		
+		#if sys
         if (!NativeFileSystem.exists('cache'))
         	NativeFileSystem.createDirectory('cache');
 
 		File.saveContent(StorageUtil.getStorageDirectory()+"cache/bpmList.json", Json.stringify(BPMCache.freeplayBPMs));
+		#end
         return songs;
     }
 
     public static function moveToPlaystate(state:FreeplayState,cap:FreeplaySongData,currentDifficulty:String,?targetInstId:String){
-        // FunkinSound.emptyPartialQueue();
-
 		LoadingState.loadAndSwitchState(new PlayState());
 		FlxG.sound.music.volume = 0;
 
@@ -121,12 +125,10 @@ class FreeplayHelpers {
                 && (!StoryMenuState.weekCompleted.exists(leWeek.weekBefore) || !StoryMenuState.weekCompleted.get(leWeek.weekBefore)));
         }
 	public static function exitFreeplay() {
-		// bpmCache.clearCache();
 		Mods.loadTopMod();
-		FlxG.signals.postStateSwitch.dispatch(); //? for the screenshot plugin to clean itself	
+		FlxG.signals.postStateSwitch.dispatch();
 	}
 	public inline static function openResetScoreState(state:FreeplayState,sng:FreeplaySongData,onScoreReset:() -> Void = null) {
-
 		state.openSubState(new ResetScoreSubState(sng.songName, sng.loadAndGetDiffId(), sng.songCharacter,-1,onScoreReset));
 	}
 	public inline static function openGameplayChanges(state:FreeplayState) {
@@ -134,7 +136,7 @@ class FreeplayHelpers {
 	}
 	public static function loadDiffsFromWeek(songData:FreeplaySongData){
 		Mods.currentModDirectory = songData.folder;
-		PlayState.storyWeek = songData.levelId; // TODO
+		PlayState.storyWeek = songData.levelId;
 		Difficulty.loadFromWeek();
 	}
 	public static function getDifficultyName() {

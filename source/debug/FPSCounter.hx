@@ -99,7 +99,7 @@ class FPSCounter extends TextField
 	// Event Handlers
 	private override function __enterFrame(deltaTime:Float):Void
 	{
-		if (!ClientPrefs.data.showFPS || !visible || FlxG.autoPause && !stage.nativeWindow.active) return;
+		if (!ClientPrefs.data.showFPS || !visible #if desktop || (FlxG.autoPause && !stage.nativeWindow.active) #end) return;
 		
 		sliceCnt = 0; delta = Math.round(deltaTime);
 		times.push(delta); sum += delta; updated = false;
@@ -142,8 +142,11 @@ class FPSCounter extends TextField
 
 		fpsStr += '${ClientPrefs.data.worldRecordMode ? " / WR Mode" : ""}\n';
 		
-		if (ClientPrefs.data.showMemory) {
-			fpsStr += 'RAM: ${CoolUtil.formatBytes(Memory.getCurrentUsage(), 1, true)} / ${CoolUtil.formatBytes(Gc.memInfo64(Gc.MEM_INFO_USAGE), 1, true)}';
+		if (ClientPrefs.data.showMemory) {#if cpp
+fpsStr += 'RAM: ${CoolUtil.formatBytes(Memory.getCurrentUsage(), 1, true)} / ${CoolUtil.formatBytes(Gc.memInfo64(Gc.MEM_INFO_USAGE), 1, true)}';
+#else
+fpsStr += 'RAM: ${CoolUtil.formatBytes(Memory.getCurrentUsage(), 1, true)}';
+#end
 			if (ClientPrefs.data.showPeakMemory) fpsStr += ' / ${CoolUtil.formatBytes(Memory.getPeakUsage(), 1, true)}';
 			fpsStr += '\n';
 		}

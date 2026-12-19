@@ -4,7 +4,11 @@ import mikolka.vslice.freeplay.FreeplayState as NewFreeplayState;
 import states.FreeplayState;
 import mikolka.vslice.StickerSubState;
 import lime.app.Future;
+#if sys
 import sys.thread.FixedThreadPool;
+import sys.thread.Thread;
+import sys.thread.Mutex;
+#end
 import haxe.Json;
 import lime.utils.Assets;
 import openfl.display.BitmapData;
@@ -19,9 +23,6 @@ import flash.media.Sound;
 import backend.Song;
 import backend.StageData;
 import objects.Character;
-
-import sys.thread.Thread;
-import sys.thread.Mutex;
 
 import objects.Note;
 import objects.NoteSplash;
@@ -48,8 +49,10 @@ class LoadingState extends MusicBeatState
 
 	static var originalBitmapKeys:Map<String, String> = [];
 	static var requestedBitmaps:Map<String, BitmapData> = [];
+	#if sys
 	static var mutex:Mutex;
 	static var threadPool:FixedThreadPool = null;
+	#end
 
 	function new(target:FlxState, stopMusic:Bool)
 	{
@@ -214,12 +217,6 @@ class LoadingState extends MusicBeatState
 		addBehindBar(funkay);
 		#end
 		super.create();
-
-		// NOTE: do NOT call onLoad() immediately here even if everything is cached —
-		// the loading screen must render its UI for at least one frame before
-		// switching, otherwise the player sees a black screen while PlayState
-		// parses the chart in generateSong(). The update() loop below handles
-		// the transition as soon as checkLoaded() reports ready.
 	}
 
 	function addBehindBar(obj:flixel.FlxBasic)
@@ -248,7 +245,7 @@ class LoadingState extends MusicBeatState
 				}
 				else stateChangeDelay = Math.max(0, stateChangeDelay - elapsed);
 			}
-			intendedPercent = loaded / loadMax;
+			intendedPercent = loadMax > 0 ? loaded / loadMax : 1;
 		}
 
 		if (curPercent != intendedPercent)
@@ -420,16 +417,18 @@ class LoadingState extends MusicBeatState
 		isIntrusive = false;
 
 		FlxTransitionableState.skipNextTransIn = true;
+		#if sys
 		if (threadPool != null) threadPool.shutdown(); // kill all workers safely
 		threadPool = null;
 		mutex = null;
+		#end
 	}
 
 	public static function checkLoaded():Bool
 	{
 		for (key => bitmap in requestedBitmaps)
 		{
-			if (bitmap != null && Paths.cacheBitmap(originalBitmapKeys.get(key), bitmap) != null) {} //#if debug trace('finished preloading image $key'); #end
+			if (bitmap != null && Paths.cacheBitmap(originalBitmapKeys.get(key), bitmap) != null) {}
 			else {
 				#if debug
 				trace('failed to cache image $key');
@@ -438,9 +437,6 @@ class LoadingState extends MusicBeatState
 		}
 		requestedBitmaps.clear();
 		originalBitmapKeys.clear();
-		// trace('we checked if loaded');
-		// Also wait for any background chart pre-read started by Song.preparseChartAsync,
-		// so we never switch state while a chart file is still being loaded off-thread.
 		return (loaded >= loadMax && initialThreadCompleted && !Song.isPreparsePending());
 	}
 
@@ -459,7 +455,7 @@ class LoadingState extends MusicBeatState
 	static var isIntrusive:Bool = false;
 	static function getNextState(target:FlxState, stopMusic = false, intrusive:Bool = true):FlxState
 	{
-		#if !SHOW_LOADING_SCREEN
+		#if (!SHOW_LOADING_SCREEN || !sys)
 		intrusive = false;
 		#end
 
@@ -470,10 +466,10 @@ class LoadingState extends MusicBeatState
 		if(intrusive)
 			return new LoadingState(target, stopMusic);
 		
-		
 		if (stopMusic && FlxG.sound.music != null)
 			FlxG.sound.music.stop();
 
+		#if sys
 		while(true)
 		{
 			if(checkLoaded())
@@ -483,6 +479,9 @@ class LoadingState extends MusicBeatState
 			}
 			else Sys.sleep(0.001);
 		}
+		#else
+		if(checkLoaded()) _loaded();
+		#end
 		return target;
 	}
 
@@ -501,8 +500,7 @@ class LoadingState extends MusicBeatState
 	static var dontPreloadDefaultVoices:Bool = false;
 	static function _startPool()
 	{
-		// Keep the main thread free for rendering: workers = cores-1, capped at 8.
-		// On a single-core machine this degrades gracefully to 1 worker.
+		#if sys
 		var workers = 1;
 		if (ClientPrefs.data.cacheOnCPU)
 		{
@@ -514,6 +512,7 @@ class LoadingState extends MusicBeatState
 			#end
 		}
 		threadPool = new FixedThreadPool(workers);
+		#end
 	}
 
 	public static function prepareToSong()
@@ -561,7 +560,6 @@ class LoadingState extends MusicBeatState
 			var customSkin:String = noteSkin + Note.getNoteSkinPostfix();
 			if(Paths.fileExists('images/$customSkin.png', IMAGE)) noteSkin = customSkin;
 			imagesToPrepare.push(noteSkin);
-			//
 
 			// LOAD NOTE SPLASH IMAGE
 			var noteSplash:String = NoteSplash.defaultNoteSplash;
@@ -573,10 +571,10 @@ class LoadingState extends MusicBeatState
 			{
 				var path:String = Paths.json('$folder/preload');
 				var json:Dynamic = null;
-
+                                #if MODS_ALLOWED
 				var moddyFile:String = Paths.modsJson('$folder/preload');
 				if (NativeFileSystem.exists(moddyFile)) json = Json.parse(NativeFileSystem.getContent(moddyFile));
-				else json = Json.parse(NativeFileSystem.getContent(path));
+				else #end json = Json.parse(NativeFileSystem.getContent(path));
 
 				if(json != null)
 				{
@@ -603,7 +601,7 @@ class LoadingState extends MusicBeatState
 			}
 			catch(e:Dynamic) {}
 			return true;
-		}, isIntrusive)
+		}, #if sys isIntrusive #else false #end)
 		.then((_) -> new Future<Bool>(() -> {
 			if (song.stage == null || song.stage.length < 1)
 				song.stage = StageData.vanillaSongStage(folder);
@@ -673,18 +671,28 @@ class LoadingState extends MusicBeatState
 			if (player2 != player1)
 			{
 				threadsMax++;
+				#if sys
 				threadPool.run(() -> {
 					try { preloadCharacter(player2, prefixVocals); } catch (e:Dynamic) {}
 					completedThread();
 				});
+				#else
+				try { preloadCharacter(player2, prefixVocals); } catch (e:Dynamic) {}
+				completedThread();
+				#end
 			}
 			if (stageData != null && !stageData.hide_girlfriend && gfVersion != player2 && gfVersion != player1)
 			{
 				threadsMax++;
+				#if sys
 				threadPool.run(() -> {
 					try { preloadCharacter(gfVersion); } catch (e:Dynamic) {}
 					completedThread();
 				});
+				#else
+				try { preloadCharacter(gfVersion); } catch (e:Dynamic) {}
+				completedThread();
+				#end
 			}
 
 			if(threadsCompleted == threadsMax)
@@ -694,11 +702,9 @@ class LoadingState extends MusicBeatState
 				initialThreadCompleted = true;
 			}
 			return true;
-		}, isIntrusive))
+		}, #if sys isIntrusive #else false #end))
 		.onError((err:Dynamic) -> {
 			trace('ERROR! while preparing song: $err');
-			// Never leave the loading screen hanging forever: if a prepare step
-			// blew up, consider the initial load done so checkLoaded() can pass.
 			initialThreadCompleted = true;
 		});
 	}
@@ -741,7 +747,6 @@ class LoadingState extends MusicBeatState
 		var i:Int = 0;
 		while(i < arr.length)
 		{
-
 			var member:String = arr[i];
 			var myKey = '$prefix/$member$ext';
 			if(parentFolder == 'songs') myKey = '$member$ext';
@@ -759,7 +764,9 @@ class LoadingState extends MusicBeatState
 
 	public static function startThreads()
 	{
+		#if sys
 		mutex = new Mutex();
+		#end
 		loadMax = imagesToPrepare.length + soundsToPrepare.length + musicToPrepare.length + songsToPrepare.length;
 		loaded = 0;
 
@@ -780,7 +787,7 @@ class LoadingState extends MusicBeatState
 
 	static function initThread(func:Void->Dynamic, traceData:String)
 	{
-		// trace('scheduled $func in threadPool');
+		#if sys
 		#if debug
 		var threadSchedule = Sys.time();
 		#end
@@ -801,8 +808,16 @@ class LoadingState extends MusicBeatState
 			catch(e:Dynamic) {
 				trace('ERROR! fail on preloading $traceData: $e');
 			}
-			loaded += 1; // atomic increment, no mutex needed (was racy without it)
+			loaded += 1;
 		});
+		#else
+		try {
+			func();
+		} catch(e:Dynamic) {
+			trace('ERROR! fail on preloading $traceData: $e');
+		}
+		loaded += 1;
+		#end
 	}
 
 	inline private static function preloadCharacter(char:String, ?prefixVocals:String)
@@ -870,9 +885,9 @@ class LoadingState extends MusicBeatState
 			var sound:Sound = NativeFileSystem.getSound(file);
 			if (sound != null)
 			{
-				mutex.acquire();
+				#if sys mutex.acquire(); #end
 				Paths.currentTrackedSounds.set(file, sound);
-				mutex.release();
+				#if sys mutex.release(); #end
 			}
 			else if (beepOnNull)
 			{
@@ -881,14 +896,14 @@ class LoadingState extends MusicBeatState
 				return FlxAssets.getSound('flixel/sounds/beep');
 			}
 		}
-		mutex.acquire();
+		#if sys mutex.acquire(); #end
 		Paths.localTrackedAssets.set(file, true);
-		mutex.release();
+		#if sys mutex.release(); #end
 
 		return Paths.currentTrackedSounds.get(file);
 	}
 
-	// thread safe sound loader
+	// thread safe graphic loader
 	static function preloadGraphic(key:String):Null<BitmapData>
 	{
 		try {
@@ -909,14 +924,13 @@ class LoadingState extends MusicBeatState
 
 				if(bitmap == null)
 					bitmap = NativeFileSystem.getBitmap(file);
-				
 
 				if (bitmap != null)
 				{
-					mutex.acquire();
+					#if sys mutex.acquire(); #end
 					requestedBitmaps.set(file, bitmap);
 					originalBitmapKeys.set(file, requestKey);
-					mutex.release();
+					#if sys mutex.release(); #end
 					return bitmap;
 				}
 				else trace('no such image $key exists');

@@ -23,7 +23,7 @@ import cpp.Float64;
 	#include <stdio.h>
 	#include <iostream>
 ')
-#else
+#elseif cpp
 @:cppFileCode('
 	#include <stdlib.h>
 	#include <string>
@@ -339,6 +339,7 @@ class CoolUtil
 		return list;
 	}
 
+	#if cpp
 	@:functionCode('		
 		// Get the current time
 		auto now = std::chrono::high_resolution_clock::now();
@@ -354,6 +355,12 @@ class CoolUtil
 	{
 		return -1;
 	}
+	#else
+	static public function getNanoTime():Float
+	{
+		return haxe.Timer.stamp();
+	}
+	#end
 	
 	// 10^precision for the common precisions: formatTime() is called every frame
 	// (sometimes three times per frame) and Math.pow() always returned the same value.
@@ -556,7 +563,7 @@ class CoolUtil
 			FileSystem.deleteDirectory(path);
 		}
 		#else
-			FlxG.error("Platform is not supported for CoolUtil.deleteDirectoryWithFiles");
+			FlxG.log.error("Platform is not supported for CoolUtil.deleteDirectoryWithFiles");
 		#end
 	}
 
@@ -577,12 +584,14 @@ class CoolUtil
 		// #end
 	}
 
+	#if cpp
 	@:functionCode('
 		unsigned int cnt = std::thread::hardware_concurrency();
 		return cnt;
 	')
+	#end
 	public static function getThreadCount():Int {
-		return 0;
+		return 1;
 	}
 
 	public static function setTextBorderFromString(text:FlxText, border:String)

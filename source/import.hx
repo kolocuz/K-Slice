@@ -46,8 +46,6 @@ import android.os.Build.VERSION_CODES as AndroidVersionCode;
 #if sys
 import sys.*;
 import sys.io.*;
-#elseif js
-import js.html.*;
 #end
 
 //P-Slice

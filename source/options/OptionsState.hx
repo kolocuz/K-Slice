@@ -3,7 +3,7 @@ package options;
 import mikolka.vslice.components.crash.UserErrorSubstate;
 import backend.StageData;
 import flixel.FlxObject;
-#if (target.threaded)
+#if (target.threaded && sys)
 import sys.thread.Mutex;
 import sys.thread.Thread;
 #end
@@ -34,7 +34,7 @@ class OptionsState extends MusicBeatState
 	
 	public static var onPlayState:Bool = false;
 	var exiting:Bool = false;
-	#if (target.threaded) var mutex:Mutex = new Mutex(); #end
+	#if (target.threaded && sys) var mutex:Mutex = new Mutex(); #end
 
 	private var mainCam:FlxCamera;
 	private var camFollow:FlxObject;
@@ -139,10 +139,9 @@ class OptionsState extends MusicBeatState
 		changeSelection();
 		ClientPrefs.saveSettings();
 		
-		// Get this setting in this timing
 		#if android MobileOptionsSubState.lastStorageType = ClientPrefs.data.storageType; #end
 
-		#if (target.threaded)
+		#if (target.threaded && sys)
 		Thread.create(()->{
 			mutex.acquire();
 
@@ -163,9 +162,6 @@ class OptionsState extends MusicBeatState
 		
 		var scroll = new ScrollableObject(-0.01,100,0,FlxG.width-200,FlxG.height,button);
 		scroll.onPartialScroll.add(delta -> changeSelection(delta,false));
-		// scroll.onFullScroll.add(delta -> {
-		// 	FlxG.sound.play(Paths.sound('scrollMenu'), 0.4);
-		// });
         scroll.onFullScrollSnap.add(() ->changeSelection(0,true));
 		scroll.onTap.add(() ->{
 			openSelectedSubstate(options[curSelected]);
@@ -207,23 +203,12 @@ class OptionsState extends MusicBeatState
 			changeSelection(FlxG.mouse.wheel, true, true);
 		}
 
-		// var lerpVal:Float = Math.max(0, Math.min(1, elapsed * 7.5));
-		// camFollowPos.setPosition(635, FlxMath.lerp(camFollowPos.y, camFollow.y, lerpVal));
-
 		var bullShit:Int = 0;
 
 		for (item in grpOptions.members)
 		{
 			item.targetY = bullShit - curSelected;
 			bullShit++;
-
-			var thing:Float = 0;
-			if (item.targetY == 0) {
-				if(grpOptions.members.length > 6) {
-					thing = grpOptions.members.length * 2;
-				}
-				// camFollow.setPosition(635, item.getGraphicMidpoint().y + 100 - thing);
-			}
 		}
 
 		if (controls.BACK)
@@ -232,7 +217,6 @@ class OptionsState extends MusicBeatState
 			exiting = false;
 			if(onPlayState)
 			{
-				// Instant return: notes are still in memory for the same chart
 				if (PlayState.unspawnNotes.length > 0 && PlayState.loadedSong == backend.Song.chartPath)
 				{
 					FlxG.sound.music.volume = 0;
@@ -282,7 +266,7 @@ class OptionsState extends MusicBeatState
 	{
 		ClientPrefs.loadPrefs();
 		if (ClientPrefs.data.disableGC)
-			MemoryUtil.collect(false); // light GC in settings
+			MemoryUtil.collect(false);
 		super.destroy();
 	}
 }

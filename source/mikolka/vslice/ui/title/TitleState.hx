@@ -9,7 +9,9 @@ import flixel.graphics.frames.FlxFrame;
 import flixel.util.FlxDirectionFlags;
 import flixel.input.gamepad.FlxGamepad;
 import haxe.Json;
+#if sys
 import mikolka.vslice.components.crash.Logger;
+#end
 import shaders.ColorSwap;
 #if VIDEOS_ALLOWED
 import mikolka.vslice.ui.title.AttractState;
@@ -76,7 +78,9 @@ class TitleState extends MusicBeatState
 	function startIntro()
 	{
 		#if debug trace("Enforcing log settings!"); #end
+		#if sys
 		Logger.enforceLogSettings = true;
+		#end
 
 		persistentUpdate = true;
 		if (!initialized && FlxG.sound.music == null)
@@ -163,8 +167,6 @@ class TitleState extends MusicBeatState
 			openSubState(new IntroSubstate());
 			initialized = true;
 		}
-
-		// credGroup.add(credTextShit);
 	}
 
 	// JSON data
@@ -222,13 +224,12 @@ class TitleState extends MusicBeatState
 			else
 				trace('[WARN] No Title JSON detected, using default values.');
 		}
-		// else trace('[WARN] No Title JSON detected, using default values.');
 	}
 
 	function easterEggData()
 	{
 		if (FlxG.save.data.psychDevsEasterEgg == null)
-			FlxG.save.data.psychDevsEasterEgg = ''; // Crash prevention
+			FlxG.save.data.psychDevsEasterEgg = '';
 		var easterEgg:String = FlxG.save.data.psychDevsEasterEgg;
 		switch (easterEgg.toUpperCase())
 		{
@@ -282,7 +283,6 @@ class TitleState extends MusicBeatState
 
 		if (FlxG.sound.music != null)
 			Conductor.songPosition = FlxG.sound.music.time;
-		// FlxG.watch.addQuick('amp', FlxG.sound.music.amplitude);
 
 		pressedEnter = FlxG.keys.justPressed.ENTER || controls.ACCEPT || (TouchUtil.justReleased && !SwipeUtil.swipeAny);
 
@@ -341,7 +341,6 @@ class TitleState extends MusicBeatState
 				FlxG.sound.play(Paths.sound('confirmMenu'), 0.7 * ClientPrefs.data.sfxVolume);
 
 				transitioning = true;
-				// FlxG.sound.music.stop();
 
 				enterTimer = new FlxTimer().start(1, function(tmr:FlxTimer)
 				{
@@ -355,7 +354,6 @@ class TitleState extends MusicBeatState
 
 					closedState = true;
 				});
-				// FlxG.sound.play(Paths.music('titleShoot'), 0.7);
 			}
 			#if TITLE_SCREEN_EASTER_EGG
 			else if (FlxG.keys.firstJustPressed() != FlxKey.NONE)
@@ -367,14 +365,12 @@ class TitleState extends MusicBeatState
 					easterEggKeysBuffer += keyName;
 					if (easterEggKeysBuffer.length >= 32)
 						easterEggKeysBuffer = easterEggKeysBuffer.substring(1);
-					// trace('Test! Allowed Key pressed!!! Buffer: ' + easterEggKeysBuffer);
 
 					for (wordRaw in easterEggKeys)
 					{
-						var word:String = wordRaw.toUpperCase(); // just for being sure you're doing it right
+						var word:String = wordRaw.toUpperCase();
 						if (easterEggKeysBuffer.contains(word))
 						{
-							// trace('YOOO! ' + word);
 							if (FlxG.save.data.psychDevsEasterEgg == word)
 								FlxG.save.data.psychDevsEasterEgg = '';
 							else
@@ -429,14 +425,15 @@ class TitleState extends MusicBeatState
 		}
 		#end
 		
+		#if !web
 		if (controls.BACK) openfl.Lib.application.window.close();
+		#end
 
 		super.update(elapsed);
 	}
 
-	private var sickBeats:Int = 0; // Basically curBeat but won't be skipped if you hold the tab or resize the screen
+	private var sickBeats:Int = 0;
 
-	// Did we close this already???
 	public static var closedState:Bool = false;
 
 	override function beatHit()
@@ -469,10 +466,8 @@ class TitleState extends MusicBeatState
 			switch (sickBeats)
 			{
 				case 1:
-					// FlxG.sound.music.stop();
 					FlxG.sound.playMusic(Paths.music('freakyMenu'), 0);
 					#if VIDEOS_ALLOWED
-					//only allow it to move to attract if the music's length is greater than 10 seconds
 					if (FlxG.sound.music.length > 1000) FlxG.sound.music.onComplete = moveToAttract;
 					#end
 					FlxG.sound.music.fadeIn(4, 0, 0.7);
@@ -493,7 +488,7 @@ class TitleState extends MusicBeatState
 			if (FlxG.sound.music.length > 1000) FlxG.sound.music.onComplete = moveToAttract;
 			#end
 			#if TITLE_SCREEN_EASTER_EGG
-			if (playJingle) // Ignore deez
+			if (playJingle)
 			{
 				playJingle = false;
 				var easteregg:String = FlxG.save.data.psychDevsEasterEgg;
@@ -513,7 +508,7 @@ class TitleState extends MusicBeatState
 					case 'PESSY':
 						sound = FlxG.sound.play(Paths.sound('JinglePessy'), ClientPrefs.data.sfxVolume);
 
-					default: // Go back to normal ugly ass boring GF
+					default:
 						closeSubState();
 						FlxG.camera.flash(FlxColor.WHITE, 2);
 						skippedIntro = true;
@@ -548,7 +543,7 @@ class TitleState extends MusicBeatState
 				}
 			}
 			else
-			#end // Default! Edit this one!!
+			#end
 			{
 				closeSubState();
 				FlxG.camera.flash(FlxColor.WHITE, 4);
@@ -568,7 +563,6 @@ class TitleState extends MusicBeatState
 		}
 	}
 
-	// Cheat code shit - ←→←→↑↓↑↓
 	var cheatArray:Array<Int> = [0x0001, 0x0010, 0x0001, 0x0010, 0x0100, 0x1000, 0x0100, 0x1000];
 	var curCheatPos:Int = 0;
 	var cheatActive:Bool = false;
@@ -609,10 +603,8 @@ class TitleState extends MusicBeatState
 		busy = true;
 		Timer.delay(() -> {busy = false;}, 500);
 
-		// var spec:SpectogramSprite = new SpectogramSprite(FlxG.sound.music);
-
 		FlxG.sound.playMusic(Paths.music('girlfriendsRingtone'), 0);
-		Conductor.bpm = 160; // GF's ringnote has different BPM
+		Conductor.bpm = 160;
 
 		FlxG.sound.music.fadeIn(4.0, 0.0, ClientPrefs.data.bgmVolume);
 
@@ -620,9 +612,6 @@ class TitleState extends MusicBeatState
 		FlxG.sound.play(Paths.sound('confirmMenu'), 0.7 * ClientPrefs.data.bgmVolume);
 	}
 
-	/**
-	 * After sitting on the title screen for a while, transition to the attract screen.
-	 */
 	function moveToAttract():Void
 	{
 		if (!Std.isOfType(FlxG.state, TitleState))

@@ -91,10 +91,6 @@ class Song
 
 				var notes:Array<Dynamic> = sec.sectionNotes;
 				var len:Int = notes.length;
-				// Single-pass compaction instead of notes.remove(), which rescanned
-				// the array from the start every time (O(n^2) per section): events go
-				// to songJson.events, event notes are dropped, the rest are shifted
-				// left keeping their original order.
 				var write:Int = 0;
 				for (read in 0...len)
 				{
@@ -142,9 +138,6 @@ class Song
 	public static function loadFromJson(jsonInput:String, ?forPlay:Bool, ?folder:String):SwagSong
 	{
 		folder = folder ?? jsonInput;
-		// skipChart is a metadata-only scrape mode (BPMCache uses it): the parser
-		// drops the whole "notes" array in it. A real chart load always needs the
-		// sections, so the flag is forced off here for every path below.
 		SongJson.skipChart = false;
 		var checkPath:String = Paths.json('${Paths.formatToSongPath(folder)}/${Paths.formatToSongPath(jsonInput)}');
 		#if windows
@@ -152,11 +145,6 @@ class Song
 		#end
 		if (forPlay == true && PlayState.SONG != null && PlayState.loadedSong == checkPath && PlayState.unspawnNotes.length > 0 && hasStreamedNotes())
 			return PlayState.SONG;
-		// Streaming parser runs for EVERY chart load:
-		// notes land in flat typed buffers (no Array<Dynamic>, no boxed values).
-		// Array-based consumers (chart editor, playtest from the editor) get their
-		// sectionNotes rebuilt from those buffers and the buffers are dropped again.
-		// Charts with custom note fields/object notes fall back to the classic parser.
 		PlayState.SONG = getChartStreamed(jsonInput, folder);
 		if (PlayState.SONG != null)
 		{
@@ -173,10 +161,6 @@ class Song
 			StageData.loadDirectory(PlayState.SONG);
 			return PlayState.SONG;
 		}
-		// getChartStreamed() already falls back to the classic parser (missing file,
-		// custom note data, parse error), so a null here means the chart genuinely
-		// could not be loaded. Report it instead of handing null to PlayState, which
-		// used to end in a black screen / soft lock.
 		loadedSongName = folder;
 		chartPath = _lastPath != null ? _lastPath : checkPath;
 		#if windows
@@ -188,26 +172,20 @@ class Song
 
 	static var _lastPath:String;
 
-	// Cache of raw chart file contents, optionally filled by a background thread
-	// (file IO is pure and safe off the main thread; parsing stays on the main thread).
 	static var _rawCache:Map<String, String> = new Map();
 	static var _preparseRunning:Map<String, Bool> = new Map();
 	static var _preparseStarted:Map<String, Float> = new Map();
 
-	/** Safety net: a background read older than this is treated as finished (thread died / stuck). */
 	static inline var PREPARSE_TIMEOUT:Float = 8.0;
 
-	/** Starts reading the chart file in a background thread so getChart() later hits the cache. */
 	public static function preparseChartAsync(jsonInput:String, ?folder:String)
 	{
 		if (folder == null) folder = jsonInput;
 		var path = Paths.json('${Paths.formatToSongPath(folder)}/${Paths.formatToSongPath(jsonInput)}');
-		// Caching is on by default for experienced users; the user can disable it
-		// entirely to keep RAM flat.
 		if (!ClientPrefs.data.cacheAllowed) return;
 		if (_rawCache.exists(path) || _preparseRunning.exists(path))
 			return;
-		#if (cpp && MULTITHREADED_LOADING)
+		#if (cpp && MULTITHREADED_LOADING && sys)
 		_preparseRunning.set(path, true);
 		_preparseStarted.set(path, haxe.Timer.stamp());
 		sys.thread.Thread.create(() -> {
@@ -216,15 +194,10 @@ class Song
 				if (NativeFileSystem.exists(path))
 					data = NativeFileSystem.getContent(path);
 			} catch (e:Dynamic) {}
-			// Never cache a failed read as "the chart is empty": getChart() would then
-			// return null and the editor would show no notes at all.
 			if (data != null)
 			{
 				_preparseMutex.acquire();
 				_preparseResults.push([path, data]);
-				// The thread is finished: stop reporting the chart as "pending".
-				// Otherwise LoadingState.checkLoaded() waits for a flag that only
-				// getChart() (i.e. PlayState) would clear - a deadlock.
 				_preparseRunning.remove(path);
 				_preparseStarted.remove(path);
 				_preparseMutex.release();
@@ -240,15 +213,11 @@ class Song
 		#end
 	}
 
-	// [path, rawData] pairs produced by background threads; drained in update/ getChart on the main thread.
 	static var _preparseResults:Array<Array<Dynamic>> = [];
+	#if sys
 	static var _preparseMutex:sys.thread.Mutex = new sys.thread.Mutex();
+	#end
 
-	/**
-	 * Drops cached raw chart data so the next getChart() re-reads the file.
-	 * Call this after anything writes a chart to disk (editor save, etc.).
-	 * Passing null clears every cached chart.
-	 */
 	public static function invalidateChartCache(?path:String)
 	{
 		if (path == null)
@@ -264,6 +233,7 @@ class Song
 
 	static function drainPreparseCache()
 	{
+		#if sys
 		_preparseMutex.acquire();
 		if (_preparseResults.length > 0)
 		{
@@ -276,16 +246,15 @@ class Song
 			_preparseResults.resize(0);
 		}
 		_preparseMutex.release();
+		#end
 	}
 
-	/** True while any chart file is still being read on a background thread. */
 	public static function isPreparsePending():Bool
 	{
 		var now:Float = haxe.Timer.stamp();
 		for (path => running in _preparseRunning)
 		{
 			if (!running) continue;
-			// A dead or wedged thread must never freeze the loading screen forever.
 			if (!_preparseStarted.exists(path) || now - _preparseStarted.get(path) < PREPARSE_TIMEOUT)
 				return true;
 		}
@@ -305,11 +274,9 @@ class Song
 		if (_rawCache.exists(_lastPath))
 			rawData = _rawCache.get(_lastPath);
 
-		// Fall back to the real file if the cached entry is missing or empty.
 		if (rawData == null && NativeFileSystem.exists(_lastPath))
 			rawData = NativeFileSystem.getContent(_lastPath);
 
-		// Last resort: the chart may be packed inside an archive (.zip/.7z/.tar*)
 		if (rawData == null)
 			rawData = findChartInArchives(formattedFolder, formattedSong);
 
@@ -318,7 +285,6 @@ class Song
 
 	static final ARCHIVE_EXTENSIONS:Array<String> = ['.zip', '.7z', '.tar.xz', '.tar.gz', '.tgz', '.tar'];
 
-	/** Scans the song folder for an archive that contains the chart json. */
 	static function findChartInArchives(formattedFolder:String, formattedSong:String):Null<String>
 	{
 		for (ext in ARCHIVE_EXTENSIONS)
@@ -326,7 +292,6 @@ class Song
 			var archivePath:String = Paths.getPath('data/$formattedFolder/$formattedSong$ext');
 			if (!NativeFileSystem.exists(archivePath))
 			{
-				// Some packs ship the archive under the folder name only
 				archivePath = Paths.getPath('data/$formattedFolder/$formattedFolder$ext');
 				if (!NativeFileSystem.exists(archivePath)) continue;
 			}
@@ -336,7 +301,6 @@ class Song
 		return null;
 	}
 
-	/** Reads a json entry straight out of a ZIP archive using pure Haxe. */
 	static function readJsonFromZip(zipPath:String, fileName:String):Null<String>
 	{
 		var zipBytes:Bytes = NativeFileSystem.getBytes(zipPath);
@@ -350,7 +314,6 @@ class Song
 				if (entry.fileName == fileName || entry.fileName.endsWith('/' + fileName))
 					return (entry.compressed ? inflateRaw(entry.data) : entry.data).toString();
 
-			// Fallback: a single *.json entry inside the archive
 			var jsonEntry:String = null;
 			for (entry in entries)
 			{
@@ -370,7 +333,6 @@ class Song
 		return null;
 	}
 
-	/** Inflates raw DEFLATE data (window bits -15), as used by ZIP entries. */
 	static function inflateRaw(data:Bytes):Bytes
 	{
 		#if cpp
@@ -433,10 +395,6 @@ class Song
 		return songJson;
 	}
 
-	/**
-	 * Remaps streamed note columns to the psych_v1 convention (0..3 = BF, 4..7 = opponent)
-	 * based on each section's mustHitSection, so old charts and duets read correctly.
-	 */
 	public static function convertStreamed(songJson:SwagSong):Void
 	{
 		if (songJson == null || songJson.notes == null) return;
@@ -466,18 +424,15 @@ class Song
 		}
 	}
 
-	// --- Hybrid streaming chart parser (forPlay only) ---
-	// Flat typed buffers filled by ChartStreamParser; consumed by PlayState.generateSong().
 	public static var streamStrumTimes:FBuf;
 	public static var streamNoteDatas:IBuf;
 	public static var streamSustainLengths:FBuf;
 	public static var streamNoteTypeIdx:IBuf;
 	public static var streamNoteTypes:Array<String> = [];
-	public static var streamSectionIndices:IBuf; // start offset of each section in the flat buffers
+	public static var streamSectionIndices:IBuf;
 	static var _streamTypeMap:Map<String, Int> = new Map();
 	public static var _streamNoteCount:Int = 0;
 
-	/** Interns a noteType string: returns its index in streamNoteTypes (0 == null). */
 	public static function internNoteType(t:String):Int
 	{
 		if (t == null || t.length == 0) return 0;
@@ -506,12 +461,6 @@ class Song
 		_streamTypeMap.clear();
 	}
 
-	/**
-	 * Fallback for charts that never went through ChartStreamParser
-	 * (e.g. PlayState.SONG built by a script): fills the flat buffers from
-	 * `section.sectionNotes` so generateSong() can use the single fast path.
-	 * Returns true when at least one note was adopted.
-	 */
 	public static function adoptSections(sections:Array<SwagSection>):Bool
 	{
 		if (sections == null || sections.length == 0) return false;
@@ -553,10 +502,6 @@ class Song
 		return _streamNoteCount > 0;
 	}
 
-	/**
-	 * Rebuilds `section.sectionNotes` from the flat buffers. Needed by the chart
-	 * editor and anything else that still edits the classic array layout.
-	 */
 	public static function materializeStreamedSections(song:SwagSong):Void
 	{
 		if (song == null || song.notes == null || _streamNoteCount <= 0 || streamSectionIndices == null)
@@ -603,15 +548,12 @@ class Song
 		_lastPath = Paths.json('$formattedFolder/$formattedSong');
 		if (!NativeFileSystem.exists(_lastPath))
 		{
-			// Keep sectionNotes: generateSong() adopts them when no buffers exist.
 			SongJson.skipChart = false;
-			return getChart(jsonInput, folder); // no file -> native logic
+			return getChart(jsonInput, folder);
 		}
 		try
 		{
 			var song:SwagSong = ChartStreamParser.parse(_lastPath, jsonInput);
-			// Custom note properties (5th+ fields) or object-shaped notes cannot be
-			// represented in the flat buffers: use the full parser for this chart.
 			if (ChartStreamParser.hasCustomNotes)
 			{
 				#if debug trace('chart uses custom note data, falling back to full parse'); #end
@@ -625,7 +567,6 @@ class Song
 		{
 			#if debug trace('streaming chart parse failed, falling back: $e'); #end
 			clearStreamedNotes();
-			// Full parse, sectionNotes included: generateSong() adopts them.
 			SongJson.skipChart = false;
 			return getChart(jsonInput, folder);
 		}

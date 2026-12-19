@@ -1,5 +1,6 @@
 package states;
 
+#if MODS_ALLOWED
 import openfl.display.BitmapData;
 import backend.Mods;
 import psychlua.LuaUtils;
@@ -1145,3 +1146,4 @@ class MenuButton extends FlxSpriteGroup
 		spr.y = bg.height / 2 - spr.height / 2;
 	}
 }
+#end

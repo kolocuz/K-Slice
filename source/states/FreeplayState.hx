@@ -1,5 +1,6 @@
 package states;
 
+import openfl.utils.Assets;
 import hrk.Eseq;
 import haxe.Timer;
 import backend.WeekData;
@@ -343,14 +344,9 @@ class FreeplayState extends MusicBeatState
 		var icon = new HealthIcon(song.chara);
 		icon.sprTracker = songText;
 		
-		// too laggy with a lot of songs, so i had to recode the logic for it
 		songText.visible = songText.active = songText.isMenuItem = false;
 		icon.visible = icon.active = false;
 		iconGroup.add(icon);
-
-		// songText.x += 40;
-		// DONT PUT X IN THE FIRST PARAMETER OF new ALPHABET() !!
-		// songText.screenCenter(X);
 	}
 
 	public function addSong(songName:String, weekNum:Int, songCharacter:String, color:Int)
@@ -394,7 +390,6 @@ class FreeplayState extends MusicBeatState
 		if (WeekData.weeksList.length < 1)
 			return;
 		
-		// Loading the chartlist
 		while (loading < songs.length) {
 			loadSong(loading++);
 			delayTime = Timer.stamp() - stampTime;
@@ -443,18 +438,10 @@ class FreeplayState extends MusicBeatState
 		if (Math.abs(lerpScore - intendedScore) <= 10) lerpScore = intendedScore;
 		if (Math.abs(lerpRating - intendedRating) <= 0.01) lerpRating = intendedRating;
 
-		// ratingSplit = Std.string(CoolUtil.floorDecimal(lerpRating * 100, 2)).split('.');
-		// if(ratingSplit.length < 2) //No decimals, add an empty space
-		// 	ratingSplit.push('');
-		
-		// while(ratingSplit[1].length < 2) //Less than 2 decimals in it, add decimals then
-		// 	ratingSplit[1] += '0';
-
 		shiftMult = FlxG.keys.pressed.SHIFT ? 3 : 1;
 
 		if (!player.playingMusic)
 		{
-			// Rebuild the label only when the lerped values actually moved
 			if (lerpScore != _shownScore || lerpRating != _shownRating)
 			{
 				_shownScore = lerpScore;
@@ -564,7 +551,7 @@ class FreeplayState extends MusicBeatState
 						MemoryUtil.collect(false);
 	
 					var errorStr:String = e.message;
-					if(errorStr.contains('There is no TEXT asset with an ID of')) errorStr = 'Missing file: ' + errorStr.substring(errorStr.indexOf(songLowercase), errorStr.length-1); //Missing chart
+					if(errorStr.contains('There is no TEXT asset with an ID of')) errorStr = 'Missing file: ' + errorStr.substring(errorStr.indexOf(songLowercase), errorStr.length-1);
 					else errorStr += '\n\n' + e.stack;
 	
 					missingText.text = Language.getPhrase('error_loading_chart', 'ERROR WHILE LOADING CHART:\n{1}', [errorStr]);
@@ -607,7 +594,6 @@ class FreeplayState extends MusicBeatState
 					opponentVocals = new FlxSound();
 					try
 					{
-						//trace('please work...');
 						var oppVocals:String = getVocalFromCharacter(PlayState.SONG.player2);
 						var loadedVocals = Paths.voices(PlayState.SONG.song, (oppVocals != null && oppVocals.length > 0) ? oppVocals : 'Opponent');
 						
@@ -619,13 +605,11 @@ class FreeplayState extends MusicBeatState
 							opponentVocals.volume = 0.8 * ClientPrefs.data.bgmVolume;
 							opponentVocals.play();
 							opponentVocals.pause();
-							//trace('yaaay!!');
 						}
 						else opponentVocals = FlxDestroyUtil.destroy(opponentVocals);
 					}
 					catch(e:Dynamic)
 					{
-						//trace('FUUUCK');
 						opponentVocals = FlxDestroyUtil.destroy(opponentVocals);
 					}
 				}
@@ -667,7 +651,7 @@ class FreeplayState extends MusicBeatState
 				trace('ERROR! ${e.message}');
 
 				var errorStr:String = e.message;
-				if(errorStr.contains('There is no TEXT asset with an ID of')) errorStr = 'Missing file: ' + errorStr.substring(errorStr.indexOf(songLowercase), errorStr.length-1); //Missing chart
+				if(errorStr.contains('There is no TEXT asset with an ID of')) errorStr = 'Missing file: ' + errorStr.substring(errorStr.indexOf(songLowercase), errorStr.length-1);
 				else errorStr += '\n\n' + e.stack;
 
 				missingText.text = Language.getPhrase('error_loading_chart', 'ERROR WHILE LOADING CHART:\n{1}', [errorStr]);
@@ -786,7 +770,6 @@ class FreeplayState extends MusicBeatState
 		_updateSongLastDifficulty();
 		if (play) FlxG.sound.play(Paths.sound('scrollMenu'), (FlxG.mouse.wheel != 0 ? 0.2 : 0.5) * ClientPrefs.data.sfxVolume);
 
-		// var newColor:Int = songs[curSelected].color;
 		if(songs[curSelected].color != intendedColor)
 		{
 			intendedColor = songs[curSelected].color;
@@ -870,7 +853,6 @@ class FreeplayState extends MusicBeatState
 				oldIcon.visible = oldIcon.active = false;
 		}
 
-		// Reuse the array: this used to allocate a fresh [] every frame
 		_lastVisibles.resize(0);
 
 		min = Math.round(Math.max(0, Math.min(songs.length, lerpSelected - _drawDistance)));
