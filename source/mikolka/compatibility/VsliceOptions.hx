@@ -47,9 +47,11 @@ class VsliceOptions {
     }
     public static var LAST_MOD(get,set):CharSave; //format: "mod_dir||char_name"
     public static function get_LAST_MOD():CharSave {
-        var shards = ClientPrefs.data.lastFreeplayMod.split('||');
+        var raw:String = ClientPrefs.data.lastFreeplayMod;
+        if (raw == null) return {mod_dir: "", char_name: "bf"};
+        var shards = raw.split('||');
         if(shards.length != 2) return {mod_dir: "", char_name: "bf"};
-        else return {mod_dir: shards[0],char_name: shards[1]};
+        else return {mod_dir: shards[0] ?? "", char_name: shards[1] ?? "bf"};
     }
     public static function set_LAST_MOD(value:CharSave) {
         ClientPrefs.data.lastFreeplayMod = '${value.mod_dir}||${value.char_name}';

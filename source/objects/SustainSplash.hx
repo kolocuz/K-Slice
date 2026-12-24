@@ -7,9 +7,10 @@ import flixel.math.FlxRandom;
 class SustainSplash extends FlxSprite
 {
 	public static var frameRate = 24;
-	private static var noShader = false;
+	private var noShader:Bool = false;
 	
 	public var startCrochet = 0.0;
+	public var endTime = 0.0;
 	public var holding = false;
 	public var ending = false;
 	public var note:Note;
@@ -17,6 +18,7 @@ class SustainSplash extends FlxSprite
 	var rnd:FlxRandom;
 	var timer:FlxTimer;
 	var animId:String;
+	var splashShader:objects.NoteSplash.PixelSplashShaderRef;
 
 	public function new():Void
 	{
@@ -62,6 +64,17 @@ class SustainSplash extends FlxSprite
 
 	override function update(elapsed)
 	{
+		if (!alive || !exists) return;
+		if (holding && (note == null || !note.exists || note.strum == null))
+		{
+			kill();
+			return;
+		}
+		if (holding && endTime > 0 && Conductor.songPosition > endTime + Conductor.stepCrochet * 1.5)
+		{
+			showEndSplash();
+			if (!alive || !exists) return;
+		}
 		super.update(elapsed);
 		
 		if (note.exists && note.strum != null)
@@ -74,6 +87,13 @@ class SustainSplash extends FlxSprite
 
 	public function setupSusSplash(daNote:Note, ?playbackRate:Float = 1):Void
 	{
+		// A sustain tail reached without an active hold splash has nothing to finish.
+		if (daNote.isSustainEnds && !holding)
+		{
+			timer.cancel();
+			return;
+		}
+
 		this.revive();
 		var castNote:CastNote = daNote.toCastNote();
 		this.note.recycleNote(castNote);
@@ -84,9 +104,20 @@ class SustainSplash extends FlxSprite
 		if (!note.isSustainEnds) {
 			holding = true;
 			ending = false;
+			endTime = note.holdEndTime > 0 ? note.holdEndTime : (note.sustainLength > 0 ? note.strumTime + note.sustainLength : 0);
 
-			if (note.strum != null) setPosition(note.strum.x, note.strum.y);
-			animId = noShader ? Std.string(note?.noteData ?? 0) : '';
+			if (note.strum != null)
+			{
+				setPosition(note.strum.x, note.strum.y);
+				visible = note.strum.visible;
+			}
+			else visible = true;
+			animId = noShader ? Std.string((note?.noteData ?? 0) % Note.colArray.length) : '';
+			if (!animation.exists('start$animId'))
+			{
+				kill();
+				return;
+			}
 
 			animation.play('start$animId', true);
 
@@ -95,28 +126,52 @@ class SustainSplash extends FlxSprite
 				animation.curAnim.looped = false;
 				animation.curAnim.frameRate = frameRate;
 				animation.finishCallback = a -> {
-					animation.play('hold$animId', true);
-					animation.curAnim.frameRate = frameRate;
-					animation.curAnim.looped = true;
+					if (animation.exists('hold$animId'))
+					{
+						animation.play('hold$animId', true);
+						if (animation.curAnim != null)
+						{
+							animation.curAnim.frameRate = frameRate;
+							animation.curAnim.looped = true;
+						}
+					}
+					else kill();
 				};
 			}
 
 			clipRect = new flixel.math.FlxRect(0, !PlayState.isPixelStage ? 0 : -210, frameWidth, frameHeight);
 
-			if (note.shader != null && note.rgbShader.enabled)
+			if (note.shader != null && note.rgbShader != null && note.rgbShader.enabled)
 			{
-				shader = new objects.NoteSplash.PixelSplashShaderRef().shader;
+				if (splashShader == null) splashShader = new objects.NoteSplash.PixelSplashShaderRef();
+				shader = splashShader.shader;
 				shader.data.r.value = note.shader.data.r.value;
 				shader.data.g.value = note.shader.data.g.value;
 				shader.data.b.value = note.shader.data.b.value;
 				shader.data.mult.value = note.shader.data.mult.value;
 			}
+			else
+			{
+				shader = null;
+			}
 
-			alpha = ClientPrefs.data.holdSplashAlpha - (1 - note.strum.alpha);
+			alpha = ClientPrefs.data.holdSplashAlpha - (1 - (note.strum != null ? note.strum.alpha : 1));
 			offset.set(PlayState.isPixelStage ? 112.5 : 106.25, 100);
 		} else if (holding) {
+			endTime = note.strumTime;
+			if (animation != null) animation.finishCallback = null;
 			startCrochet = (Conductor.stepCrochet - Conductor.songPosition + note.strumTime) * 0.001 / playbackRate;
-			timer.start(startCrochet, t -> showEndSplash());
+			if (startCrochet <= 0.01)
+			{
+				if (animation != null) animation.finishCallback = null;
+				showEndSplash();
+			}
+			else
+			{
+				timer.start(startCrochet, t -> {
+					if (alive && exists && holding && !ending && timer == t) showEndSplash();
+				});
+			}
 		}
 	}
 
@@ -125,24 +180,35 @@ class SustainSplash extends FlxSprite
 	}
 
 	public function showEndSplash() {
+		if (!alive || !exists || ending) return;
+		if (timer != null) timer.cancel();
 		holding = false; ending = true;
-		if (animation != null && note != null && note.strum != null)
+		if (animation != null && note != null && note.strum != null && animation.exists('end$animId'))
 		{
 			alpha = ClientPrefs.data.holdSplashAlpha - (1 - note?.strum?.alpha);
 			animation.play('end$animId', true, false, 0);
-			animation.curAnim.looped = false;
-			animation.curAnim.frameRate = rnd.int(22, 26);
+			if (animation.curAnim != null)
+			{
+				animation.curAnim.looped = false;
+				animation.curAnim.frameRate = rnd.int(22, 26);
+			}
 			clipRect = null;
 			animation.finishCallback = idkEither -> kill();
 			return;
-		} {
-			trace(animation != null, note != null, note.strum != null);
- 			kill();
+		} else {
+			kill();
 		}
 	}
 
 	override function kill() {
+		holding = false;
 		ending = false;
+		endTime = 0;
+		visible = false;
+		clipRect = null;
+		if (note != null) note.exists = false;
+		if (timer != null) timer.cancel();
+		if (animation != null) animation.finishCallback = null;
 		super.kill();
 	}
 }

@@ -56,6 +56,7 @@ class Character extends FlxSprite
 	public var idleSuffix:String = '';
 	public var danceIdle:Bool = false; //Character use "danceLeft" and "danceRight" instead of "idle"
 	public var skipDance:Bool = false;
+	public var speakerManaged:Bool = false;
 
 	public var healthIcon:String = 'face';
 	public var healthIconDivider:Int = 0;

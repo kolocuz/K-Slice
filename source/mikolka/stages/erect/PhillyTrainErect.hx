@@ -101,10 +101,12 @@ class PhillyTrainErect extends BaseStage
 					boyfriend.shader = colorShader;
 			}
 		}
-		else if (eventName == "Philly Glow" && cutsceneObj != null)
+		else if ((eventName == "Philly Glow" || eventName == "Blammed Lights") && cutsceneObj != null)
 		{
         	if(flValue1 == null || flValue1 <= 0) flValue1 = 0;
             var lightId:Int = Math.round(flValue1);
+            if (eventName == "Blammed Lights")
+                lightId = Std.parseInt(value1) > 0 ? 1 : 0;
             switch(lightId){
 				case 0: //off
 					cutsceneObj.imposterPico.color = 0xFFFFFFFF;

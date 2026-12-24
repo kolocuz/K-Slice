@@ -85,14 +85,25 @@ class StorageUtil
 		}
 	}
 
+	static function getGrantedPermissions():Array<String>
+	{
+		final getGrantedPermissionsJNI:Null<Dynamic> = lime.system.JNI.createStaticMethod('org/haxe/extension/Tools', 'getGrantedPermissions', '()[Ljava/lang/String;');
+		if (getGrantedPermissionsJNI != null)
+		{
+			final granted:Null<Dynamic> = getGrantedPermissionsJNI();
+			if (granted != null)
+				return cast granted;
+		}
+		return [];
+	}
+
 	public static function checkUserStoragePermissions() {
 		var isAPI33 = AndroidVersion.SDK_INT >= AndroidVersionCode.TIRAMISU;
 		trace("Check perms...");
 		if(ClientPrefs.data.storageType == "INTERNAL") return;
 		if (!isAPI33){
 			trace("Requesting EXTERNAL_STORAGE");
-			AndroidPermissions.requestPermission('READ_EXTERNAL_STORAGE');
-            AndroidPermissions.requestPermission('WRITE_EXTERNAL_STORAGE');
+			AndroidPermissions.requestPermissions(['READ_EXTERNAL_STORAGE', 'WRITE_EXTERNAL_STORAGE']);
 		}
 
 		if (!AndroidEnvironment.isExternalStorageManager())
@@ -102,8 +113,8 @@ class StorageUtil
 			AndroidSettings.requestSetting('MANAGE_APP_ALL_FILES_ACCESS_PERMISSION');
 		}
 		var has_MANAGE_EXTERNAL_STORAGE = AndroidEnvironment.isExternalStorageManager();
-		var has_READ_EXTERNAL_STORAGE = AndroidPermissions.getGrantedPermissions().contains('android.permission.READ_EXTERNAL_STORAGE');
-		//var has_READ_MEDIA_IMAGES = AndroidPermissions.getGrantedPermissions().contains('android.permission.READ_MEDIA_IMAGES');
+		var has_READ_EXTERNAL_STORAGE = getGrantedPermissions().contains('android.permission.READ_EXTERNAL_STORAGE');
+		//var has_READ_MEDIA_IMAGES = getGrantedPermissions().contains('android.permission.READ_MEDIA_IMAGES');
 		if ((isAPI33 && !has_MANAGE_EXTERNAL_STORAGE)
 			|| (!isAPI33 && !has_READ_EXTERNAL_STORAGE))
 			CoolUtil.showPopUp('If you accepted the permissions you are all good!' + '\nIf you didn\'t then expect a crash' + '\nPress OK to see what happens',

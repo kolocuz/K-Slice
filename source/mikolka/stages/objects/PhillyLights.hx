@@ -40,7 +40,8 @@ class PhillyLights extends BaseStage {
 	{
 		switch(event.event)
 		{
-			case "Philly Glow":
+			case "Philly Glow" | "Blammed Lights":
+				if(blammedLightsBlack != null) return;
 				blammedLightsBlack = new FlxSprite(FlxG.width * -0.5, FlxG.height * -0.5).makeGraphic(Std.int(FlxG.width * 2), Std.int(FlxG.height * 2), FlxColor.BLACK);
 				blammedLightsBlack.visible = false;
 				insert(members.indexOf(phillyStreet), blammedLightsBlack);
@@ -76,9 +77,31 @@ class PhillyLights extends BaseStage {
         {
             switch(eventName)
             {
-                case "Philly Glow":
+                case "Philly Glow" | "Blammed Lights":
+                    if(blammedLightsBlack == null || phillyGlowGradient == null) return;
                     if(flValue1 == null || flValue1 <= 0) flValue1 = 0;
                     var lightId:Int = Math.round(flValue1);
+                    var forcedColor:Null<Int> = null;
+                    if(eventName == "Blammed Lights")
+                    {
+                        // Psych 0.1-0.5.2h: 0 = off, 1..5 = fixed color index, >5 = random color
+                        var oldId:Int = Std.parseInt(value1);
+                        if(Math.isNaN(oldId) || oldId < 0) oldId = 0;
+                        if(oldId <= 0)
+                            lightId = 0;
+                        else
+                        {
+                            lightId = 1;
+                            if(oldId > 5)
+                                oldId = FlxG.random.int(1, 5, [curLightEvent + 1]);
+                            forcedColor = oldId - 1;
+                            if(forcedColor >= phillyLightsColors.length)
+                                forcedColor = phillyLightsColors.length - 1;
+                            // Old Psych turned the lights off when the same light was requested again.
+                            if(forcedColor >= 0 && curLightEvent == forcedColor && phillyGlowGradient.visible)
+                                lightId = 0;
+                        }
+                    }
     
                     var chars:Array<Character> = [boyfriend, gf, dad];
                     switch(lightId)
@@ -107,8 +130,13 @@ class PhillyLights extends BaseStage {
                             }
     
                         case 1: //turn on
-                            curLightEvent = FlxG.random.int(0, phillyLightsColors.length-1, [curLightEvent]);
-                            var color:FlxColor = phillyLightsColors[curLightEvent];
+                            if(forcedColor != null)
+                                curLightEvent = forcedColor;
+                            else
+                                curLightEvent = FlxG.random.int(0, phillyLightsColors.length-1, [curLightEvent]);
+                            // Psych 0.1-0.5.2h Blammed Lights palette (slightly different pink/red than 0.6+).
+                            var oldPalette:Array<FlxColor> = [0xFF31A2FD, 0xFF31FD8C, 0xFFF794F7, 0xFFF96D63, 0xFFFBA633];
+                            var color:FlxColor = (forcedColor != null && forcedColor < oldPalette.length) ? oldPalette[forcedColor] : phillyLightsColors[curLightEvent];
     
                             if(!phillyGlowGradient.visible)
                             {

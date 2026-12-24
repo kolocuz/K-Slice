@@ -27,6 +27,7 @@ class TankmanStagesAddons extends BaseStage {
     }
     override function update(elapsed:Float) {
         super.update(elapsed);
+        if (game.gf.speakerManaged) return;
         switch(game.gf.curCharacter)
 		{
 			case 'pico-speaker'|'otis-speaker':
@@ -80,7 +81,7 @@ class TankmanStagesAddons extends BaseStage {
                 #if LEGACY_PSYCH
                 var songData:SwagSong = Song.loadFromJson('picospeaker', Paths.formatToSongPath(PlayState.SONG.song));
                 #else
-                var songData:SwagSong = Song.getChart('picospeaker', Paths.formatToSongPath(Song.loadedSongName));
+                var songData:SwagSong = Song.getChart('picospeaker', Paths.formatToSongPath(Song.loadedSongName), true);
                 #end
                 if(songData != null)
                     for (section in songData.notes)

@@ -32,6 +32,9 @@ class CrashHandler
 
 	private static function onUncaughtError(e:UncaughtErrorEvent):Void
 	{
+		#if sys
+		saveErrorMessage(Std.string(e.error) + '\n' + CallStack.toString(CallStack.exceptionStack(true)));
+		#end
 		var crashState = new CrashState(e.error,CallStack.exceptionStack(true));
 		e.preventDefault();
 		FlxG.switchState(crashState);

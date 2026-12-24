@@ -62,7 +62,6 @@ class VideoSprite extends FlxSpriteGroup {
 			#if hxvlc
 			var wd:Int = videoSprite.bitmap.formatWidth;
 			var hg:Int = videoSprite.bitmap.formatHeight;
-			trace('Video Resolution: ${wd}x${hg}');
 			videoSprite.scale.set(FlxG.width / wd, FlxG.height / hg);
 			#end
 			*/
@@ -82,7 +81,6 @@ class VideoSprite extends FlxSpriteGroup {
 		if(alreadyDestroyed)
 			return;
 
-		trace('Video destroyed');
 		if(cover != null)
 		{
 			remove(cover);
@@ -126,7 +124,6 @@ class VideoSprite extends FlxSpriteGroup {
 								//finishCallback = null;
 								videoSprite.bitmap.onEndReached.dispatch();
 								PlayState.instance.remove(this);
-								trace('Skipped video');
 							}
 							case RESUME:{
 								resume();

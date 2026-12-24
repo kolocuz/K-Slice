@@ -1333,16 +1333,39 @@ class FunkinLua {
 
 			luaTrace('startDialogue: Trying to load dialogue: ' + path);
 
+			var loadedDialogue:DialogueFile = null;
 			#if MODS_ALLOWED
 			if(NativeFileSystem.exists(path))
 			#else
 			if(Assets.exists(path, TEXT))
 			#end
 			{
-				var shit:DialogueFile = DialogueBoxPsych.parseDialogue(path);
-				if(shit.dialogue.length > 0)
+				loadedDialogue = DialogueBoxPsych.parseDialogue(path);
+			}
+			#if MODS_ALLOWED
+			else
+			{
+				// Legacy Psych 0.1-0.3 text dialogue fallback.
+				var txtPaths:Array<String> = [
+					Paths.getPath('data/$songPath/$dialogueFile.txt', TEXT),
+					Paths.getPath('data/$dialogueFile.txt', TEXT)
+				];
+				for (txtPath in txtPaths)
 				{
-					curGame.startDialogue(shit, music);
+					if (NativeFileSystem.exists(txtPath))
+					{
+						loadedDialogue = DialogueBoxPsych.parseLegacyText(NativeFileSystem.getContent(txtPath));
+						break;
+					}
+				}
+			}
+			#end
+
+			if(loadedDialogue != null)
+			{
+				if(loadedDialogue.dialogue.length > 0)
+				{
+					curGame.startDialogue(loadedDialogue, music);
 					luaTrace('startDialogue: Successfully loaded dialogue', false, false, FlxColor.GREEN);
 					return true;
 				}

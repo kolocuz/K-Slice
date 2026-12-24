@@ -17,7 +17,7 @@ class MainMenuState extends MusicBeatState
 	public static var funkinVersion:String = '0.7.4'; // Version of funkin' we are emulationg
 	public static var hrkVersion:String = '0.2.4'; // Version of H-Slice
 	public static var dSliceVersion:String = '0.0.2'; // Version of D-Slice
-	public static var kSliceVersion:String = '0.1.1'; // Version of K-Slice
+	public static var kSliceVersion:String = '0.1.2'; // Version of K-Slice
 	public static var curSelected:Int = 0;
 
 	var menuItems:FlxTypedGroup<FlxSprite>;

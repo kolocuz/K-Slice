@@ -221,8 +221,6 @@ class Alphabet extends FlxSpriteGroup
 
 				lowerChar = AlphaCharacter.toLowerRus(character);
 				isAlphabet = AlphaCharacter.isTypeAlphabet(character);
-				if (!AlphaCharacter.allLetters.exists(lowerChar) && !spaceChar)
-					trace('DBG alphabet skip char="$character" lower="$lowerChar" bold=$bold atlases=' + AlphaCharacter.loadedAtlases.join(','));
 				if (AlphaCharacter.allLetters.exists(lowerChar) && (!bold || !spaceChar))
 				{
 					if (consecutiveSpaces > 0)

@@ -44,8 +44,8 @@ class FreeplaySongData extends SngCapsuleData
 	{
 		var leWeek:WeekData = WeekData.weeksLoaded.get(WeekData.weeksList[levelId]);
 
-		levelName = leWeek.weekName;
-		this.songDifficulties = leWeek.difficulties.extractWeeks();
+		levelName = leWeek.weekName != null && leWeek.weekName.length > 0 ? leWeek.weekName : leWeek.fileName;
+		this.songDifficulties = leWeek.difficulties != null ? leWeek.difficulties.extractWeeks() : [];
 		this.folder = leWeek.folder;
 
 		Mods.currentModDirectory = this.folder;

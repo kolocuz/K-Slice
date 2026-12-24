@@ -74,34 +74,66 @@ class Song
 	public var gfVersion:String = 'gf';
 	public var format:String = 'psych_v1';
 
+	public static function normalizeNote(note:Dynamic):Array<Dynamic>
+	{
+		if (note == null) return null;
+		if (Std.isOfType(note, Array)) return cast note;
+		var t:Dynamic = Reflect.field(note, 'strumTime');
+		if (t == null) t = Reflect.field(note, 't');
+		var d:Dynamic = Reflect.field(note, 'noteData');
+		if (d == null) d = Reflect.field(note, 'd');
+		var l:Dynamic = Reflect.field(note, 'sustainLength');
+		if (l == null) l = Reflect.field(note, 'l');
+		var k:Dynamic = Reflect.field(note, 'type');
+		if (k == null) k = Reflect.field(note, 'kind');
+		if (k == null) k = Reflect.field(note, 'k');
+		var arr:Array<Dynamic> = [t, d, l, k];
+		var spam:Dynamic = Reflect.field(note, 'cmpSpam');
+		if (spam != null) arr.push(spam);
+		return arr;
+	}
+
 	public static function convert(songJson:Dynamic) // Convert old charts to psych_v1 format
 	{
+		if(songJson == null) return;
 		if(songJson.gfVersion == null)
 		{
 			songJson.gfVersion = songJson.player3;
 			if(Reflect.hasField(songJson, 'player3')) Reflect.deleteField(songJson, 'player3');
 		}
 
-		if(songJson.events == null)
-		{
-			songJson.events = [];
-			for (secNum in 0...songJson.notes.length)
-			{
-				var sec:SwagSection = songJson.notes[secNum];
+		if(songJson.notes == null) songJson.notes = [];
 
-				var notes:Array<Dynamic> = sec.sectionNotes;
-				var len:Int = notes.length;
-				var write:Int = 0;
-				for (read in 0...len)
+		// Legacy charts (Psych 0.1-0.5) store events as notes with negative noteData.
+		// Always extract them, even if the chart already has an "events" array.
+		if(songJson.events == null) songJson.events = [];
+		for (secNum in 0...songJson.notes.length)
+		{
+			var sec:SwagSection = songJson.notes[secNum];
+			if (sec == null || sec.sectionNotes == null) continue;
+
+			var notes:Array<Dynamic> = sec.sectionNotes;
+			var len:Int = notes.length;
+			var write:Int = 0;
+			for (read in 0...len)
+			{
+				var note:Array<Dynamic> = normalizeNote(notes[read]);
+				if (note == null) continue;
+				var nd:Dynamic = note.length > 1 ? note[1] : null;
+				if (Std.isOfType(nd, String)) nd = Std.parseFloat(nd);
+				if (nd != null && !Math.isNaN(nd) && nd < 0)
 				{
-					var note:Array<Dynamic> = notes[read];
-					if(note[1] < 0)
-						songJson.events.push([note[0], [[note[2], note[3], note[4]]]]);
-					else
-						notes[write++] = note;
+					var evName:Dynamic = note.length > 2 && note[2] != null ? note[2] : '';
+					var evValue1:Dynamic = note.length > 3 && note[3] != null ? note[3] : '';
+					var evValue2:Dynamic = note.length > 4 && note[4] != null ? note[4] : '';
+					songJson.events.push([note[0], [[evName, evValue1, evValue2]]]);
 				}
-				if(write < len) notes.resize(write);
+				else
+				{
+					notes[write++] = note;
+				}
 			}
+			if(write < len) notes.resize(write);
 		}
 
 		var sectionsData:Array<SwagSection> = songJson.notes;
@@ -114,41 +146,86 @@ class Song
 
 		for (section in sectionsData)
 		{
+			if (section == null) continue;
 			var beats:Null<Float> = cast section.sectionBeats;
 			if (beats == null || Math.isNaN(beats))
 			{
-				section.sectionBeats = 4;
-				if(Reflect.hasField(section, 'lengthInSteps')) Reflect.deleteField(section, 'lengthInSteps');
+				var steps:Null<Float> = null;
+				if (Reflect.hasField(section, 'lengthInSteps'))
+				{
+					var rawSteps:Dynamic = Reflect.field(section, 'lengthInSteps');
+					if (rawSteps != null)
+					{
+						if (Std.isOfType(rawSteps, Int) || Std.isOfType(rawSteps, Float))
+							steps = rawSteps;
+						else
+							steps = Std.parseFloat(Std.string(rawSteps));
+					}
+				}
+				if (steps != null && !Math.isNaN(steps) && steps > 0)
+					section.sectionBeats = steps / 4.0;
+				else
+					section.sectionBeats = 4;
+			}
+			if (Reflect.hasField(section, 'lengthInSteps')) Reflect.deleteField(section, 'lengthInSteps');
+
+			var secNotes:Array<Dynamic> = section.sectionNotes;
+			if (secNotes == null)
+			{
+				secNotes = [];
+				section.sectionNotes = secNotes;
 			}
 
 			var isMustHit:Bool = (section.mustHitSection == true);
-			for (note in section.sectionNotes)
+			for (read in 0...secNotes.length)
 			{
+				var note:Array<Dynamic> = normalizeNote(secNotes[read]);
+				if (note == null || note.length < 2) continue;
+				secNotes[read] = note;
+				var rawData:Dynamic = note[1];
+				if (!Std.isOfType(rawData, Int) && !Std.isOfType(rawData, Float))
+					rawData = Std.parseFloat(Std.string(rawData));
+				if (rawData == null || Math.isNaN(rawData)) rawData = 0;
+				note[1] = rawData;
+				if (note[1] < 0) continue; // event note not moved because events already existed
+
 				var gottaHitNote:Bool = (note[1] < 4) ? isMustHit : !isMustHit;
 				note[1] = (note[1] % 4) + (gottaHitNote ? 0 : 4);
 
-				if(note[3] != null && !Std.isOfType(note[3], String) && !Std.isOfType(note[3], Array) && note[3].cmpSpam == null)
-					note[3] = Note.DEFAULT_NOTE_TYPES[note[3]]; //compatibility with Week 7 and 0.1-0.3 psych charts
+				var t:Dynamic = note.length > 3 ? note[3] : null;
+				if(t != null && (Std.isOfType(t, Int) || Std.isOfType(t, Float)))
+				{
+					var typeIdx:Int = Std.int(t);
+					if (typeIdx >= 0 && typeIdx < Note.DEFAULT_NOTE_TYPES.length)
+						note[3] = Note.DEFAULT_NOTE_TYPES[typeIdx]; //compatibility with Week 7 and 0.1-0.3 psych charts
+				}
 			}
 		}
 	}
 
 	public static var chartPath:String;
 	public static var loadedSongName:String;
-	public static function loadFromJson(jsonInput:String, ?forPlay:Bool, ?folder:String):SwagSong
+	public static function loadFromJson(jsonInput:String, ?forPlay:Dynamic, ?folder:String):SwagSong
 	{
+		// Backwards compatibility with Psych's loadFromJson(jsonInput, folder) signature.
+		if (Std.isOfType(forPlay, String) && folder == null)
+		{
+			folder = cast forPlay;
+			forPlay = null;
+		}
+		var playMode:Bool = forPlay == true;
 		folder = folder ?? jsonInput;
 		SongJson.skipChart = false;
 		var checkPath:String = Paths.json('${Paths.formatToSongPath(folder)}/${Paths.formatToSongPath(jsonInput)}');
 		#if windows
 		checkPath = checkPath.replace('/', '\\');
 		#end
-		if (forPlay == true && PlayState.SONG != null && PlayState.loadedSong == checkPath && PlayState.unspawnNotes.length > 0 && hasStreamedNotes())
+		if (playMode && PlayState.SONG != null && PlayState.loadedSong == checkPath && PlayState.unspawnNotes.length > 0 && hasStreamedNotes())
 			return PlayState.SONG;
 		PlayState.SONG = getChartStreamed(jsonInput, folder);
 		if (PlayState.SONG != null)
 		{
-			if (forPlay != true)
+			if (!playMode)
 			{
 				materializeStreamedSections(PlayState.SONG);
 				clearStreamedNotes();
@@ -261,7 +338,7 @@ class Song
 		return false;
 	}
 
-	public static function getChart(jsonInput:String, ?folder:String):SwagSong
+	public static function getChart(jsonInput:String, ?folder:String, ?forceFullConvert:Bool = false):SwagSong
 	{
 		if(folder == null) folder = jsonInput;
 		var rawData:String = null;
@@ -280,7 +357,7 @@ class Song
 		if (rawData == null)
 			rawData = findChartInArchives(formattedFolder, formattedSong);
 
-		return rawData != null ? parseJSON(rawData, jsonInput) : null;
+		return rawData != null ? parseJSON(rawData, jsonInput, null, forceFullConvert) : null;
 	}
 
 	static final ARCHIVE_EXTENSIONS:Array<String> = ['.zip', '.7z', '.tar.xz', '.tar.gz', '.tgz', '.tar'];
@@ -355,11 +432,14 @@ class Song
 		#end
 	}
 
-	public static function parseJSON(rawData:String, ?nameForError:String = null, ?convertTo:String = 'psych_v1'):SwagSong
+	public static function parseJSON(rawData:String, ?nameForError:String = null, ?convertTo:String = 'psych_v1', ?forceFullConvert:Bool = false):SwagSong
 	{
 		var isOldVer:Vector<Bool> = new Vector(2);
 		var songJson:SwagSong = cast SongJson.parse(rawData);
 
+		if(songJson == null) return null;
+		// Initialize events after conversion; convert() always extracts inline
+		// negative-note events from legacy charts on its own.
 		if(Reflect.hasField(songJson, 'song'))
 		{
 			isOldVer[0] = true;
@@ -367,6 +447,15 @@ class Song
 			if(subSong != null && Type.typeof(subSong) == TObject)
 				songJson = subSong;
 		} else isOldVer[0] = false;
+
+		// Old Psych charts (0.1-0.5) store GF in "player3" instead of "gfVersion".
+		// Do this before conversion because the streamed fast-path skips convert().
+		if(songJson.gfVersion == null && Reflect.hasField(songJson, 'player3'))
+		{
+			var oldGf:Dynamic = Reflect.field(songJson, 'player3');
+			if(oldGf != null) songJson.gfVersion = Std.string(oldGf);
+			Reflect.deleteField(songJson, 'player3');
+		}
 
 		if(convertTo != null && convertTo.length > 0)
 		{
@@ -385,13 +474,14 @@ class Song
 					{
 						#if debug trace('converting chart $nameForError with format $fmt to psych_v1 format...'); #end
 						songJson.format = 'psych_v1_convert';
-						if (hasStreamedNotes())
+						if (hasStreamedNotes() && !forceFullConvert)
 							convertStreamed(songJson);
 						else
 							convert(songJson);
 					}
 			}
 		}
+		if (songJson.events == null) songJson.events = [];
 		return songJson;
 	}
 
@@ -404,11 +494,27 @@ class Song
 		for (section in songJson.notes)
 		{
 			if (section == null) { secIdx++; continue; }
-			if (Math.isNaN(section.sectionBeats))
+			var beats:Null<Float> = cast section.sectionBeats;
+			if (beats == null || Math.isNaN(beats))
 			{
-				section.sectionBeats = 4;
-				Reflect.deleteField(section, 'lengthInSteps');
+				var steps:Null<Float> = null;
+				if (Reflect.hasField(section, 'lengthInSteps'))
+				{
+					var rawSteps:Dynamic = Reflect.field(section, 'lengthInSteps');
+					if (rawSteps != null)
+					{
+						if (Std.isOfType(rawSteps, Int) || Std.isOfType(rawSteps, Float))
+							steps = rawSteps;
+						else
+							steps = Std.parseFloat(Std.string(rawSteps));
+					}
+				}
+				if (steps != null && !Math.isNaN(steps) && steps > 0)
+					section.sectionBeats = steps / 4.0;
+				else
+					section.sectionBeats = 4;
 			}
+			Reflect.deleteField(section, 'lengthInSteps');
 
 			var isMustHit:Bool = (section.mustHitSection == true);
 			var start:Int = secIdx < streamSectionIndices.len ? streamSectionIndices.get(secIdx) : 0;
@@ -468,8 +574,20 @@ class Song
 
 		var estimate:Int = 0;
 		for (section in sections)
-			if (section != null && section.sectionNotes != null)
-				estimate += section.sectionNotes.length;
+		{
+			if (section == null || section.sectionNotes == null) continue;
+			for (note in section.sectionNotes)
+			{
+				if (note == null) continue;
+				if (!Std.isOfType(note, Array)) return false;
+				if (note.length < 3) continue;
+				estimate++;
+				// Keep custom/object/numeric note data on the regular path.
+				if (note.length > 4) return false;
+				var t:Dynamic = note.length > 3 ? note[3] : null;
+				if (t != null && !Std.isOfType(t, String)) return false;
+			}
+		}
 		if (estimate <= 0) return false;
 
 		streamStrumTimes = new FBuf(estimate);

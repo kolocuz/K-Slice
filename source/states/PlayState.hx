@@ -628,7 +628,28 @@ static function set_loaded(value:Bool):Bool {
 	/** Initialize stage, characters, and positions */
 	private function initStageAndCharacters():Void
 	{
+		// Old Psych charts may omit or null out basic fields.
+		if (SONG.song == null || SONG.song.length < 1)
+			SONG.song = Song.loadedSongName != null && Song.loadedSongName.length > 0 ? Song.loadedSongName : 'Test';
+		if (Reflect.field(SONG, 'bpm') == null || Math.isNaN(SONG.bpm) || SONG.bpm <= 0)
+			SONG.bpm = 100;
+		if (Reflect.field(SONG, 'speed') == null || Math.isNaN(SONG.speed) || SONG.speed <= 0)
+			SONG.speed = 1;
+		if (SONG.player1 == null || SONG.player1.length < 1)
+			SONG.player1 = 'bf';
+		if (SONG.player2 == null || SONG.player2.length < 1)
+			SONG.player2 = 'dad';
+		if (Reflect.field(SONG, 'needsVoices') == null)
+			SONG.needsVoices = true;
 		songName = Paths.formatToSongPath(SONG.song);
+		// Legacy Psych (0.4-0.6) exposed the song's dialogue.json via PlayState.dialogueJson.
+		try
+		{
+			var dialoguePath:String = Paths.json(songName + '/dialogue');
+			if (NativeFileSystem.exists(dialoguePath))
+				dialogueJson = DialogueBoxPsych.parseDialogue(dialoguePath);
+		}
+		catch (e:Dynamic) {}
 		if (SONG.stage == null || SONG.stage.length < 1)
 			SONG.stage = StageData.vanillaSongStage(Paths.formatToSongPath(Song.loadedSongName));
 
@@ -1067,7 +1088,6 @@ static function set_loaded(value:Bool):Bool {
 				}
 			}
 			currentId = left < unspawnNotes.length ? left : unspawnNotes.length;
-			trace('next index is ${numberDelimit ? formatD(currentId) : Std.string(currentId)}');
 		}
 	}
 
@@ -1135,8 +1155,6 @@ static function set_loaded(value:Bool):Bool {
 			spr.y += newText.height + 2;
 		});
 		luaDebugGroup.add(newText);
-
-		trace(text);
 	}
 	#end
 
@@ -1344,6 +1362,8 @@ static function set_loaded(value:Bool):Bool {
 	var dialogueCount:Int = 0;
 
 	public var psychDialogue:DialogueBoxPsych;
+	// Psych 0.4-0.6 auto-loaded data/<song>/dialogue.json into this field for scripts.
+	public var dialogueJson:DialogueFile = null;
 
 	// You don't have to add a song, just saying. You can just do "startDialogue(DialogueBoxPsych.parseDialogue(Paths.json(songName + '/dialogue')))" and it should load dialogue.json
 	public function startDialogue(dialogueFile:DialogueFile, ?song:String = null):Void
@@ -2009,7 +2029,7 @@ static function set_loaded(value:Bool):Bool {
 		if (bfVocal) FlxG.sound.list.add(vocals);
 		if (opVocal) FlxG.sound.list.add(opponentVocals);
 
-		inst = new FlxSound(); trace('Alt inst: ${altInstrumentals ?? "None"}');
+		inst = new FlxSound();
 		try inst.loadEmbedded(Paths.inst(altInstrumentals ?? SONG.song)) catch (e:Dynamic) {}
 		FlxG.sound.list.add(inst);
 
@@ -2019,11 +2039,17 @@ static function set_loaded(value:Bool):Bool {
 		// IT'S FOR OUTSIDE EVENTS.JSON
 		try
 		{
-			var eventsChart:SwagSong = Song.getChart('events', songName);
-			if (eventsChart != null)
+			var eventsChart:SwagSong = Song.getChart('events', songName, true);
+			if (eventsChart != null && eventsChart.events != null)
 				for (event in eventsChart.events) // Event Notes
-					for (i in 0...event[1].length)
-						makeEvent(event, i);
+					if (event != null && Std.isOfType(event[1], Array))
+					{
+						if (event[1].length > 0 && !Std.isOfType(event[1][0], Array))
+							makeEvent(event, -1);
+						else
+							for (i in 0...event[1].length)
+								makeEvent(event, i);
+					}
 		} catch (e:Dynamic) {}
 
 		Note.chartArrowSkin = SONG.arrowSkin;
@@ -2046,6 +2072,7 @@ static function set_loaded(value:Bool):Bool {
 			var sustainNoteCnt:Int = 0;
 			var sustainTotalCnt:Int = 0;
 			var jackNoteCnt:Int = 0;
+			var jackNotes:Array<CastNote> = [];
 
 			var songNotes:Array<Dynamic> = [];
 			var noteColumn:Int;
@@ -2072,7 +2099,8 @@ static function set_loaded(value:Bool):Bool {
 			
 			for (section in sectionsData)
 			{
-				totalNoteCnt += section.sectionNotes.length;
+				if (section != null && section.sectionNotes != null)
+					totalNoteCnt += section.sectionNotes.length;
 			}
 			unspawnNotes.resize(totalNoteCnt);
 
@@ -2122,6 +2150,11 @@ static function set_loaded(value:Bool):Bool {
 			{
 				sectionNoteCnt = 0;
 				shownProgress = false;
+				if (section == null)
+				{
+					if (streamed) ++secIdx;
+					continue;
+				}
 				if (section.changeBPM != null && section.changeBPM && section.bpm != null && daBpm != section.bpm)
 					daBpm = section.bpm;
 
@@ -2147,6 +2180,7 @@ static function set_loaded(value:Bool):Bool {
 						songNotes = sectionNotesArr[arrIdx++];
 						chartNoteData = songNotes[1];
 					}
+					if (chartNoteData < 0) continue; // legacy event note, handled via events
 					noteColumn = Std.int(chartNoteData % totalColumns);
 					if (bothSides)
 					{
@@ -2207,7 +2241,7 @@ static function set_loaded(value:Bool):Bool {
 						{
 							var jackNote:CastNote = Reflect.copy(swagNote);
 							jackNote.strumTime = swagNote.strumTime + (15000 / daBpm) * (j + 1);
-							unspawnNotes.push(jackNote);
+							jackNotes.push(jackNote);
 							++jackNoteCnt;
 						}
 					}
@@ -2227,6 +2261,7 @@ static function set_loaded(value:Bool):Bool {
 									strumTime: swagNote.strumTime + curStepCrochet * susNote,
 									noteData: swagNote.noteData,
 									noteType: swagNote.noteType,
+									holdEndTime: swagNote.strumTime + swagNote.holdLength,
 									doOppStuff: swagNote.doOppStuff,
 								};
 								if (!Math.isNaN(swagNote.density)) sustainNote.density = swagNote.density;
@@ -2268,7 +2303,9 @@ static function set_loaded(value:Bool):Bool {
 
 			// Trim the spare capacity: any slot left null (or a failed note build)
 			// would make the sort below crash on ArraySort.sort.
-			unspawnNotes.resize(cnt + jackNoteCnt);
+			unspawnNotes.resize(cnt);
+			for (jackNote in jackNotes) unspawnNotes.push(jackNote);
+			jackNotes.resize(0);
 
 			Eseq.pln('Merging Notes...');
 			for (usn in unspawnSustainNotes)
@@ -2296,13 +2333,19 @@ static function set_loaded(value:Bool):Bool {
 			loadedSong = Song.chartPath;
 		} else {
 			spamNotes = [];
-			trace("Chart loading has been skipped since unspawnNotes is already in the memory!");
 		}
 
 		// IT'S FOR INSIDE EVENTS ON CHART JSON
-		for (event in SONG.events) //Event Notes
-			for (i in 0...event[1].length)
-				makeEvent(event, i);
+		if (SONG.events != null)
+			for (event in SONG.events) //Event Notes
+				if (event != null && Std.isOfType(event[1], Array))
+				{
+					if (event[1].length > 0 && !Std.isOfType(event[1][0], Array))
+						makeEvent(event, -1);
+					else
+						for (i in 0...event[1].length)
+							makeEvent(event, i);
+				}
 
 		generatedMusic = true;
 		Eseq.pln('Ready to PLAY!');
@@ -2371,11 +2414,31 @@ static function set_loaded(value:Bool):Bool {
 
 	function makeEvent(event:Array<Dynamic>, i:Int)
 	{
+		if (event == null || event[1] == null) return;
+		var subs:Dynamic = event[1];
+		var raw:Dynamic = null;
+		if (i < 0) raw = subs;
+		else if (Std.isOfType(subs, Array) && i >= 0 && i < subs.length) raw = subs[i];
+		if (raw == null) return;
+		if (!Std.isOfType(raw, Array)) raw = [raw, null, null];
+
+		var rawTime:Dynamic = event[0];
+		var strumTime:Float = 0;
+		if (rawTime != null)
+		{
+			strumTime = Std.parseFloat(Std.string(rawTime));
+			if (Math.isNaN(strumTime)) strumTime = 0;
+		}
+
+		var rawEvent:Dynamic = raw.length > 0 && raw[0] != null ? raw[0] : '';
+		var rawValue1:Dynamic = raw.length > 1 && raw[1] != null ? raw[1] : '';
+		var rawValue2:Dynamic = raw.length > 2 && raw[2] != null ? raw[2] : '';
+
 		var subEvent:EventNote = {
-			strumTime: event[0] + ClientPrefs.data.noteOffset,
-			event: event[1][i][0],
-			value1: event[1][i][1],
-			value2: event[1][i][2]
+			strumTime: strumTime + ClientPrefs.data.noteOffset,
+			event: Std.string(rawEvent),
+			value1: Std.string(rawValue1),
+			value2: Std.string(rawValue2)
 		};
 		eventNotes.push(subEvent);
 		eventPushed(subEvent);
@@ -2774,7 +2837,7 @@ static function set_loaded(value:Bool):Bool {
 			#if desktop
 			if (ffmpegMode) {
 				if (video.wentPreview == null) {
-					botplayTxt.text = botplaySineCnt % 2 == 0 ? "RENDERED" : "BY H-SLICE+JS";
+					botplayTxt.text = botplaySineCnt % 2 == 0 ? "RENDERED" : "BY K-SLICE";
 				} else {
 					botplayTxt.text = botplaySineCnt % 2 == 0 ? "Rendering was cancelled by: " : video.wentPreview;
 				}
@@ -2870,7 +2933,6 @@ static function set_loaded(value:Bool):Bool {
 		if (!ClientPrefs.data.noReset && controls.RESET && canReset && !inCutscene && startedCountdown && !endingSong)
 		{
 			health = 0;
-			trace("RESET = True");
 		}
 		if (!practiceMode) doDeathCheck();
 
@@ -2905,13 +2967,6 @@ static function set_loaded(value:Bool):Bool {
 		// bar at 50% forever because healthLerp stayed at its initial value of 1.
 		healthLerp = healthLerper();
 
-		#if debug
-		if (++dbgFrames % 60 == 0 && healthBar != null)
-			trace('DBG hp health=' + health + ' lerp=' + healthLerp + ' pct=' + healthBar.percent + ' enabled=' + healthBar.enabled
-				+ ' visible=' + healthBar.visible + ' alpha=' + healthBar.alpha + ' overHealth=' + overHealth
-				+ ' smoothBar=' + vsliceSmoothBar + ' smoothNess=' + vsliceSmoothNess
-				+ ' gain=' + healthGain + ' loss=' + healthLoss + ' hitHealth=' + hitHealth);
-		#end
 
 				// Shader Update Zone
 		if (shaderEnabled) {
@@ -3578,7 +3633,7 @@ dunceNote.rgbShader.enabled = false;
 		if (spawnNoteEvent) {
 			var noteArgs = _spawnNoteArgs;
 			noteArgs.resize(0);
-			noteArgs.push(currentId);
+			noteArgs.push(noteIndex(dunceNote));
 			noteArgs.push(dunceNote.noteData);
 			noteArgs.push(dunceNote.noteType);
 			noteArgs.push(dunceNote.isSustainNote);
@@ -3741,7 +3796,7 @@ dunceNote.rgbShader.enabled = false;
 								{
 									if (cpuControlled)
 										goodNoteHit(daNote);
-									else if (!daNote.ignoreNote && !endingSong && daNote.tooLate || !daNote.wasGoodHit) {
+									else if (!daNote.ignoreNote && !endingSong && !daNote.wasGoodHit) {
 										// trace(noteKillOffset, Conductor.stepCrochet);
 										noteMiss(daNote);
 									}
@@ -3761,11 +3816,11 @@ dunceNote.rgbShader.enabled = false;
 									daNote.visible = prevSus[availNoteData] != currSus[availNoteData] || Math.abs(iDist[availNoteData]) >= hideOverlapped;
 									if (daNote.visible) {
 										lDist[availNoteData] = dist[availNoteData];
-										if (ClientPrefs.data.noteShaders) {
+										if (ClientPrefs.data.noteShaders && daNote.rgbShader != null) {
 											daNote.rgbShader.enabled = true;
 											daNote.defaultRGB();
 										}
-									} else daNote.rgbShader.enabled = false;
+									} else if (daNote.rgbShader != null) daNote.rgbShader.enabled = false;
 
 									prevSus[availNoteData] = currSus[availNoteData];
 								}
@@ -3784,7 +3839,7 @@ dunceNote.rgbShader.enabled = false;
 											daNote.isSustainNote && !daNote.wasGoodHit && 
 										Conductor.songPosition - daNote.strumTime > Conductor.stepCrochet) noteMiss(daNote);
 									}
-								} else if (!daNote.hitByOpponent && !daNote.ignoreNote || daNote.isSustainNote)
+								} else if (!daNote.hitByOpponent && !daNote.ignoreNote)
 									opponentNoteHit(daNote);
 
 								if (daNote.isSustainNote && daNote.strum.sustainReduce) {
@@ -3892,11 +3947,6 @@ dunceNote.rgbShader.enabled = false;
 		}
 
 		healthUpdate(bfHitFrame + skipBf + bfHitSus, opHitFrame + skipOp + opHitSus);
-		#if debug
-		if (bfHitFrame + opHitFrame > 0)
-			trace('DBG hit bf=' + bfHitFrame + ' op=' + opHitFrame + ' health=' + health + ' gain=' + healthGain
-				+ ' loss=' + healthLoss + ' hitHealth=' + hitHealth + ' loseHealth=' + loseHealth);
-		#end
 	}
 	
 	inline function scriptCall(funcName:String, hsArgs:Dynamic) {
@@ -4283,6 +4333,9 @@ dunceNote.rgbShader.enabled = false;
 
 	public function triggerEvent(eventName:String, value1:String, value2:String, strumTime:Float)
 	{
+		if (eventName == null) eventName = '';
+		if (value1 == null) value1 = '';
+		if (value2 == null) value2 = '';
 		var flValue1:Null<Float> = Std.parseFloat(value1);
 		var flValue2:Null<Float> = Std.parseFloat(value2);
 		if (Math.isNaN(flValue1))
@@ -4767,7 +4820,8 @@ dunceNote.rgbShader.enabled = false;
 	public function endSong()
 	{
 		#if TOUCH_CONTROLS_ALLOWED
-		hitbox.visible = #if !android touchPad.visible = #end false;
+		if (hitbox != null) hitbox.visible = false;
+		if (touchPad != null) touchPad.visible = false;
 		#end
 
 		timeBar.visible = false;
@@ -4817,6 +4871,8 @@ dunceNote.rgbShader.enabled = false;
 			{
 				campaignScore += songScore;
 				campaignMisses += songMisses;
+				if (campaignSaveData == null)
+					campaignSaveData = FunkinTools.newTali();
 				campaignSaveData = FunkinTools.combineTallies(campaignSaveData, tempActiveTallises);
 
 				storyPlaylist.remove(storyPlaylist[0]);
@@ -4844,9 +4900,12 @@ dunceNote.rgbShader.enabled = false;
 
 					if (!practiceMode && !cpuControlled)
 					{
-						StoryMenuState.weekCompleted.set(WeekData.weeksList[storyWeek], true);
+						if (StoryMenuState.weekCompleted == null)
+							StoryMenuState.weekCompleted = new Map<String, Bool>();
+						var weekKey:String = (storyWeek >= 0 && storyWeek < WeekData.weeksList.length) ? WeekData.weeksList[storyWeek] : WeekData.getWeekFileName();
+						StoryMenuState.weekCompleted.set(weekKey, true);
 
-						var weekAccuracy = FlxMath.bound(campaignSaveData.accPoints / campaignSaveData.totalNotesHit, 0, 1);
+						var weekAccuracy = FlxMath.bound((campaignSaveData.totalNotesHit > 0 ? campaignSaveData.accPoints / campaignSaveData.totalNotesHit : 0), 0, 1);
 						Highscore.saveWeekScore(WeekData.getWeekFileName(), campaignScore, storyDifficulty, weekAccuracy, campaignMisses == 0);
 
 						FlxG.save.data.weekCompleted = StoryMenuState.weekCompleted;
@@ -4862,9 +4921,7 @@ dunceNote.rgbShader.enabled = false;
 				{
 					var difficulty:String = Difficulty.getFilePath();
 
-					trace('LOADING NEXT SONG');
 					var songLowercase:String = Paths.formatToSongPath(PlayState.storyPlaylist[0]);
-					trace(songLowercase + difficulty);
 
 					FlxTransitionableState.skipNextTransIn = true;
 					FlxTransitionableState.skipNextTransOut = true;
@@ -4913,7 +4970,6 @@ dunceNote.rgbShader.enabled = false;
 			}
 			else
 			{
-				trace('WENT BACK TO FREEPLAY??');
 				var wasFC = Highscore.getFCState(curSong, PlayState.storyDifficulty);
 				var prevScore = Highscore.getScore(curSong, PlayState.storyDifficulty);
 				var prevAcc = Highscore.getRating(curSong, PlayState.storyDifficulty);
@@ -4955,7 +5011,7 @@ dunceNote.rgbShader.enabled = false;
 	{
 		if (!ClientPrefs.data.vsliceResults || cpuControlled || practiceMode)
 		{
-			var resultingAccuracy = Math.min(1, scoreData.accPoints / scoreData.totalNotesHit);
+			var resultingAccuracy = Math.min(1, (scoreData.totalNotesHit > 0 ? scoreData.accPoints / scoreData.totalNotesHit : 0));
 			var fpRank = Scoring.calculateRankFromData(scoreData.score, resultingAccuracy, scoreData.missed == 0) ?? SHIT;
 			if (isNewHighscore && !isStoryMode)
 			{
@@ -5011,7 +5067,6 @@ dunceNote.rgbShader.enabled = false;
 			}
 			return;
 		}
-		trace('WENT TO RESULTS SCREEN!');
 
 		// If the opponent is GF, zoom in on the opponent.
 		// Else, if there is no GF, zoom in on BF.
@@ -5019,23 +5074,28 @@ dunceNote.rgbShader.enabled = false;
 		var targetDad:Bool = dad != null && dad.curCharacter == 'gf';
 		var targetBF:Bool = gf == null && !targetDad;
 
-		if (targetBF)
-		{
-			FlxG.camera.follow(boyfriend, null, 0.05);
-		}
-		else if (targetDad)
-		{
-			FlxG.camera.follow(dad, null, 0.05);
-		}
-		else
-		{
-			FlxG.camera.follow(gf, null, 0.05);
-		}
+		var followTarget:flixel.FlxObject = null;
+		if (targetBF && boyfriend != null)
+			followTarget = boyfriend;
+		else if (targetDad && dad != null)
+			followTarget = dad;
+		else if (gf != null)
+			followTarget = gf;
+		else if (boyfriend != null)
+			followTarget = boyfriend;
+		else if (dad != null)
+			followTarget = dad;
+
+		if (followTarget != null)
+			FlxG.camera.follow(followTarget, null, 0.05);
 
 		// TODO: Make target offset configurable.
 		// In the meantime, we have to replace the zoom animation with a fade out.
-		FlxG.camera.targetOffset.y -= 350;
-		FlxG.camera.targetOffset.x += 20;
+		if (FlxG.camera.targetOffset != null)
+		{
+			FlxG.camera.targetOffset.y -= 350;
+			FlxG.camera.targetOffset.x += 20;
+		}
 
 		// Replace zoom animation with a fade out for now.
 		FlxG.camera.fade(FlxColor.BLACK, 0.6);
@@ -5050,18 +5110,24 @@ dunceNote.rgbShader.enabled = false;
 		// Zoom in on Girlfriend (or BF if no GF)
 		new FlxTimer().start(0.8, function(_)
 		{
+			var animChar:Character = null;
+			var animName:String = 'cheer';
 			if (targetBF)
 			{
-				boyfriend.animation.play('hey');
+				animChar = boyfriend;
+				animName = 'hey';
 			}
 			else if (targetDad)
 			{
-				dad.animation.play('cheer');
+				animChar = dad;
 			}
 			else
 			{
-				gf.animation.play('cheer');
+				animChar = gf;
 			}
+
+			if (animChar != null && animChar.animation != null)
+				animChar.animation.play(animName);
 
 			// Zoom over to the Results screen.
 			// TODO: Re-enable this.
@@ -5082,10 +5148,11 @@ dunceNote.rgbShader.enabled = false;
 		persistentUpdate = false;
 
 		var modManifest = Mods.getPack();
-		var fpText = modManifest != null ? '${curSong} from ${modManifest.name}' : curSong;
+		var modName:Dynamic = modManifest != null ? Reflect.field(modManifest, 'name') : null;
+		var fpText = modName != null ? '${curSong} from $modName' : curSong;
 		// Mods.loadTopMod();
 
-		if (bfVocal) vocals.stop();
+		if (bfVocal && vocals != null) vocals.stop();
 		camHUD.alpha = 1;
 
 		var res:ResultState = new ResultState({
@@ -5349,9 +5416,6 @@ dunceNote.rgbShader.enabled = false;
 		}
 		else
 		{
-			#if debug
-			trace('DBG key ' + key + ' NO NOTE at ' + Conductor.songPosition + ' nearest=' + dbgNearestNote(key));
-			#end
 			if (ClientPrefs.data.ghostTapping){
 				callOnScripts('onGhostTap', [key]);
 			}else{
@@ -5430,8 +5494,12 @@ dunceNote.rgbShader.enabled = false;
 
 			if (enableHoldSplash) {
 				var splashIndex = key + (opponentChart ? 0 : 4);
-				var susplash = grpHoldSplashes.members[splashIndex];
-				if (susplash != null && !susplash.ending) susplash.showEndSplash();
+				if (splashIndex >= 0 && splashIndex < susplashMap.length)
+				{
+					var susplash = susplashMap[splashIndex];
+					if (susplash != null && susplash.holding && !susplash.ending)
+						susplash.showEndSplash();
+				}
 			}
 		}
 		callOnScripts('onKeyRelease', [key]);
@@ -5525,6 +5593,22 @@ dunceNote.rgbShader.enabled = false;
 			for (i in 0...releaseArray.length)
 				if (releaseArray[i] && strumsBlocked[i] != true)
 					keyReleased(i);
+
+		checkHoldSplashRelease();
+	}
+
+	function checkHoldSplashRelease():Void
+	{
+		if (!enableHoldSplash || cpuControlled || endingSong || paused || !startedCountdown) return;
+		for (lane in 0...4)
+		{
+			if (holdArray[lane]) continue;
+			var splashIndex = lane + (opponentChart ? 0 : 4);
+			if (splashIndex < 0 || splashIndex >= susplashMap.length) continue;
+			var susplash = susplashMap[splashIndex];
+			if (susplash != null && susplash.holding && !susplash.ending)
+				susplash.showEndSplash();
+		}
 	}
 
 	function noteMiss(daNote:Note):Void
@@ -5612,11 +5696,12 @@ dunceNote.rgbShader.enabled = false;
 			}
 			else
 			{
-				playerSide = opponentChart ? !note.mustPress : note.mustPress;
+				playerSide = (middleScroll && opponentChart) ? !note.mustPress : note.mustPress;
 			}
 			var index:Int = (playerSide ? 4 : 0) + direction;
-			if (enableHoldSplash && note.isSustainNote && susplashMap[index].holding) {
-				susplashMap[index].kill();
+			if (enableHoldSplash && index >= 0 && index < susplashMap.length && susplashMap[index] != null) {
+				var susplash = susplashMap[index];
+				if (susplash.holding || susplash.ending) susplash.kill();
 			}
 		}
 
@@ -5692,7 +5777,7 @@ dunceNote.rgbShader.enabled = false;
 					var preHS = _noteHitHScriptArgs;
 					preHS.resize(0);
 					preHS.push(note);
-					result = callOnHScript('goodNoteHitPre', preHS);
+					result = callOnHScript('opponentNoteHitPre', preHS);
 				}
 			} else {
 				result = null;
@@ -5783,10 +5868,11 @@ dunceNote.rgbShader.enabled = false;
 			result = null;
 		}
 
-		if (splashOpponent && !note.noteSplashData.disabled) {
-			if (enableHoldSplash && note.isSustainNote) spawnHoldSplash(note);
+		if (splashOpponent && !note.noteSplashData.disabled && (note.strum == null || (note.strum.visible && note.strum.alpha > 0))) {
+			if (shouldSpawnHoldSplash(note)) spawnHoldSplash(note);
 			if (enableSplash && !note.isSustainNote) spawnNoteSplashOnNote(note);
 		}
+
 	
 		++opHitFrame;
 		if (!note.isSustainNote) {			
@@ -5992,7 +6078,7 @@ dunceNote.rgbShader.enabled = false;
 		}
 
 		if (!note.noteSplashData.disabled) {
-			if (enableHoldSplash && note.isSustainNote) spawnHoldSplash(note);
+			if (shouldSpawnHoldSplash(note)) spawnHoldSplash(note);
 			if (enableSplash && !note.isSustainNote) spawnNoteSplashOnNote(note);
 		}
 
@@ -6076,20 +6162,33 @@ dunceNote.rgbShader.enabled = false;
 
 	public static var susplashMap:Vector<SustainSplash> = new Vector(8);
 
+	function shouldSpawnHoldSplash(note:Note):Bool
+	{
+		if (!enableHoldSplash || note == null || !note.isSustainNote) return false;
+		var splashMustPress = (middleScroll && opponentChart) ? !note.mustPress : note.mustPress;
+		var susplashIndex = (splashMustPress ? 4 : 0) + note.noteData;
+		if (susplashIndex < 0 || susplashIndex >= susplashMap.length) return false;
+		var susplash = susplashMap[susplashIndex];
+		if (susplash == null) return false;
+		return !susplash.holding || note.isSustainEnds;
+	}
+
 	public function spawnHoldSplash(note:Note) {
 		if (note == null || note.strum == null) return;
-		var splashMustPress = opponentChart ? !note.mustPress : note.mustPress;
+		var splashMustPress = (middleScroll && opponentChart) ? !note.mustPress : note.mustPress;
 		var susplashIndex = (splashMustPress ? 4 : 0) + note.noteData;
+		if (susplashIndex < 0 || susplashIndex >= susplashMap.length) return;
 		var susplash = susplashMap[susplashIndex];
+		if (susplash == null) return;
 		var isUsedSplash = susplash.holding;
 
 		if (!isUsedSplash || isUsedSplash && note.isSustainEnds) {
 			var holdSplashStrum = splashMustPress ? playerStrums.members[note.noteData] : opponentStrums.members[note.noteData];
-			if (note.strum != splashStrum) note.strum = holdSplashStrum;
+			if (holdSplashStrum != null && note.strum != holdSplashStrum) note.strum = holdSplashStrum;
 
 			susplash.setupSusSplash(note, playbackRate);
 			
-			if (!isUsedSplash) {
+			if (!isUsedSplash && grpHoldSplashes.members.indexOf(susplash) < 0) {
 				// trace("Index " + susplashIndex + " was added.");
 				grpHoldSplashes.add(susplash);
 			}
@@ -6106,7 +6205,7 @@ dunceNote.rgbShader.enabled = false;
 	{
 		if (!note.mustPress && !splashOpponent)
 			return;
-		var splashMustPress = opponentChart ? !note.mustPress : note.mustPress;
+		var splashMustPress = (middleScroll && opponentChart) ? !note.mustPress : note.mustPress;
 		splashNoteData = note.noteData + (splashMustPress ? 4 : 0);
 		if (splashMoment[splashNoteData] < splashCount)
 		{
@@ -6118,7 +6217,7 @@ dunceNote.rgbShader.enabled = false;
 			{
 				for (index => splash in splashUsing[splashNoteData])
 				{
-					if (splash.alive && frames < splash.animation.curAnim.curFrame)
+					if (splash.alive && splash.animation.curAnim != null && frames < splash.animation.curAnim.curFrame)
 					{
 						frames = splash.animation.curAnim.curFrame;
 						frameId = index;
@@ -6143,10 +6242,10 @@ dunceNote.rgbShader.enabled = false;
 		} else playerSplash.babyArrow = (splashNoteData < 4 ? opponentStrums.members[splashNoteData] : playerStrums.members[splashNoteData - 4]);
 		// trace(splashNoteData);
 		playerSplash.spawnSplashNote(note, splashNoteData);
-		if (splashNoteData >= 0) {
+		if (splashNoteData >= 0 && playerSplash.alive) {
 			splashUsing[splashNoteData].push(playerSplash);
+			grpNoteSplashes.add(playerSplash);
 		}
-		grpNoteSplashes.add(playerSplash);
 	}
 
 	override function destroy()
@@ -6177,12 +6276,16 @@ dunceNote.rgbShader.enabled = false;
 			}
 
 		hscriptArray = null;
-		// Keep unspawnNotes when only pausing/opening options — clear only on real exit
+		#end
+		// Keep unspawnNotes when only pausing/opening options - clear only on real exit
 		if (leavePlayState)
 		{
 			eventNotes.resize(0);
+			for (i in 0...susplashMap.length) susplashMap[i] = null;
 		}
-		#end
+		if (splashUsing != null)
+			for (arr in splashUsing)
+				if (arr != null) arr.resize(0);
 		stagesFunc(stage -> stage.destroy());
 
 		FlxG.stage.removeEventListener(KeyboardEvent.KEY_DOWN, onKeyPress);
@@ -6467,7 +6570,6 @@ dunceNote.rgbShader.enabled = false;
 		{
 			newScript = new HScript(null, file);
 			newScript.call('onCreate');
-			trace('initialized hscript interp successfully: $file');
 			hscriptArray.push(newScript);
 		}
 		catch (e:Dynamic)
@@ -6495,6 +6597,7 @@ dunceNote.rgbShader.enabled = false;
 			density: src.density,
 			noteType: src.noteType,
 			holdLength: src.holdLength,
+			holdEndTime: src.holdEndTime,
 			doOppStuff: src.doOppStuff
 		};
 	}

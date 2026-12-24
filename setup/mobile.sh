@@ -19,7 +19,7 @@ haxelib install openfl 9.4.1 --quiet --skip-dependencies
 haxelib install hxdiscord_rpc 1.3.0 --quiet --skip-dependencies
 haxelib install hxvlc 2.3.5 --quiet --skip-dependencies
 haxelib install extension-haptics 1.0.4 --quiet --skip-dependencies
-haxelib install extension-androidtools 1.9.0 --quiet --skip-dependencies
+haxelib install extension-androidtools 2.2.2 --quiet --skip-dependencies
 haxelib git linc_luajit https://github.com/Psych-Slice/linc_luajit-mobile.git --quiet
 #Extra Libraries
 haxelib git flixel-perspective https://github.com/Blossomical/flixel-perspective --quiet --skip-dependencies

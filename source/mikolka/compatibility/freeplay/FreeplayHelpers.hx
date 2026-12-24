@@ -140,7 +140,10 @@ class FreeplayHelpers {
 		Difficulty.loadFromWeek();
 	}
 	public static function getDifficultyName() {
-		return Difficulty.list[PlayState.storyDifficulty].toUpperCase();
+		var idx:Int = PlayState.storyDifficulty;
+		if (idx < 0 || idx >= Difficulty.list.length || Difficulty.list[idx] == null)
+			return Difficulty.getString();
+		return Difficulty.list[idx].toUpperCase();
 	}
 
 	public static function updateConductorSongTime(time:Float) {

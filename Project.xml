@@ -4,9 +4,9 @@ xmlns="http://lime.openfl.org/project/1.0.4"
 xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
 xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/xsd/project-1.0.4.xsd">
 	<!-- _________________________ Application Settings _________________________ -->
-	<app unless="PROFILE_BUILD || mobile" title="Friday Night Funkin': K-Slice" file="K-Slice" packageName="com.kolocuz.kslice" package="com.kolocuz.kslice" main="Main" version="0.1.1" company="Kolocuz" />
-	<app if="PROFILE_BUILD" title="K-Slice Engine Profiling build" file="K-Slice" packageName="com.kolocuz.testKslice" package="com.kolocuz.testKslice" main="Main" version="0.1.1"  company="Kolocuz" />
-	<app if="mobile" unless="PROFILE_BUILD" title="K-Slice Engine" file="K-Slice" packageName="com.kolocuz.kslice" package="com.kolocuz.kslice" main="Main" version="0.1.1"  company="Kolocuz" />
+	<app unless="PROFILE_BUILD || mobile" title="Friday Night Funkin': K-Slice" file="K-Slice" packageName="com.kolocuz.kslice" package="com.kolocuz.kslice" main="Main" version="0.1.2" company="Kolocuz" />
+	<app if="PROFILE_BUILD" title="K-Slice Engine Profiling build" file="K-Slice" packageName="com.kolocuz.testKslice" package="com.kolocuz.testKslice" main="Main" version="0.1.2"  company="Kolocuz" />
+	<app if="mobile" unless="PROFILE_BUILD" title="K-Slice Engine" file="K-Slice" packageName="com.kolocuz.kslice" package="com.kolocuz.kslice" main="Main" version="0.1.2"  company="Kolocuz" />
 
 	<!--Switch Export with Unique ApplicationID and Icon-->
 	<set name="APP_ID" value="0x0100f6c013bbc000" />
@@ -205,7 +205,7 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 	<haxelib name="flixel-addons" version="3.3.2"/>
 	<haxelib name="hxcpp" if="cpp"/>
 	<haxelib name="extension-haptics" if="mobile"/>
-	<haxelib name="extension-androidtools" if="android"/>
+	<haxelib name="extension-androidtools" version="2.2.2" if="android"/>
 	
 	<haxelib name="tjson" version="1.4.0"/>
 	<haxelib name="grig.audio" />

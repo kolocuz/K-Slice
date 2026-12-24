@@ -420,9 +420,13 @@ class DialogueBoxPsych extends FlxSpriteGroup
 		{
 			if (currentText >= dialogueList.dialogue.length) { curDialogue = null; break; }
 			curDialogue = dialogueList.dialogue[currentText];
-			currentText++;
 		}
 		while (curDialogue == null);
+		if (curDialogue == null)
+		{
+			skipDialogue();
+			return;
+		}
 
 		if (curDialogue.text == null || curDialogue.text.length < 1)
 			curDialogue.text = ' ';
@@ -511,6 +515,50 @@ class DialogueBoxPsych extends FlxSpriteGroup
 	inline public static function parseDialogue(path:String):DialogueFile
 	{
 		return cast(NativeFileSystem.exists(path)) ? Json.parse(NativeFileSystem.getContent(path)) : dummy();
+	}
+
+	// Legacy Psych 0.1-0.3 text dialogue format (data/<file>.txt):
+	// line 0: "charName:pos charName:pos ..."; following lines: "x:charIndex:anim:speed:boxType:text".
+	public static function parseLegacyText(raw:String):DialogueFile
+	{
+		var result:DialogueFile = {dialogue: [], style: null};
+		if (raw == null) return result;
+		var lines:Array<String> = [];
+		for (line in raw.split('\n'))
+		{
+			var t:String = line.trim();
+			if (t.length > 0) lines.push(t);
+		}
+		if (lines.length < 2) return result;
+
+		var charNames:Array<String> = [];
+		for (token in lines[0].split(' '))
+		{
+			var n:String = token.split(':')[0].trim();
+			if (n.length > 0) charNames.push(n);
+		}
+		if (charNames.length < 1) charNames.push('bf');
+
+		for (i in 1...lines.length)
+		{
+			var parts:Array<String> = lines[i].split(':');
+			if (parts.length < 6) continue;
+			var idx:Int = Std.parseInt(parts[1]);
+			if (Math.isNaN(idx) || idx < 0 || idx >= charNames.length) idx = 0;
+			var sp:Float = Std.parseFloat(parts[3]);
+			if (Math.isNaN(sp)) sp = 0.05;
+			var boxState:String = parts[4] != null && parts[4].length > 0 ? parts[4] : 'normal';
+			var text:String = parts.slice(5).join(':');
+			var anim:String = parts[2] != null && parts[2].length > 0 ? parts[2] : 'talk';
+			result.dialogue.push({
+				portrait: charNames[idx],
+				expression: anim,
+				text: text,
+				boxState: boxState,
+				speed: sp
+			});
+		}
+		return result;
 	}
 
 	inline public static function dummy():DialogueFile

@@ -10,9 +10,6 @@ import psychlua.HScript.HScriptInfos;
 #end
 import lime.ui.WindowAttributes;
 import debug.FPSBg;
-#if android
-import android.content.Context;
-#end
 import debug.FPSCounter;
 
 import mikolka.GameBorder;

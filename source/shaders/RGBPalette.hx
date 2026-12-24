@@ -69,10 +69,17 @@ class RGBShaderReference
 	private var _original:RGBPalette;
 	public function new(owner:FlxSprite, ref:RGBPalette)
 	{
+		reset(owner, ref);
+	}
+
+	public function reset(owner:FlxSprite, ref:RGBPalette):Void
+	{
 		parent = ref;
 		_owner = owner;
 		_original = ref;
-		owner.shader = ref.shader;
+		allowNew = true;
+		enabled = true;
+		_owner.shader = ref.shader;
 
 		@:bypassAccessor
 		{
