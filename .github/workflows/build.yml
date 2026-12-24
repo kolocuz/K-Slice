@@ -126,9 +126,6 @@ jobs:
           haxelib run lime config JAVA_HOME "$JAVA_HOME_17_X64"
           haxelib run lime config ANDROID_SETUP true
 
-          LIB_DIR=$(haxelib libpath extension-androidtools)
-          find "$LIB_DIR" -name "build.gradle" -exec grep -L "namespace" {} + | xargs -r sed -i 's/android {/android {\n    namespace "org.haxe.extension.androidtools"/' || true
-
           LIME_DIR=$(haxelib libpath lime)
           find "$LIME_DIR" -name "GameActivity.java" -exec grep -L "isChromeBook" {} + | xargs -r sed -i 's/public static boolean isChromebook()/public static boolean isChromeBook() { return isChromebook(); }\n    public static boolean isChromebook()/' || true
 

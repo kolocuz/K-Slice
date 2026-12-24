@@ -98,6 +98,7 @@ class StorageUtil
 	}
 
 	public static function checkUserStoragePermissions() {
+		if (AndroidVersion.SDK_INT >= AndroidVersionCode.TIRAMISU) { ClientPrefs.data.storageType = "INTERNAL"; return; }
 		var isAPI33 = AndroidVersion.SDK_INT >= AndroidVersionCode.TIRAMISU;
 		trace("Check perms...");
 		if(ClientPrefs.data.storageType == "INTERNAL") return;
@@ -159,8 +160,8 @@ class StorageUtil
 enum abstract StorageType(String) from String to String
 {
 	final forcedPath = '/storage/emulated/0/';
-	final packageNameLocal = 'com.hrek.hexex.hslice';
-	final fileLocal = 'H-Slice';
+	final packageNameLocal = 'com.kolocuz.kslice';
+	final fileLocal = 'K-Slice';
 
 	var INTERNAL = "INTERNAL";
 	var EXTERNAL = "EXTERNAL";
