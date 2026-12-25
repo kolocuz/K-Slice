@@ -577,13 +577,13 @@ static function set_loaded(value:Bool):Bool {
 		healthGain = ClientPrefs.getGameplaySetting('healthgain');
 		healthLoss = ClientPrefs.getGameplaySetting('healthloss');
 		instakillOnMiss = ClientPrefs.getGameplaySetting('instakill');
-		instacrashOnMiss = ClientPrefs.getGameplaySetting('instacrash');
+		instacrashOnMiss = false; // modifier removed (was 'instacrash')
 		practiceMode = ClientPrefs.getGameplaySetting('practice');
 		cpuControlled = ClientPrefs.getGameplaySetting('botplay') || ffmpegMode || !showNotes;
 		opponentChart = ClientPrefs.getGameplaySetting('opponentplay');
-		bothSides = ClientPrefs.getGameplaySetting('bothsides');
-		oneK = ClientPrefs.getGameplaySetting('onekey');
-		jackingtime = ClientPrefs.getGameplaySetting('jacks');
+		bothSides = false; // modifier removed (was 'bothsides')
+		oneK = false; // modifier removed (was 'onekey')
+		jackingtime = 0.0; // modifier removed (was 'jacks')
 
 		if (bothSides) {
 			opponentChart = false;
@@ -1455,7 +1455,7 @@ static function set_loaded(value:Bool):Bool {
 			generateStaticArrows(0);
 			generateStaticArrows(1);
 
-			if (ClientPrefs.getGameplaySetting('onekey', false))
+			if (oneK)
 			{
 				var targetLane:Int = 0;
 
@@ -1498,12 +1498,8 @@ static function set_loaded(value:Bool):Bool {
 				var lastStrum = strums.members[length - 1];
 				var laneWidth:Float = Note.swagWidth * (length - 1) + lastStrum.width;
 				for (i => strum in strums) {
-					strum.x += (Note.swagWidth * length - laneWidth + FlxG.width * (index + 0.5)) / 2;
-					
-					if (ClientPrefs.data.middleScroll && index == 1)
-					{
-						strum.x -= FlxG.width / 4;
-					}
+					if (!ClientPrefs.data.middleScroll)
+						strum.x += (Note.swagWidth * length - laneWidth + FlxG.width * (index + 0.5)) / 2;
 
 					switch (index) {
 						case 0:
@@ -2133,7 +2129,7 @@ static function set_loaded(value:Bool):Bool {
 			}
 
 			// Cache gameplay settings once per chart instead of per note
-			final onekeyEnabled:Bool = ClientPrefs.getGameplaySetting('onekey', false);
+			final onekeyEnabled:Bool = oneK;
 			final onekeyTarget:String = onekeyEnabled ? ClientPrefs.getGameplaySetting('onekeytarget', 'Left') : null;
 
 			var streamed:Bool = Song.hasStreamedNotes();
@@ -2471,7 +2467,7 @@ static function set_loaded(value:Bool):Bool {
 
 			var babyArrow:StrumNote = new StrumNote(strumLineX, strumLineY, i, player);
 			babyArrow.downScroll = downScroll;
-			skipArrowStartTween = skipArrowStartTween || chochet <= ClientPrefs.data.framerate * 1000;
+			skipArrowStartTween = skipArrowStartTween || chochet <= 1000 / ClientPrefs.data.framerate;
 			if (!isStoryMode && !skipArrowStartTween)
 			{
 				babyArrow.y -= 640 / (i+1);
@@ -2500,13 +2496,6 @@ static function set_loaded(value:Bool):Bool {
 				else opponentStrums.add(babyArrow);
 			}
 			else {
-				if (ClientPrefs.data.middleScroll)
-				{
-					if (i > 1)
-					{ // Up and Right
-						babyArrow.x += FlxG.width / 2;
-					}
-				}
 				if (!opponentChart || opponentChart && middleScroll) opponentStrums.add(babyArrow);
 				else playerStrums.add(babyArrow);
 			}
@@ -5342,7 +5331,7 @@ dunceNote.rgbShader.enabled = false;
 
 	private function keyPressed(key:Int)
 	{
-		if (ClientPrefs.getGameplaySetting('onekey', false))
+		if (oneK)
 		{
 			var targetLane:Int = 0;
 

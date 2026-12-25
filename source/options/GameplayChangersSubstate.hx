@@ -80,23 +80,9 @@ class GameplayChangersSubstate extends MusicBeatSubstate
 		optionsArray.push(option);
 
 		optionsArray.push(new GameplayOption('Instant kill on Miss', 'instakill', BOOL, false));
-		optionsArray.push(new GameplayOption('Instant crash on Miss', 'instacrash', BOOL, false));
 		optionsArray.push(new GameplayOption('Practice Mode', 'practice', BOOL, false));
 		optionsArray.push(new GameplayOption('Botplay', 'botplay', BOOL, false));
 		optionsArray.push(new GameplayOption('Play As Opponent', 'opponentplay', BOOL, false));
-		optionsArray.push(new GameplayOption('Play Both Sides', 'bothsides', BOOL, false));
-		optionsArray.push(new GameplayOption('One Key', 'onekey', BOOL, false));
-
-		var option:GameplayOption = new GameplayOption('Key Target:', 'onekeytarget', STRING, 'Left', ['Left', 'Down', 'Up', 'Right']);
-		optionsArray.push(option);
-
-		var option:GameplayOption = new GameplayOption('Jack Amount:', 'jacks', INT, 0);
-		option.scrollSpeed = 100;
-		option.minValue = 0;
-		option.maxValue = 100;
-		option.changeValue = 1;
-		option.displayFormat = '%v';
-		optionsArray.push(option);
 	}
 
 	public function getOptionByName(name:String)

@@ -192,14 +192,9 @@ import states.InitState;
 		'healthgain' => 1.0,
 		'healthloss' => 1.0,
 		'instakill' => false,
-		'instacrash' => false,
 		'practice' => false,
 		'botplay' => false,
-		'opponentplay' => false,
-		'bothsides' => false,
-		'onekey' => false,
-		'onekeytarget' => 'Left',
-		'jacks' => 0.0
+		'opponentplay' => false
 	];
 
 	public var comboOffset:Array<Int> = [0, 0, 0, 0, 0, 0];

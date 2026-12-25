@@ -47,11 +47,15 @@ class VideoSprite extends FlxSpriteGroup {
 		// initialize sprites
 		videoSprite = new FlxVideoSprite();
 		videoSprite.antialiasing = ClientPrefs.data.antialiasing;
+		videoSprite.visible = false;
 		add(videoSprite);
 		if(canSkip) this.canSkip = true;
 
 		// callbacks
 		if(!shouldLoop) videoSprite.bitmap.onEndReached.add(finishVideo);
+		#if hxvlc
+		videoSprite.bitmap.onEncounteredError.add(function(_) finishVideo());
+		#end
 		#if hxvlc
 		videoSprite.bitmap.onFormatSetup.add(function()
 		#else
@@ -68,6 +72,7 @@ class VideoSprite extends FlxSpriteGroup {
 			videoSprite.setGraphicSize(FlxG.initialWidth);
 			videoSprite.updateHitbox();
 			videoSprite.screenCenter();
+			videoSprite.visible = true;
 		});
 		// start video and adjust resolution to screen size
 		#if hxvlc

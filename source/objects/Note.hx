@@ -534,6 +534,10 @@ class Note extends FlxSprite
 		if (graphic == null)
 			return;
 
+		// Notes bypass FlxSprite.draw(), where clipRect is normally baked into _frame
+		// via checkClipRect(). Bake it here so sustain clipping actually takes effect.
+		checkClipRect();
+
 		if (dirty)
 			calcFrame(useFramePixels);
 
@@ -611,7 +615,10 @@ class Note extends FlxSprite
 			if (PlayState.isPixelStage) this._lastSustainPixelZoom = PlayState.daPixelZoom;
 		}
 
-		this.distance = -distance * multSpeed;
+		// Sustain tails must stay anchored to the receptor column. Zeroing distance
+		// here stops the horizontal drift (cos term) that otherwise pushes the bar
+		// off the strum as the head note scrolls.
+		this.distance = isSustainNote ? 0 : -distance * multSpeed;
 
 		angleDir = strum.direction + (strum.downScroll ? 180 : 0);
 		if (angleDir != lastAngleDir)
@@ -794,6 +801,11 @@ else
 		else if (sustainLength > 0)
 			holdEndTime = strumTime + sustainLength;
 
+		// Must reset BEFORE animation.play(): set_frame bakes the current clipRect
+		// into the fresh _frame, so a stale clip from a previous life would survive
+		// (shrinking the frame to EMPTY and hiding the note).
+		clipRect = null;
+
 		if (!isSustainNote){
 			animation.play(colArray[noteData % colArray.length] + 'Scroll', true);
 			offsetX = 0;
@@ -845,7 +857,6 @@ else
 		this._lastSustainCrochet = -1;
 		this._lastSustainScale = -1;
 		this._lastSustainPixelZoom = -1;
-		clipRect = null;
 		dirty = true;
 		calcFrame();
 		x += offsetX;
