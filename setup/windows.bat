@@ -10,22 +10,22 @@ haxelib git grig.audio https://github.com/kolocuz/grig.audio.git kslice --quiet 
 haxelib install tink_core 1.26.0 --quiet
 haxelib git flxanimate https://github.com/kolocuz/FlxAnimate.git --quiet --skip-dependencies
 haxelib git funkin.vis https://github.com/FunkinCrew/funkVis.git 22b1ce089dd924f15cdc4632397ef3504d464e90 --quiet --skip-dependencies
-haxelib git hxcpp https://github.com/Psych-Slice/hxcpp.git a6d5f5572dd4f6d8f636c62f5d1fb62045082fa1 --quiet --skip-dependencies
-haxelib install flixel-addons 3.3.2 --quiet --skip-dependencies
+haxelib git hxcpp https://github.com/kolocuz/hxcpp.git funkin --quiet --skip-dependencies
+haxelib git flixel-addons https://github.com/kolocuz/flixel-addons.git pslice-dev --quiet --skip-dependencies
 haxelib install flixel-tools 1.5.1 --quiet --skip-dependencies
 haxelib install hscript-iris 1.1.3 --quiet --skip-dependencies
 haxelib install tjson 1.4.0 --quiet --skip-dependencies
 :: Specific
-haxelib git lime https://github.com/HRK-EXEX/h-slice-lime-stable.git --quiet
+haxelib git lime https://github.com/kolocuz/h-slice-lime-stable.git main --quiet
 haxelib install openfl 9.4.1 --quiet --skip-dependencies
 haxelib install hxdiscord_rpc 1.3.0 --quiet --skip-dependencies
-haxelib install hxvlc 2.3.5 --quiet --skip-dependencies
+haxelib git hxvlc https://github.com/kolocuz/hxvlc.git pslice-dev --quiet --skip-dependencies
 haxelib git linc_luajit https://github.com/superpowers04/linc_luajit 1906c4a96f6bb6df66562b3f24c62f4c5bba14a7 --quiet --skip-dependencies
 :: Extra Libraries
-haxelib git flixel-perspective https://github.com/Blossomical/flixel-perspective --quiet --skip-dependencies
-haxelib git flixel3d https://github.com/CodenameCrew/flixel3d.git --quiet --skip-dependencies
+haxelib git flixel-perspective https://github.com/kolocuz/flixel-perspective.git --quiet --skip-dependencies
+haxelib git flixel3d https://github.com/kolocuz/flixel3d.git pslice-dev --quiet --skip-dependencies
 haxelib git nape-haxe4 https://github.com/HaxeFlixel/nape-haxe4.git master haxelib --quiet --skip-dependencies
 haxelib git haxeui-core https://github.com/haxeui/haxeui-core.git --quiet --skip-dependencies
-haxelib git haxeui-flixel https://github.com/haxeui/haxeui-flixel.git --quiet --skip-dependencies
+haxelib git haxeui-flixel https://github.com/kolocuz/haxeui-flixel.git pslice-dev --quiet --skip-dependencies
 echo Finished!
 pause

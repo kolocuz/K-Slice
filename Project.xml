@@ -203,7 +203,7 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 	<!-- _______________________________ Libraries ______________________________ -->
 
 	<haxelib name="flixel"/>
-	<haxelib name="flixel-addons" version="3.3.2"/>
+	<haxelib name="flixel-addons" version="4.0.2"/>
 	<haxelib name="hxcpp" if="cpp"/>
 	<haxelib name="extension-haptics" if="mobile"/>
 	<haxelib name="extension-androidtools" version="2.2.2" if="android"/>
@@ -351,7 +351,7 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 	<haxeflag name="--macro" value="include('flixel.addons.nape')" />
 	<haxeflag name="--macro" value="include('flixel.addons.plugin')" />
 	<haxeflag name="--macro" value="include('flixel.addons.text')" />
-	<haxeflag name="--macro" value="include('flixel.addons.tile')" />
+	<haxeflag name="--macro" value="include('flixel.addons.tile', true, ['flixel.addons.tile.FlxRayCastTilemap'])" />
 	<haxeflag name="--macro" value="include('flixel.addons.transition')" />
 	<haxeflag name="--macro" value="include('flixel.addons.ui')" />
 	<haxeflag name="--macro" value="include('flixel.addons.util')" />
