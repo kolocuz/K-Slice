@@ -49,12 +49,14 @@ jobs:
           haxelib git haxeui-flixel https://github.com/kolocuz/haxeui-flixel.git pslice-dev --skip-dependencies
 
       - name: Configure lime (Windows toolchain)
+        # Non-interactive: answer 'n' to the "visit download page?" prompt so the
+        # step never hangs waiting for stdin on a fresh runner.
         shell: pwsh
-        run: haxelib run lime setup windows
+        run: echo n | haxelib run lime setup windows
 
       - name: Build
         shell: pwsh
-        run: lime build windows
+        run: haxelib run lime build windows
 
       - name: Package release
         shell: pwsh
