@@ -260,15 +260,10 @@ class PlayState extends MusicBeatState
 
 	public final guitarHeroSustains:Bool = false;
 	public var instakillOnMiss:Bool = false;
-	public var instacrashOnMiss:Bool = false;
 	public var cpuControlled:Bool = false;
 	public var practiceMode:Bool = false;
 	public var pressMissDamage:Float = 0.05;
 	public static var opponentChart:Bool = false;
-	public static var bothSides:Bool = false;
-	var oneK:Bool = false;
-	var oneKeyLane:Int = 0;
-	public var jackingtime:Float = 0;
 
 	public var botplaySine:Float = 0;
 	public var botplaySineCnt:Int = 0;
@@ -577,19 +572,9 @@ static function set_loaded(value:Bool):Bool {
 		healthGain = ClientPrefs.getGameplaySetting('healthgain');
 		healthLoss = ClientPrefs.getGameplaySetting('healthloss');
 		instakillOnMiss = ClientPrefs.getGameplaySetting('instakill');
-		instacrashOnMiss = false; // modifier removed (was 'instacrash')
 		practiceMode = ClientPrefs.getGameplaySetting('practice');
 		cpuControlled = ClientPrefs.getGameplaySetting('botplay') || ffmpegMode || !showNotes;
 		opponentChart = ClientPrefs.getGameplaySetting('opponentplay');
-		bothSides = false; // modifier removed (was 'bothsides')
-		oneK = false; // modifier removed (was 'onekey')
-		jackingtime = 0.0; // modifier removed (was 'jacks')
-
-		if (bothSides) {
-			opponentChart = false;
-			ClientPrefs.data.middleScroll = true;
-			middleScroll = true;
-		}
 	}
 
 	/** Initialize cameras */
@@ -1454,44 +1439,6 @@ static function set_loaded(value:Bool):Bool {
 			canPause = true;
 			generateStaticArrows(0);
 			generateStaticArrows(1);
-
-			if (oneK)
-			{
-				var targetLane:Int = 0;
-
-				switch(ClientPrefs.getGameplaySetting('onekeytarget', 'Left'))
-				{
-					case 'Left':
-						targetLane = 0;
-
-					case 'Down':
-						targetLane = 1;
-
-					case 'Up':
-						targetLane = 2;
-
-					case 'Right':
-						targetLane = 3;
-				}
-
-				for (i in 0...playerStrums.length)
-				{
-					if (i != targetLane)
-					{
-						playerStrums.members[i].visible = false;
-						playerStrums.members[i].alpha = 0;
-					}
-				}
-
-				for (i in 0...opponentStrums.length)
-				{
-					if (i != targetLane)
-					{
-						opponentStrums.members[i].visible = false;
-						opponentStrums.members[i].alpha = 0;
-					}
-				}
-			}
 			
 			for (index => strums in [opponentStrums, playerStrums]) {
 				var length = strums.length;
@@ -1505,11 +1452,6 @@ static function set_loaded(value:Bool):Bool {
 						case 0:
 							setOnScripts('defaultOpponentStrumX' + i, strum.x);
 							setOnScripts('defaultOpponentStrumY' + i, strum.y);
-							if (bothSides)
-							{
-								strum.visible = false;
-								strum.alpha = 0;
-							}
 						case 1:
 							setOnScripts('defaultPlayerStrumX' + i, strum.x);
 							setOnScripts('defaultPlayerStrumY' + i, strum.y);
@@ -1771,7 +1713,7 @@ static function set_loaded(value:Bool):Bool {
 		}
 
 		if (!cpuControlled) {
-			if (!instakillOnMiss && !instacrashOnMiss) {
+			if (!instakillOnMiss) {
 				if (!practiceMode) {
 					tempScoreStr = Language.getPhrase(
 						'score_text',
@@ -1787,8 +1729,8 @@ static function set_loaded(value:Bool):Bool {
 				}
 			} else
 				tempScoreStr = Language.getPhrase(
-					instacrashOnMiss ? 'score_text_instacrash' : 'score_text_instakill',
-					'Score: {1} | Instant ${instacrashOnMiss ? "Crash" : "Kill"} Mode - Good Luck! | Rating: {2}',
+					'score_text_instakill',
+					'Score: {1} | Instant Kill Mode - Good Luck! | Rating: {2}',
 					[songScore, updateScoreStr]
 				);
 		} else {
@@ -2067,8 +2009,6 @@ static function set_loaded(value:Bool):Bool {
 			var shownProgress:Bool = false;
 			var sustainNoteCnt:Int = 0;
 			var sustainTotalCnt:Int = 0;
-			var jackNoteCnt:Int = 0;
-			var jackNotes:Array<CastNote> = [];
 
 			var songNotes:Array<Dynamic> = [];
 			var noteColumn:Int;
@@ -2129,9 +2069,6 @@ static function set_loaded(value:Bool):Bool {
 			}
 
 			// Cache gameplay settings once per chart instead of per note
-			final onekeyEnabled:Bool = oneK;
-			final onekeyTarget:String = onekeyEnabled ? ClientPrefs.getGameplaySetting('onekeytarget', 'Left') : null;
-
 			var streamed:Bool = Song.hasStreamedNotes();
 			// Charts built outside Song.loadFromJson (scripts, editor playtest) have no
 			// flat buffers yet: adopt their sectionNotes into the same fast path.
@@ -2178,27 +2115,6 @@ static function set_loaded(value:Bool):Bool {
 					}
 					if (chartNoteData < 0) continue; // legacy event note, handled via events
 					noteColumn = Std.int(chartNoteData % totalColumns);
-					if (bothSides)
-					{
-						noteColumn %= 4;
-					}
-					if (onekeyEnabled)
-					{
-						switch(onekeyTarget)
-						{
-							case 'Left':
-								noteColumn = 0;
-
-							case 'Down':
-								noteColumn = 1;
-
-							case 'Up':
-								noteColumn = 2;
-
-							case 'Right':
-								noteColumn = 3;
-						}
-					}
 					gottaHitNote = opponentChart
 					    ? (chartNoteData >= totalColumns)
 					    : (chartNoteData < totalColumns);
@@ -2206,7 +2122,7 @@ static function set_loaded(value:Bool):Bool {
 					swagNote = {
 						strumTime: streamed ? Song.streamStrumTimes.get(flatIdx - 1) : songNotes[0],
 						noteData: noteColumn,
-						doOppStuff: bothSides && !gottaHitNote
+						doOppStuff: false
 					};
 
 					if (streamed)
@@ -2224,23 +2140,12 @@ static function set_loaded(value:Bool):Bool {
 						}
 					}
 					
-					var typeDyn:Dynamic = streamed ? (flatTypeIdx > 0 ? Song.streamNoteTypes[flatTypeIdx - 1] : null) : songNotes[3];					swagNote.noteData |= (bothSides || gottaHitNote) ? 1<<8 : 0;
+					var typeDyn:Dynamic = streamed ? (flatTypeIdx > 0 ? Song.streamNoteTypes[flatTypeIdx - 1] : null) : songNotes[3];					swagNote.noteData |= gottaHitNote ? 1<<8 : 0;
 					swagNote.noteData |= (section.gfSection && (gfSide ? gottaHitNote : !gottaHitNote)) || typeDyn == 'GF Sing' || typeDyn == 4 ? 1<<11 : 0; // gfNote
 					swagNote.noteData |= (section.altAnim || (typeDyn == 'Alt Animation' || typeDyn == 1)) ? 1<<12 : 0; // altAnim
 					swagNote.noteData |= (typeDyn == 'No Animation' || typeDyn == 5) ? 1<<13 : 0; // noAnimation & noMissAnimaiton
 					
 					unspawnNotes[cnt] = swagNote;
-
-					if (jackingtime > 0)
-					{
-						for (j in 0...Std.int(jackingtime))
-						{
-							var jackNote:CastNote = Reflect.copy(swagNote);
-							jackNote.strumTime = swagNote.strumTime + (15000 / daBpm) * (j + 1);
-							jackNotes.push(jackNote);
-							++jackNoteCnt;
-						}
-					}
 
 					var susLen:Float = streamed ? Song.streamSustainLengths.get(flatIdx - 1) : songNotes[2];
 					if (susLen > 0.0)
@@ -2300,8 +2205,6 @@ static function set_loaded(value:Bool):Bool {
 			// Trim the spare capacity: any slot left null (or a failed note build)
 			// would make the sort below crash on ArraySort.sort.
 			unspawnNotes.resize(cnt);
-			for (jackNote in jackNotes) unspawnNotes.push(jackNote);
-			jackNotes.resize(0);
 
 			Eseq.pln('Merging Notes...');
 			for (usn in unspawnSustainNotes)
@@ -5331,28 +5234,6 @@ dunceNote.rgbShader.enabled = false;
 
 	private function keyPressed(key:Int)
 	{
-		if (oneK)
-		{
-			var targetLane:Int = 0;
-
-			switch(ClientPrefs.getGameplaySetting('onekeytarget', 'Left'))
-			{
-				case 'Left':
-					targetLane = 0;
-
-				case 'Down':
-					targetLane = 1;
-
-				case 'Up':
-					targetLane = 2;
-
-				case 'Right':
-					targetLane = 3;
-			}
-
-			if (key != targetLane)
-				return;
-		}
 		if (cpuControlled || paused || inCutscene || key < 0 || key >= playerStrums.length || !generatedMusic || endingSong || boyfriend.stunned)
 			return;
 
@@ -5615,11 +5496,6 @@ dunceNote.rgbShader.enabled = false;
 
 		var oppTrigger:Bool = opponentChart;
 
-		if (bothSides)
-		{
-			oppTrigger = daNote.doOppStuff;
-		}
-
 		noteMissCommon(daNote.noteData, daNote, oppTrigger);
 		stagesFunc(function(stage:BaseStage) stage.noteMiss(daNote));
 		result = callOnLuas('noteMiss', [
@@ -5672,21 +5548,8 @@ dunceNote.rgbShader.enabled = false;
 		        doDeathCheck(true);
 		}
 
-		// please don't send issue about this lmao. i added it for fun.
-		if (instacrashOnMiss) {
-			throw "You missed the NOTE! HAHAHA";
-		}
-
 		if (note != null) {
-			var playerSide:Bool;
-			if (bothSides)
-			{
-				playerSide = !oppTrigger;
-			}
-			else
-			{
-				playerSide = (middleScroll && opponentChart) ? !note.mustPress : note.mustPress;
-			}
+			var playerSide:Bool = (middleScroll && opponentChart) ? !note.mustPress : note.mustPress;
 			var index:Int = (playerSide ? 4 : 0) + direction;
 			if (enableHoldSplash && index >= 0 && index < susplashMap.length && susplashMap[index] != null) {
 				var susplash = susplashMap[index];
@@ -5882,11 +5745,6 @@ dunceNote.rgbShader.enabled = false;
 	{
 		var oppTrigger:Bool = opponentChart;
 
-		if (bothSides)
-		{
-			oppTrigger = note.doOppStuff;
-		}
-
 		if (note.wasGoodHit || cpuControlled && note.ignoreNote)
 			return;
 		
@@ -5991,10 +5849,6 @@ dunceNote.rgbShader.enabled = false;
 			if (!cpuControlled)
 			{
 				var strumGroup = oppTrigger ? opponentStrums : playerStrums;
-				if (bothSides)
-				{
-					strumGroup = playerStrums;
-				}
 				strumGroup.members[note.noteData].playAnim('confirm', true);
 			} else strumPlayAnim(oppTrigger, note.noteData, note.isSustainNote && !note.isSustainEnds);
 			
