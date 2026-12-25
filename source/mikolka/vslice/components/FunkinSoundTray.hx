@@ -1,6 +1,7 @@
 package mikolka.vslice.components;
 
 import mikolka.compatibility.VsliceOptions;
+import flixel.system.FlxAssets;
 import flixel.system.ui.FlxSoundTray;
 import openfl.display.Bitmap;
 import openfl.utils.Assets;
@@ -116,36 +117,37 @@ class FunkinSoundTray extends FlxSoundTray
    */
   override public function show(up:Bool = false):Void
   {
-    _timer = 1;
+    var volume:Float = FlxG.sound.muted ? 0 : FlxG.sound.volume;
+    var sound = up ? volumeUpSound : volumeDownSound;
+    showAnim(volume, sound);
+  }
+
+  /**
+   * Flixel's SoundFrontEnd now calls showIncrement/showDecrement (which call
+   * showAnim) instead of the deprecated show(). The base showAnim repositions
+   * _bars to the default tray layout and calls screenCenter()/updateSize(),
+   * which breaks this custom tray, so keep our own presentation here.
+   */
+  override public function showAnim(volume:Float, ?sound:FlxSoundAsset, duration:Float = 1.0, label:String = "VOLUME"):Void
+  {
+    _timer = duration;
     lerpYPos = 10;
     visible = true;
     active = true;
-    var globalVolume:Int = Math.round(FlxG.sound.volume * 10);
 
+    var globalVolume:Int = Math.round(volume * 10);
     if (FlxG.sound.muted)
-    {
       globalVolume = 0;
-    }
 
-    if (!silent)
+    if (!silent && sound != null)
     {
-      var sound = up ? volumeUpSound : volumeDownSound;
-
       if (globalVolume == 10) sound = volumeMaxSound;
-
-      if (sound != null) FlxG.sound.load(sound).play();
+      FlxG.sound.load(sound).play();
     }
 
     for (i in 0..._bars.length)
     {
-      if (i < globalVolume)
-      {
-        _bars[i].visible = true;
-      }
-      else
-      {
-        _bars[i].visible = false;
-      }
+      _bars[i].visible = i < globalVolume;
     }
   }
 }

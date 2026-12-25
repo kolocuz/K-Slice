@@ -203,7 +203,7 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 	<!-- _______________________________ Libraries ______________________________ -->
 
 	<haxelib name="flixel"/>
-	<haxelib name="flixel-addons" version="4.0.2"/>
+	<haxelib name="flixel-addons"/>
 	<haxelib name="hxcpp" if="cpp"/>
 	<haxelib name="extension-haptics" if="mobile"/>
 	<haxelib name="extension-androidtools" version="2.2.2" if="android"/>

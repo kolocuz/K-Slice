@@ -2383,10 +2383,10 @@ static function set_loaded(value:Bool):Bool {
 						alpha: targetAlpha,
 						angle: 0
 					},
-					chochet * (4-i),
+					chochet * (4-i) / 1000,
 					{
 						ease: FlxEase.circOut,
-						startDelay: (chochet * (i+1))
+						startDelay: (chochet * (i+1)) / 1000
 					}
 				);
 			}
