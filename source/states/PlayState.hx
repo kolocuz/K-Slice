@@ -389,13 +389,9 @@ class PlayState extends MusicBeatState
 	var hideOverlapped:Float = ClientPrefs.data.hideOverlapped;
 
 	// Note telemetry / adaptive render budget
-	var showNoteStats:Bool = ClientPrefs.data.showNoteStats;
-	var noteStatsTxt:FlxText;
 	var noteStatsTimer:Float = 0;
 	var chartNotesLoaded:Int = 0;
 	var chartNotesPassed:Int = 0;
-	var noteDrawCount:Int = 0;
-	var noteDrawSkipCount:Int = 0;
 	public var renderDrawLimit:Int = 0;
 	var frameTimeAvg:Float = 0;
 	var skipSpawnNote:Bool = ClientPrefs.data.skipSpawnNote;
@@ -939,14 +935,6 @@ static function set_loaded(value:Bool):Bool {
 
 		if (ClientPrefs.data.randomText && FlxG.random.bool(ClientPrefs.data.randomChance * 100) && !ffmpegMode)
 			botplayTxt.text = FlxG.random.getObject(freeBotplayTxt);
-
-		noteStatsTxt = new FlxText(10, 10, 420, "", 14);
-		noteStatsTxt.setFormat(Paths.font("vcr.ttf"), 14, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
-		noteStatsTxt.scrollFactor.set();
-		noteStatsTxt.borderSize = 1;
-		noteStatsTxt.antialiasing = ClientPrefs.data.antialiasing;
-		noteStatsTxt.visible = showNoteStats;
-		uiGroup.add(noteStatsTxt);
 
 		uiGroup.cameras = [camHUD];
 		notesGroup.cameras = [camHUD];
@@ -3307,8 +3295,6 @@ static function set_loaded(value:Bool):Bool {
 
 	var iDist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 var lDist:Array<Float> = [Math.NaN, Math.NaN, Math.NaN, Math.NaN, Math.NaN, Math.NaN, Math.NaN, Math.NaN];
-var lastSusTime:Array<Float> = [Math.NaN, Math.NaN, Math.NaN, Math.NaN, Math.NaN, Math.NaN, Math.NaN, Math.NaN];
-var lastSusEnd:Array<Bool> = [false, false, false, false, false, false, false, false];
 var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 
 	inline function resetDistArrays():Void
@@ -3316,8 +3302,6 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 		for (i in 0...8)
 		{
 			lDist[i] = Math.NaN;
-			lastSusTime[i] = Math.NaN;
-			lastSusEnd[i] = false;
 			dist[i] = 0;
 		}
 	}
@@ -3516,45 +3500,32 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 		
 		dist[availNoteData] = 0.45 * (Conductor.songPosition - dunceNote.strumTime) * songSpeed;
 
-		if (hideOverlapped > 0) {
-if (!dunceNote.isSustainNote) {
-iDist[availNoteData] = dist[availNoteData] - lDist[availNoteData];
-dunceNote.visible = Math.isNaN(lDist[availNoteData]) || Math.abs(iDist[availNoteData]) >= hideOverlapped;
-if (dunceNote.visible) lDist[availNoteData] = dist[availNoteData];
-} else {
-var normalStepPx:Float = 0.45 * Conductor.stepCrochet * songSpeed;
-var minSusGap:Float = Math.min(hideOverlapped, normalStepPx * 0.8);
-var deltaPx:Float = Math.abs(0.45 * (dunceNote.strumTime - lastSusTime[availNoteData]) * songSpeed);
+		if (hideOverlapped > 0 && !dunceNote.isSustainNote) {
+			iDist[availNoteData] = dist[availNoteData] - lDist[availNoteData];
+			dunceNote.visible = Math.isNaN(lDist[availNoteData]) || Math.abs(iDist[availNoteData]) >= hideOverlapped;
+			if (dunceNote.visible) lDist[availNoteData] = dist[availNoteData];
 
-if (dunceNote.isSustainEnds) {
-dunceNote.visible = !lastSusEnd[availNoteData] || Math.isNaN(lastSusTime[availNoteData]) || deltaPx >= minSusGap;
-} else {
-dunceNote.visible = Math.isNaN(lastSusTime[availNoteData]) || deltaPx >= minSusGap;
-}
+			if (dunceNote.visible) {
+				if (ClientPrefs.data.noteShaders && dunceNote.rgbShader != null) {
+					dunceNote.rgbShader.enabled = true;
+					dunceNote.defaultRGB();
+					if (dunceNote.hitCausesMiss) {
+						dunceNote.rgbShader.r = 0xFF101010;
+						dunceNote.rgbShader.g = 0xFFFF0000;
+						dunceNote.rgbShader.b = 0xFF990022;
+					}
+				}
+			} else if (dunceNote.rgbShader != null) {
+				dunceNote.rgbShader.enabled = false;
+			}
+		} else dunceNote.visible = true;
 
-if (dunceNote.visible) {
-lastSusTime[availNoteData] = dunceNote.strumTime;
-lastSusEnd[availNoteData] = dunceNote.isSustainEnds;
-}
-}
-
-if (dunceNote.visible) {
-if (ClientPrefs.data.noteShaders && dunceNote.rgbShader != null) {
-dunceNote.rgbShader.enabled = true;
-dunceNote.defaultRGB();
-if (dunceNote.hitCausesMiss) {
-dunceNote.rgbShader.r = 0xFF101010;
-dunceNote.rgbShader.g = 0xFFFF0000;
-dunceNote.rgbShader.b = 0xFF990022;
-}
-}
-} else if (dunceNote.rgbShader != null) {
-dunceNote.rgbShader.enabled = false;
-}
-} else dunceNote.visible = true;
-
-		// Visual-only overlap skip: never hide modded notes; hit logic is untouched either way.
+		// Visual-only overlap skip: never hide modded notes; sustains are never
+		// hidden or skipped so long tails don't collapse inside the receptor.
 		if (!dunceNote.isVisuallyStandard()) {
+			dunceNote.visible = true;
+			dunceNote.skipDraw = false;
+		} else if (dunceNote.isSustainNote) {
 			dunceNote.visible = true;
 			dunceNote.skipDraw = false;
 		} else {
@@ -3725,16 +3696,9 @@ dunceNote.rgbShader.enabled = false;
 		if (noteStatsTimer <= 0) {
 			noteStatsTimer = 0.25;
 			if (notes != null) {
-				noteDrawCount = notes.drawnInFrame;
-				noteDrawSkipCount = notes.skippedInFrame;
+				setOnScripts('chartNotesLoaded', chartNotesLoaded);
+				setOnScripts('chartNotesPassed', chartNotesPassed);
 			}
-			if (noteStatsTxt != null) {
-				noteStatsTxt.visible = showNoteStats;
-				if (showNoteStats)
-					noteStatsTxt.text = 'Notes: $noteDrawCount  Skip: $noteDrawSkipCount';
-			}
-			setOnScripts('chartNotesLoaded', chartNotesLoaded);
-			setOnScripts('chartNotesPassed', chartNotesPassed);
 		}
 	}
 
@@ -3810,7 +3774,7 @@ dunceNote.rgbShader.enabled = false;
 									daNote.skipDraw = false;
 								} else daNote.skipDraw = !daNote.visible;
 
-								if (daNote.visible) daNote.followStrumNote(songSpeed, dist[availNoteData]);
+								daNote.followStrumNote(songSpeed, dist[availNoteData]);
 								++shownCnt;
 							} else {
 								daNote.skipDraw = false;

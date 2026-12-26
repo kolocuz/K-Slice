@@ -155,45 +155,53 @@ class InitState extends MusicBeatState
 		if (ClientPrefs.data.checkForUpdates)
 		{
 			trace('checking for update');
-			var http = new haxe.Http("https://raw.githubusercontent.com/kolocuz/K-Slice/refs/heads/master/gitVersion.txt");
-
-			http.onData = data ->
+			try
 			{
-				updateVersion = data.split('\n')[0].trim();
-				var curVersion:String = MainMenuState.kSliceVersion.trim();
+				var http = new haxe.Http("https://raw.githubusercontent.com/kolocuz/K-Slice/refs/heads/master/gitVersion.txt");
+				http.cnxTimeout = 3;
 
-				trace('version online: $updateVersion, your version: $curVersion');
+				http.onData = data ->
+				{
+					updateVersion = data.split('\n')[0].trim();
+					var curVersion:String = MainMenuState.kSliceVersion.trim();
 
-				var oldVer = curVersion.split('.');
-				var newVer = updateVersion.split('.');
+					trace('version online: $updateVersion, your version: $curVersion');
 
-				var oInt = 0, nInt = 0;
+					var oldVer = curVersion.split('.');
+					var newVer = updateVersion.split('.');
 
-				mustUpdate = oldVer.length < newVer.length;
-				if (!mustUpdate) {
-					for (i in 0...newVer.length) {
-						oInt = Std.parseInt(oldVer[i]);
-						nInt = Std.parseInt(newVer[i]);
+					var oInt = 0, nInt = 0;
 
-						if (oInt < nInt) {
-							mustUpdate = true;
-							break;
+					mustUpdate = oldVer.length < newVer.length;
+					if (!mustUpdate) {
+						for (i in 0...newVer.length) {
+							oInt = Std.parseInt(oldVer[i]);
+							nInt = Std.parseInt(newVer[i]);
+
+							if (oInt < nInt) {
+								mustUpdate = true;
+								break;
+							}
 						}
+					}
+
+					if (mustUpdate)
+					{
+						trace("versions aren't matching!");
 					}
 				}
 
-				if (mustUpdate)
+				http.onError = function(error)
 				{
-					trace("versions aren't matching!");
+					trace('error: $error');
 				}
-			}
 
-			http.onError = function(error)
+				http.request();
+			}
+			catch (e:Dynamic)
 			{
-				trace('error: $error');
+				trace('update check failed: $e');
 			}
-
-			http.request();
 		}
 	}
 	#end

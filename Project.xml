@@ -5,9 +5,9 @@ xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
 xmlns:config="http://openfl.org"
 xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/xsd/project-1.0.4.xsd">
 	<!-- _________________________ Application Settings _________________________ -->
-	<app unless="PROFILE_BUILD || mobile" title="Friday Night Funkin': K-Slice" file="K-Slice" packageName="com.kolocuz.kslice" package="com.kolocuz.kslice" main="Main" version="0.2.0" company="Kolocuz" />
-	<app if="PROFILE_BUILD" title="K-Slice Engine Profiling build" file="K-Slice" packageName="com.kolocuz.testKslice" package="com.kolocuz.testKslice" main="Main" version="0.2.0"  company="Kolocuz" />
-	<app if="mobile" unless="PROFILE_BUILD" title="K-Slice Engine" file="K-Slice" packageName="com.kolocuz.kslice" package="com.kolocuz.kslice" main="Main" version="0.2.0"  company="Kolocuz" />
+	<app unless="PROFILE_BUILD || mobile" title="Friday Night Funkin': K-Slice" file="K-Slice" packageName="com.kolocuz.kslice" package="com.kolocuz.kslice" main="Main" version="0.2.1" company="Kolocuz" />
+	<app if="PROFILE_BUILD" title="K-Slice Engine Profiling build" file="K-Slice" packageName="com.kolocuz.testKslice" package="com.kolocuz.testKslice" main="Main" version="0.2.1"  company="Kolocuz" />
+	<app if="mobile" unless="PROFILE_BUILD" title="K-Slice Engine" file="K-Slice" packageName="com.kolocuz.kslice" package="com.kolocuz.kslice" main="Main" version="0.2.1"  company="Kolocuz" />
 
 	<!--Switch Export with Unique ApplicationID and Icon-->
 	<set name="APP_ID" value="0x0100f6c013bbc000" />
@@ -295,9 +295,21 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 		<architecture name="arm64" />
         <architecture exclude="armv7" />
 		<haxedef name="HXCPP_ARM64" />
+		<!-- Setting android.permission replaces Lime's default permission list, so keep the defaults too -->
+		<config:android permission="android.permission.INTERNET" />
+		<config:android permission="android.permission.ACCESS_NETWORK_STATE" />
+		<config:android permission="android.permission.VIBRATE" />
+		<config:android permission="android.permission.WAKE_LOCK" />
 		<config:android permission="android.permission.MANAGE_EXTERNAL_STORAGE" />
 		<config:android permission="android.permission.READ_EXTERNAL_STORAGE" />
 		<config:android permission="android.permission.WRITE_EXTERNAL_STORAGE" />
+		<config:android permission="android.permission.READ_MEDIA_IMAGES" />
+		<config:android permission="android.permission.READ_MEDIA_VIDEO" />
+		<config:android permission="android.permission.READ_MEDIA_AUDIO" />
+		<!-- Application attributes: cleartext http and legacy storage for mods -->
+		<config:android>
+			<application android:usesCleartextTraffic="true" android:requestLegacyExternalStorage="true" />
+		</config:android>
 	</section>
 	
 	

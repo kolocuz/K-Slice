@@ -58,7 +58,6 @@ import states.InitState;
 	public var spawnNoteEvent:Bool = true;
 	public var disableGC:Bool = false;
 	public var cacheAllowed:Bool = true;
-	public var showNoteStats:Bool = false;
 
 	// Graphic Settings
 	public var lowQuality:Bool = false;

@@ -202,12 +202,6 @@ class OptimizeSettingsSubState extends BaseOptionsMenu
 			BOOL);
 		addOption(option);
 
-		var option:Option = new Option('Show Note Stats',
-			'If checked, shows compact note/NPS statistics on the HUD.\nUpdated 4 times per second.',
-			'showNoteStats',
-			BOOL);
-		addOption(option);
-
         super();
     }
 
