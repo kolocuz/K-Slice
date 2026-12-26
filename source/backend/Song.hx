@@ -306,6 +306,9 @@ class Song
 		_rawCache.remove(path);
 		_preparseRunning.remove(path);
 		_preparseStarted.remove(path);
+		#if (desktop && sys && cpp && !mobile && CHART_CACHE_NATIVE)
+		ChartCache.invalidate(path);
+		#end
 	}
 
 	static function drainPreparseCache()
@@ -671,6 +674,10 @@ class Song
 		}
 		try
 		{
+			#if (desktop && sys && cpp && !mobile && CHART_CACHE_NATIVE)
+			var cachedSong:SwagSong = ChartCache.load(_lastPath, jsonInput);
+			if (cachedSong != null) return cachedSong;
+			#end
 			var song:SwagSong = ChartStreamParser.parse(_lastPath, jsonInput);
 			if (ChartStreamParser.hasCustomNotes)
 			{
@@ -679,6 +686,13 @@ class Song
 				SongJson.skipChart = false;
 				return getChart(jsonInput, folder);
 			}
+			#if (desktop && sys && cpp && !mobile && CHART_CACHE_NATIVE)
+			// Legacy charts are converted in place by convertStreamed(), so their streamed
+			// buffers are already normalized and cannot be replayed through parseJSON again.
+			if (ChartStreamParser.lastSkeleton != null && !ChartStreamParser.hasCustomNotes
+				&& song != null && song.format != 'psych_v1_convert')
+				ChartCache.save(_lastPath, ChartStreamParser.lastSkeleton, jsonInput);
+			#end
 			return song;
 		}
 		catch (e:Dynamic)

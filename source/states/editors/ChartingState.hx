@@ -50,6 +50,7 @@ enum abstract UndoAction(String)
 	var DELETE_NOTE = 'Delete Note';
 	var MOVE_NOTE = 'Move Note';
 	var SELECT_NOTE = 'Select Note';
+	var MODIFY_NOTE = 'Modify Notes';
 }
 
 enum abstract ChartingTheme(String)
@@ -181,6 +182,38 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 
 	var events:Array<EventMetaNote> = [];
 	var notes:Array<MetaNote> = [];
+	// Notes whose visual resources are currently loaded (visible window + moving notes).
+	var _visualNotes:Array<MetaNote> = [];
+	var _editorFontPath:String = null;
+	var _npsDirty:Bool = true;
+	var npsGraph:ChartNpsGraph;
+	var npsGraphLabel:FlxText;
+	#if sys
+	var chartSaver:ChartSaver;
+	var _pendingSaveData:String = null;
+	var _pendingSavePath:String = null;
+	#end
+	static var _cachedEditorFont:String = null;
+
+	/** Resolved editor font path, cached at ChartingState level. 'Default' (or unset) = engine default, null. */
+	public static function getEditorFontPath():String
+	{
+		if(_cachedEditorFont != null && _cachedEditorFont.length > 0) return _cachedEditorFont;
+		var chosen:String = ClientPrefs.data.chartEditorFont;
+		if(chosen == null || chosen == '' || chosen == 'Default') return null;
+		var path:String = Paths.font(chosen);
+		#if sys
+		var found:Bool = false;
+		try { found = sys.FileSystem.exists(path) || NativeFileSystem.exists(path); } catch(e:Dynamic) { found = false; }
+		if(!found) path = null;
+		#end
+		_cachedEditorFont = path;
+		return path;
+	}
+	static function resetEditorFontCache():Void
+	{
+		_cachedEditorFont = null;
+	}
 
 	var behindRenderedNotes:FlxTypedGroup<MetaNote> = new FlxTypedGroup<MetaNote>();
 	var curRenderedNotes:FlxTypedGroup<MetaNote> = new FlxTypedGroup<MetaNote>();
@@ -230,6 +263,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 	override function create()
 	{
 		if(Difficulty.list.length < 1) Difficulty.resetList();
+		resetEditorFontCache();
 		_keysPressedBuffer.resize(keysArray.length);
 
 		if(_shouldReset) Conductor.songPosition = 0;
@@ -250,6 +284,9 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 
 		chartEditorSave = new FlxSave();
 		chartEditorSave.bind('chart_editor_data', CoolUtil.getSavePath(),(raw,err) -> {});
+		#if sys
+		chartSaver = new ChartSaver();
+		#end
 
 		bg = new FlxSprite().loadGraphic(Paths.image('menuDesat'));
 		bg.antialiasing = ClientPrefs.data.antialiasing;
@@ -257,6 +294,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		bg.updateHitbox();
 		bg.screenCenter();
 		bg.scrollFactor.set();
+		bg.visible = ClientPrefs.data.charsAndBG;
 		add(bg);
 
 		if(chartEditorSave.data.autoSave != null) autoSaveCap = chartEditorSave.data.autoSave;
@@ -398,11 +436,12 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		infoBox.scrollFactor.set();
 		infoBox.cameras = [camUI];
 		infoText = new FlxText(15, 15, 230, '', 16);
+		infoText.font = getEditorFontPath();
 		infoText.scrollFactor.set();
 		infoBox.getTab('Information').menu.add(infoText);
 		add(infoBox);
 
-		mainBox = new PsychUIBox(mainBoxPosition.x, mainBoxPosition.y, 300, 280, ['Charting', 'Data', 'Events', 'Note', 'Section', 'Song','Metadata']);
+		mainBox = new PsychUIBox(mainBoxPosition.x, mainBoxPosition.y, 300, 470, ['Charting', 'Data', 'Events', 'Note', 'Section', 'Song','Metadata']);
 		mainBox.selectedName = 'Song';
 		mainBox.scrollFactor.set();
 		mainBox.cameras = [camUI];
@@ -432,12 +471,35 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		add(upperBox);
 
 		outputTxt = new FlxText(25, FlxG.height - 50, FlxG.width - 50, '', 20);
+		outputTxt.font = getEditorFontPath();
 		outputTxt.borderSize = 2;
 		outputTxt.borderStyle = OUTLINE_FAST;
 		outputTxt.scrollFactor.set();
 		outputTxt.cameras = [camUI];
 		outputTxt.alpha = 0;
 		add(outputTxt);
+
+		npsGraph = new ChartNpsGraph(FlxG.width - ChartNpsGraph.GRAPH_WIDTH - 15, FlxG.height - ChartNpsGraph.GRAPH_HEIGHT - 70);
+		npsGraph.cameras = [camUI];
+		npsGraph.onSeek = function(sec:Int)
+		{
+			if(PlayState.SONG == null || PlayState.SONG.notes == null || PlayState.SONG.notes.length == 0) return;
+			sec = Std.int(FlxMath.bound(sec, 0, PlayState.SONG.notes.length - 1));
+			curSec = sec;
+			if(FlxG.sound.music != null)
+			{
+				var t:Float = FlxMath.bound(cachedSectionTimes[sec] - Conductor.offset + 0.000001, 0, FlxG.sound.music.length - 1);
+				FlxG.sound.music.time = t;
+				Conductor.songPosition = FlxG.sound.music.time + Conductor.offset;
+			}
+			loadSection();
+		};
+		add(npsGraph);
+		npsGraphLabel = new FlxText(npsGraph.x, npsGraph.y - 18, ChartNpsGraph.GRAPH_WIDTH, 'NPS max: 0', 12);
+		npsGraphLabel.font = getEditorFontPath();
+		npsGraphLabel.scrollFactor.set();
+		npsGraphLabel.cameras = [camUI];
+		add(npsGraphLabel);
 
 		if(PlayState.SONG == null) //Atleast try to avoid crashes
 		{
@@ -503,7 +565,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 
 		var tipText:FlxText = new FlxText(FlxG.width - 210, FlxG.height - 30, 200, 'Press ${(controls.mobileC) ? 'F' : 'F1'} for Help', 20);
 		tipText.cameras = [camUI];
-		tipText.setFormat(null, 16, FlxColor.WHITE, RIGHT);
+		tipText.setFormat(getEditorFontPath(), 16, FlxColor.WHITE, RIGHT);
 		tipText.borderColor = FlxColor.BLACK;
 		tipText.scrollFactor.set();
 		tipText.borderSize = 1;
@@ -520,7 +582,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		add(tipBg);
 		
 		fullTipText = new FlxText(0, 0, FlxG.width - 200);
-		fullTipText.setFormat(Paths.font('vcr.ttf'), 24, FlxColor.WHITE, CENTER);
+		fullTipText.setFormat(getEditorFontPath(), 24, FlxColor.WHITE, CENTER);
 		fullTipText.cameras = [camUI];
 		fullTipText.scrollFactor.set();
 		fullTipText.visible = fullTipText.active = false;
@@ -614,6 +676,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 				gridColorsOther = [0xFF5F5F5F, 0xFF4A4A4A];
 		}
 
+		if(bg != null) bg.visible = ClientPrefs.data.charsAndBG;
 		if(theme != oldTheme || theme == CUSTOM)
 		{
 			if(gridBg != null)
@@ -721,6 +784,10 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 	var lastBeatHit:Float = 0;
 	override function update(elapsed:Float)
 	{
+		#if sys
+		updateChartSaver();
+		#end
+
 		if(!fileDialog.completed)
 		{
 			lastFocus = PsychUIInputText.focusOn;
@@ -1310,6 +1377,8 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			selectionBox.visible = true;
 			updateSelectionBox();
 		}
+		if(FlxG.mouse.justPressed && npsGraph != null && npsGraph.visible && npsGraph.handleClick(FlxG.mouse.x, FlxG.mouse.y))
+			ignoreClickForThisFrame = true;
 		if(FlxG.mouse.justPressed && (FlxG.mouse.overlaps(mainBox,camUI) || FlxG.mouse.overlaps(infoBox,camUI)))
 			ignoreClickForThisFrame = true;
 		#if TOUCH_CONTROLS_ALLOWED
@@ -1885,6 +1954,19 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		}
 		else noteSelectionSine = 0;
 
+		if(npsGraph != null)
+		{
+			if(_npsDirty)
+			{
+				_npsDirty = false;
+				npsGraph.curSec = curSec;
+				npsGraph.refresh(PlayState.SONG.notes, cachedSectionTimes, cachedSectionCrochets);
+				if(npsGraphLabel != null)
+					npsGraphLabel.text = 'NPS max: ${Math.round(npsGraph.maxValue * 10) / 10}';
+			}
+			else npsGraph.setCurrentSection(curSec);
+		}
+
 		outputTxt.alpha = outputAlpha;
 		outputTxt.visible = (outputAlpha > 0);
 		FlxG.camera.scroll.y = scrollY;
@@ -1911,7 +1993,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 					secNum++;
 				}
 				originalNotes.push(note);
-				var mov:MetaNote = createNote(note.songData, secNum);
+				var mov:MetaNote = createNote(note.songData, secNum, true);
 				movingNotes.add(mov);
 				movedNotes.push(mov);
 			}
@@ -1919,7 +2001,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			{
 				events.remove(cast (note, EventMetaNote));
 				originalEvents.push(cast (note, EventMetaNote));
-				var mov:EventMetaNote = createEvent(note.songData);
+				var mov:EventMetaNote = createEvent(note.songData, true);
 				movingNotes.add(mov);
 				movedEvents.push(mov);
 			}
@@ -1952,6 +2034,12 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		});
 		notes.sort(PlayState.sortByTime);
 		events.sort(PlayState.sortByTime);
+		for (note in movingNotes.members)
+		{
+			if(note == null) continue;
+			_visualNotes.remove(note);
+			if(note.visualsLoaded) note.releaseVisuals();
+		}
 		movingNotes.clear();
 		isMovingNotes = false;
 		softReloadNotes();
@@ -2333,7 +2421,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		loadSection();
 	}
 
-	function createNote(note:Dynamic, ?secNum:Null<Int> = null)
+	function createNote(note:Dynamic, ?secNum:Null<Int> = null, ?activate:Bool = false)
 	{
 		if(secNum == null) secNum = curSec;
 		var section = PlayState.SONG.notes[secNum];
@@ -2344,43 +2432,77 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 
 		var swagNote:MetaNote = new MetaNote(daStrumTime, daNoteData, note);
 		swagNote.mustPress = gottaHitNote;
+		swagNote.editorMustPress = gottaHitNote;
 		swagNote.setSustainLength(note[2], cachedSectionCrochets[secNum] / 4, curZoom);
 		swagNote.gfNote = (section.gfSection && gottaHitNote == section.mustHitSection);
+		swagNote.editorGfNote = swagNote.gfNote;
 		swagNote.noteType = note[3];
 		swagNote.scrollFactor.x = 0;
-		var txt:FlxText = swagNote.findNoteTypeText(swagNote.noteType != null ? noteTypes.indexOf(swagNote.noteType) : 0);
-		if(txt != null) txt.visible = showNoteTypeLabels;
-
-		swagNote.updateHitbox();
-		if(swagNote.width > swagNote.height)
-			swagNote.setGraphicSize(GRID_SIZE);
-		else
-			swagNote.setGraphicSize(0, GRID_SIZE);
-
-		swagNote.updateHitbox();
 		swagNote.active = false;
-		positionNoteXByData(swagNote);
-		positionNoteYOnTime(swagNote, secNum);
+		if(activate) activateNote(swagNote, secNum, true);
 		return swagNote;
 	}
 
-	function createEvent(event:Dynamic)
+	function createEvent(event:Dynamic, ?activate:Bool = false)
 	{
 		var daStrumTime:Float = event[0];
 		var swagEvent:EventMetaNote = new EventMetaNote(daStrumTime, event);
-		swagEvent.x = gridBg.x;
-		swagEvent.eventText.x = swagEvent.x - swagEvent.eventText.width - 10;
 		swagEvent.scrollFactor.x = 0;
 		swagEvent.active = false;
 
+		var secNum:Int = findNoteSection(daStrumTime);
+		if(activate) activateNote(swagEvent, secNum, true);
+		return swagEvent;
+	}
+
+	function findNoteSection(time:Float):Int
+	{
 		var secNum:Int = 0;
 		for (i in 1...cachedSectionTimes.length)
 		{
-			if(cachedSectionTimes[i] > daStrumTime) break;
+			if(cachedSectionTimes[i] > time) break;
 			secNum++;
 		}
-		positionNoteYOnTime(swagEvent, secNum);
-		return swagEvent;
+		return secNum;
+	}
+
+	/** Loads pooled visuals for a note that just entered the visible window. */
+	function activateNote(note:MetaNote, secNum:Int, isCurrent:Bool):Void
+	{
+		if(note == null) return;
+		if(secNum < 0) secNum = 0;
+		if(secNum >= cachedSectionTimes.length) secNum = cachedSectionTimes.length > 0 ? cachedSectionTimes.length - 1 : 0;
+		note.ensureVisuals();
+		if(note.isEvent)
+		{
+			note.x = gridBg.x;
+			var ev:EventMetaNote = cast note;
+			if(ev.eventText != null)
+			{
+				ev.eventText.x = ev.x - ev.eventText.width - 10;
+				ev.eventText.visible = isCurrent;
+			}
+		}
+		else
+		{
+			note.updateSustainToZoom(cachedSectionCrochets[secNum] / 4, curZoom);
+			var txt:FlxText = note.findNoteTypeText(note.noteType != null ? noteTypes.indexOf(note.noteType) : 0);
+			if(txt != null) txt.visible = showNoteTypeLabels && isCurrent;
+			positionNoteXByData(note);
+		}
+		positionNoteYOnTime(note, secNum);
+	}
+
+	/** Returns pooled visuals of notes that left the visible window. */
+	function releaseInactiveVisuals():Void
+	{
+		var activeNow:Array<MetaNote> = [];
+		for(n in curRenderedNotes.members) if(n != null) activeNow.push(n);
+		for(n in behindRenderedNotes.members) if(n != null) activeNow.push(n);
+		for(n in movingNotes.members) if(n != null) activeNow.push(n);
+		for(n in _visualNotes)
+			if(n != null && !activeNow.contains(n)) n.releaseVisuals();
+		_visualNotes = activeNow;
 	}
 
 	function _cacheSections()
@@ -2597,8 +2719,8 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			{
 				if(!firstNote) sectionFirstNoteID = num;
 				curRenderedNotes.add(note);
+				activateNote(note, curSec, true);
 				note.alpha = (note.strumTime >= Conductor.songPosition) ? 1 : 0.6;
-				if(note.hasSustain) note.updateSustainToZoom(cachedSectionCrochets[curSec] / 4, curZoom);
 			}
 		}
 
@@ -2626,8 +2748,9 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 				{
 					if(!firstEvent) sectionFirstEventID = num;
 					curRenderedNotes.add(event);
+					activateNote(event, curSec, true);
 					event.alpha = (event.strumTime >= Conductor.songPosition) ? 1 : 0.6;
-					event.eventText.visible = true;
+					if(event.eventText != null) event.eventText.visible = true;
 				}
 			}
 		}
@@ -2649,8 +2772,8 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 				for(note in notes.filter(otherSecFilter))
 				{
 					behindRenderedNotes.add(note);
+					activateNote(note, findNoteSection(note.strumTime), false);
 					note.alpha = 0.4;
-					if(note.hasSustain) note.updateSustainToZoom(cachedSectionCrochets[curSec] / 4, curZoom);
 				}
 
 				if(SHOW_EVENT_COLUMN)
@@ -2658,12 +2781,44 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 					for(event in events.filter(otherSecFilter))
 					{
 						behindRenderedNotes.add(event);
+						activateNote(event, findNoteSection(event.strumTime), false);
 						event.alpha = 0.4;
-						event.eventText.visible = false;
+						if(event.eventText != null) event.eventText.visible = false;
 					}
 				}
 			}
 		}
+		releaseInactiveVisuals();
+		markNpsDirty();
+	}
+
+	function markNpsDirty():Void
+	{
+		_npsDirty = true;
+		if(npsGraph != null) npsGraph.markDirty();
+	}
+
+	function getSectionRange(a:Int, b:Int):{a:Int, b:Int}
+	{
+		var total:Int = PlayState.SONG != null && PlayState.SONG.notes != null ? PlayState.SONG.notes.length : 0;
+		if(total <= 0) return {a: 0, b: -1};
+		a = Std.int(FlxMath.bound(a, 0, total - 1));
+		b = Std.int(FlxMath.bound(b, 0, total - 1));
+		if(a > b)
+		{
+			var tmp:Int = a;
+			a = b;
+			b = tmp;
+		}
+		return {a: a, b: b};
+	}
+
+	function timeInSectionRange(time:Float, a:Int, b:Int):Bool
+	{
+		if(cachedSectionTimes == null || cachedSectionTimes.length < 2) return false;
+		var start:Float = cachedSectionTimes[a];
+		var end:Float = (b + 1 < cachedSectionTimes.length) ? cachedSectionTimes[b + 1] : Math.POSITIVE_INFINITY;
+		return time >= start && time < end;
 	}
 
 	function getMinNoteTime(sec:Int)
@@ -2759,6 +2914,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 
 	var mouseSnapCheckBox:PsychUICheckBox;
 	var ignoreProgressCheckBox:PsychUICheckBox;
+	var showNpsGraphCheckBox:PsychUICheckBox;
 	var hitsoundPlayerStepper:PsychUINumericStepper;
 	var hitsoundOpponentStepper:PsychUINumericStepper;
 	var metronomeStepper:PsychUINumericStepper;
@@ -2790,7 +2946,15 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		ignoreProgressCheckBox = new PsychUICheckBox(objX + 150, objY, 'Ignore Progress Warnings', 100, function() chartEditorSave.data.ignoreProgressWarns = ignoreProgressCheckBox.checked);
 		ignoreProgressCheckBox.checked = chartEditorSave.data.ignoreProgressWarns;
 
-		objY += 50;
+		objY += 30;
+		showNpsGraphCheckBox = new PsychUICheckBox(objX, objY, 'Show NPS Graph', 100, function()
+		{
+			if(npsGraph != null) npsGraph.visible = showNpsGraphCheckBox.checked;
+			if(npsGraphLabel != null) npsGraphLabel.visible = showNpsGraphCheckBox.checked;
+		});
+		showNpsGraphCheckBox.checked = (npsGraph != null) ? npsGraph.visible : true;
+
+		objY += 25;
 		hitsoundPlayerStepper = new PsychUINumericStepper(objX, objY, 0.2, 0, 0, 1, 1);
 		hitsoundOpponentStepper = new PsychUINumericStepper(objX + 100, objY, 0.2, 0, 0, 1, 1);
 		metronomeStepper = new PsychUINumericStepper(objX + 200, objY, 0.2, 0, 0, 1, 1);
@@ -2811,6 +2975,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		tab_group.add(playbackSlider);
 		tab_group.add(mouseSnapCheckBox);
 		tab_group.add(ignoreProgressCheckBox);
+		tab_group.add(showNpsGraphCheckBox);
 
 		tab_group.add(new FlxText(hitsoundPlayerStepper.x, hitsoundPlayerStepper.y - 15, 100, 'Hitsound (Player):'));
 		tab_group.add(new FlxText(hitsoundOpponentStepper.x, hitsoundOpponentStepper.y - 15, 100, 'Hitsound (Opp.):'));
@@ -2890,9 +3055,9 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 				{
 					for (note in notes)
 					{
-						if(note == null) continue;
+						if(note == null || !note.visualsLoaded) continue;
 						note.reloadNote(note.texture);
-		
+	
 						if(note.width > note.height)
 							note.setGraphicSize(GRID_SIZE);
 						else
@@ -3320,18 +3485,29 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		});
 		var clearButton:PsychUIButton = new PsychUIButton(objX + 200, objY, 'Clear', function()
 		{
-			for (note in curRenderedNotes)
+			var removedNotes:Array<MetaNote> = [];
+			var removedEvents:Array<EventMetaNote> = [];
+			for (note in curRenderedNotes.members)
 			{
 				if(note == null) continue;
 
 				if(!note.isEvent && affectNotes.checked)
+				{
 					notes.remove(note);
+					removedNotes.push(note);
+				}
 				if(note.isEvent && affectEvents.checked)
-					events.remove(cast (note, EventMetaNote));
+				{
+					var ev:EventMetaNote = cast (note, EventMetaNote);
+					events.remove(ev);
+					removedEvents.push(ev);
+				}
 
 				selectedNotes.remove(note);
 			}
 			softReloadNotes(true);
+			if(removedNotes.length > 0 || removedEvents.length > 0)
+				addUndoAction(DELETE_NOTE, {notes: removedNotes, events: removedEvents});
 		});
 		clearButton.normalStyle.bgColor = FlxColor.RED;
 		clearButton.normalStyle.textColor = FlxColor.WHITE;
@@ -3358,17 +3534,22 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		var swapSectionButton:PsychUIButton = new PsychUIButton(objX, objY, 'Swap Section', function()
 		{
 			var maxData:Int = GRID_COLUMNS_PER_PLAYER * GRID_PLAYERS;
-			for (note in curRenderedNotes)
+			var changes:Array<Dynamic> = [];
+			for (note in curRenderedNotes.members)
 			{
 				if(note != null && !note.isEvent)
 				{
 					var data:Int = note.songData[1] + GRID_COLUMNS_PER_PLAYER;
 					if(data >= maxData) data -= maxData;
+					var change:Dynamic = {note: note, oldData: note.songData.copy(), newData: null};
 					note.changeNoteData(data);
 					positionNoteXByData(note);
+					change.newData = note.songData.copy();
+					changes.push(change);
 				}
 			}
 			softReloadNotes(true);
+			if(changes.length > 0) addUndoAction(MODIFY_NOTE, {changes: changes});
 		});
 		var duetSectionButton:PsychUIButton = new PsychUIButton(objX + 100, objY, 'Duet Section', function()
 		{
@@ -3412,17 +3593,59 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		});
 		var mirrorNotesButton:PsychUIButton = new PsychUIButton(objX + 200, objY, 'Mirror Notes', function()
 		{
-			var maxData:Int = GRID_COLUMNS_PER_PLAYER * GRID_PLAYERS;
-			for (note in curRenderedNotes)
+			var changes:Array<Dynamic> = [];
+			for (note in curRenderedNotes.members)
 			{
 				if(note == null || note.isEvent) continue;
 
 				var data:Int = Std.int(note.songData[1]);
-				note.changeNoteData((Math.floor(data / GRID_COLUMNS_PER_PLAYER) * GRID_COLUMNS_PER_PLAYER) + GRID_COLUMNS_PER_PLAYER - note.noteData - 1);
+				var newData:Int = (Math.floor(data / GRID_COLUMNS_PER_PLAYER) * GRID_COLUMNS_PER_PLAYER) + GRID_COLUMNS_PER_PLAYER - note.noteData - 1;
+				if(newData == data) continue;
+				var change:Dynamic = {note: note, oldData: note.songData.copy(), newData: null};
+				note.changeNoteData(newData);
 				positionNoteXByData(note);
+				change.newData = note.songData.copy();
+				changes.push(change);
 			}
 			softReloadNotes(true);
+			if(changes.length > 0) addUndoAction(MODIFY_NOTE, {changes: changes});
 		});
+
+		// Range A-B tools: undoable section operations over sectionNotes data.
+		objY += 40;
+		var rangeLabel:FlxText = new FlxText(objX, objY - 15, 200, 'Range A / B (sections):', 10);
+		rangeLabel.font = getEditorFontPath();
+		var rangeAStepper:PsychUINumericStepper = new PsychUINumericStepper(objX + 65, objY, 1, 0, 0, 9999, 0);
+		var rangeBStepper:PsychUINumericStepper = new PsychUINumericStepper(objX + 175, objY, 1, 0, 0, 9999, 0);
+
+		objY += 25;
+		var flipButton:PsychUIButton = new PsychUIButton(objX, objY, 'Flip Lanes', function()
+			sectionFlip(Std.int(rangeAStepper.value), Std.int(rangeBStepper.value)));
+		var clearLeftButton:PsychUIButton = new PsychUIButton(objX + 100, objY, 'Clear Left', function()
+			sectionClearSide(Std.int(rangeAStepper.value), Std.int(rangeBStepper.value), true));
+		var clearRightButton:PsychUIButton = new PsychUIButton(objX + 200, objY, 'Clear Right', function()
+			sectionClearSide(Std.int(rangeAStepper.value), Std.int(rangeBStepper.value), false));
+
+		objY += 25;
+		var randomizeButton:PsychUIButton = new PsychUIButton(objX, objY, 'Randomize', function()
+			sectionRandomize(Std.int(rangeAStepper.value), Std.int(rangeBStepper.value)));
+		var deleteRangeButton:PsychUIButton = new PsychUIButton(objX + 100, objY, 'Delete Range A-B', function()
+			sectionDeleteRange(Std.int(rangeAStepper.value), Std.int(rangeBStepper.value)), 145);
+
+		objY += 32;
+		var laneLabel:FlxText = new FlxText(objX, objY - 15, 120, 'Jack Lane (0-7):', 10);
+		laneLabel.font = getEditorFontPath();
+		var jacksLaneStepper:PsychUINumericStepper = new PsychUINumericStepper(objX, objY, 1, 0, 0, (GRID_COLUMNS_PER_PLAYER * GRID_PLAYERS) - 1, 0);
+
+		objY += 28;
+		var addJacksButton:PsychUIButton = new PsychUIButton(objX + 80, objY, 'Add Jacks', function()
+			sectionAddJacks(Std.int(rangeAStepper.value), Std.int(rangeBStepper.value), Std.int(jacksLaneStepper.value), false));
+		var addSpamButton:PsychUIButton = new PsychUIButton(objX + 180, objY, 'Add Spam', function()
+			sectionAddJacks(Std.int(rangeAStepper.value), Std.int(rangeBStepper.value), Std.int(jacksLaneStepper.value), true));
+
+		objY += 28;
+		var addStreamButton:PsychUIButton = new PsychUIButton(objX + 60, objY, 'Add Stream', function()
+			sectionAddJacks(Std.int(rangeAStepper.value), Std.int(rangeBStepper.value), Std.int(jacksLaneStepper.value), false, true), 130);
 
 		tab_group.add(mustHitCheckBox);
 		tab_group.add(gfSectionCheckBox);
@@ -3445,6 +3668,20 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		tab_group.add(swapSectionButton);
 		tab_group.add(duetSectionButton);
 		tab_group.add(mirrorNotesButton);
+
+		tab_group.add(rangeLabel);
+		tab_group.add(rangeAStepper);
+		tab_group.add(rangeBStepper);
+		tab_group.add(flipButton);
+		tab_group.add(clearLeftButton);
+		tab_group.add(clearRightButton);
+		tab_group.add(randomizeButton);
+		tab_group.add(deleteRangeButton);
+		tab_group.add(laneLabel);
+		tab_group.add(jacksLaneStepper);
+		tab_group.add(addJacksButton);
+		tab_group.add(addSpamButton);
+		tab_group.add(addStreamButton);
 	}
 
 	function reloadNotesDropdowns()
@@ -5119,14 +5356,21 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			var chartName:String = Paths.formatToSongPath(PlayState.SONG.song) + '.json';
 			StorageUtil.saveContent(chartName, chartData);
 			#elseif sys
-			File.saveContent(Song.chartPath, chartData);
-			// The file on disk changed: drop our cached raw copy, otherwise reloading
-			// the chart (or applying changes) would silently return the old version.
-			Song.invalidateChartCache(Song.chartPath);
-			Song.clearStreamedNotes();
-			PlayState.unspawnNotes.resize(0);
-			PlayState.loadedSong = '';
-			showOutput('Chart saved successfully to: ${Song.chartPath}');
+			if(chartSaver != null && chartSaver.saving)
+			{
+				showOutput('Saving in progress...', true);
+				return;
+			}
+			_pendingSaveData = chartData;
+			_pendingSavePath = Song.chartPath;
+			if(chartSaver != null && chartSaver.save(Song.chartPath, chartData))
+				showOutput('Saving... ${Song.chartPath}');
+			else
+			{
+				_pendingSaveData = null;
+				_pendingSavePath = null;
+				showOutput('Could not start save!', true);
+			}
 			#else
 			showOutput('Cannot override! Use "Save as" to save your chart',true);
 			#end
@@ -5155,6 +5399,54 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		}
 	}
 	
+	#if sys
+	function updateChartSaver():Void
+	{
+		if(chartSaver == null) return;
+		var result:Null<Bool> = chartSaver.poll();
+		if(result == null) return;
+		var path:String = _pendingSavePath != null ? _pendingSavePath : Song.chartPath;
+		var data:String = _pendingSaveData;
+		_pendingSaveData = null;
+		_pendingSavePath = null;
+		if(result)
+		{
+			onQuickSaveSuccess(path);
+			return;
+		}
+
+		var err:String = chartSaver.lastError;
+		if(data == null || path == null)
+		{
+			showOutput('Error on saving chart!' + (err != '' ? ' ($err)' : ''), true);
+			return;
+		}
+		// Fallback to synchronous save on the main thread.
+		try
+		{
+			File.saveContent(path, data);
+			showOutput('Background save failed' + (err != '' ? ' ($err)' : '') + ', saved synchronously.', true);
+			onQuickSaveSuccess(path);
+		}
+		catch(e:Dynamic)
+		{
+			showOutput('Error on saving chart! ($err)', true);
+		}
+	}
+
+	function onQuickSaveSuccess(path:String):Void
+	{
+		if(path == null) return;
+		// The file on disk changed: drop our cached raw copy, otherwise reloading
+		// the chart (or applying changes) would silently return the old version.
+		Song.invalidateChartCache(path);
+		Song.clearStreamedNotes();
+		PlayState.unspawnNotes.resize(0);
+		PlayState.loadedSong = '';
+		showOutput('Chart saved successfully to: $path');
+	}
+	#end
+
 	inline function getCurChartSection()
 	{
 		return PlayState.SONG.notes != null ? PlayState.SONG.notes[curSec] : null;
@@ -5398,6 +5690,18 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 			text.destroy();
 
 		MetaNote.noteTypeTexts = [];
+		for(s in MetaNote.sustainSpritePool) if(s != null) s.destroy();
+		MetaNote.sustainSpritePool = [];
+		for(t in MetaNote.eventTextPool) if(t != null) t.destroy();
+		MetaNote.eventTextPool = [];
+		_visualNotes = [];
+		npsGraph = null;
+		npsGraphLabel = null;
+		#if sys
+		chartSaver = null;
+		_pendingSaveData = null;
+		_pendingSavePath = null;
+		#end
 		fileDialog.destroy();
 		super.destroy();
 	}
@@ -5483,6 +5787,216 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 	}
 	#end
 
+	// Section editing tools (range A-B over sections, all undoable)
+	function applyNoteSnapshot(note:MetaNote, data:Array<Dynamic>):Void
+	{
+		if(note == null || data == null) return;
+		note.setStrumTime(data[0]);
+		note.changeNoteData(Std.int(data[1]));
+		note.songData[3] = note.noteType = data[3];
+		var sec:Int = findNoteSection(note.strumTime);
+		var crochet:Float = (cachedSectionCrochets != null && sec < cachedSectionCrochets.length) ? cachedSectionCrochets[sec] : 500;
+		note.setSustainLength(data[2], crochet / 4, curZoom);
+	}
+
+	function applySectionModify(changes:Array<Dynamic>, useNew:Bool):Void
+	{
+		if(changes == null) return;
+		for(change in changes)
+		{
+			if(change == null || change.note == null) continue;
+			applyNoteSnapshot(change.note, useNew ? change.newData : change.oldData);
+		}
+		notes.sort(PlayState.sortByTime);
+		softReloadNotes();
+		onSelectNote();
+		markNpsDirty();
+	}
+
+	function sectionFlip(a:Int, b:Int):Void
+	{
+		var r = getSectionRange(a, b);
+		var keyCount:Int = GRID_COLUMNS_PER_PLAYER;
+		var changes:Array<Dynamic> = [];
+		for(note in notes)
+		{
+			if(note == null || note.isEvent) continue;
+			if(!timeInSectionRange(note.strumTime, r.a, r.b)) continue;
+			var data:Int = Std.int(note.songData[1]);
+			var side:Int = Std.int(data / keyCount);
+			var lane:Int = data % keyCount;
+			var newLane:Int = (keyCount - 1) - lane;
+			// Lanes are normalized (0..keyCount-1 = player side, keyCount.. = opponent side);
+			// mirror within the note's own side so ownership stays correct for any mustHitSection value.
+			var newData:Int = side * keyCount + newLane;
+			if(newData == data) continue;
+			var change:Dynamic = {note: note, oldData: note.songData.copy(), newData: null};
+			note.changeNoteData(newData);
+			change.newData = note.songData.copy();
+			changes.push(change);
+		}
+		if(changes.length < 1)
+		{
+			showOutput('No notes to flip in range ${r.a}-${r.b}');
+			return;
+		}
+		softReloadNotes();
+		addUndoAction(MODIFY_NOTE, {changes: changes});
+		showOutput('Flipped ${changes.length} notes in sections ${r.a}-${r.b}');
+	}
+
+	function sectionClearSide(a:Int, b:Int, leftSide:Bool):Void
+	{
+		var r = getSectionRange(a, b);
+		var keyCount:Int = GRID_COLUMNS_PER_PLAYER;
+		var removed:Array<MetaNote> = [];
+		for(note in notes)
+		{
+			if(note == null || note.isEvent) continue;
+			if(!timeInSectionRange(note.strumTime, r.a, r.b)) continue;
+			var data:Int = Std.int(note.songData[1]);
+			var isLeft:Bool = data < keyCount;
+			if(isLeft == leftSide) removed.push(note);
+		}
+		if(removed.length < 1)
+		{
+			showOutput('No notes to clear in range ${r.a}-${r.b}');
+			return;
+		}
+		for(note in removed)
+		{
+			notes.remove(note);
+			selectedNotes.remove(note);
+		}
+		softReloadNotes();
+		addUndoAction(DELETE_NOTE, {notes: removed});
+		showOutput('Cleared ${leftSide ? 'left' : 'right'} side: ${removed.length} notes');
+	}
+
+	function sectionRandomize(a:Int, b:Int):Void
+	{
+		var r = getSectionRange(a, b);
+		var keyCount:Int = GRID_COLUMNS_PER_PLAYER;
+		var changes:Array<Dynamic> = [];
+		for(note in notes)
+		{
+			if(note == null || note.isEvent) continue;
+			if(!timeInSectionRange(note.strumTime, r.a, r.b)) continue;
+			var data:Int = Std.int(note.songData[1]);
+			var side:Int = Std.int(data / keyCount);
+			var newData:Int = side * keyCount + FlxG.random.int(0, keyCount - 1);
+			// Sustain length lives in songData[2] and is kept untouched (tail stays attached).
+			var change:Dynamic = {note: note, oldData: note.songData.copy(), newData: null};
+			if(newData != data) note.changeNoteData(newData);
+			change.newData = note.songData.copy();
+			changes.push(change);
+		}
+		if(changes.length < 1)
+		{
+			showOutput('No notes to randomize in range ${r.a}-${r.b}');
+			return;
+		}
+		softReloadNotes();
+		addUndoAction(MODIFY_NOTE, {changes: changes});
+		showOutput('Randomized ${changes.length} notes in sections ${r.a}-${r.b}');
+	}
+
+	function sectionAddJacks(a:Int, b:Int, lane:Int, spam:Bool, stream:Bool = false):Void
+	{
+		var r = getSectionRange(a, b);
+		var keyCount:Int = GRID_COLUMNS_PER_PLAYER;
+		var totalKeys:Int = keyCount * GRID_PLAYERS;
+		lane = Std.int(FlxMath.bound(lane, 0, totalKeys - 1));
+
+		// Duplicate map: lane|time(0.1ms) so huge charts stay O(n).
+		var existing:Map<String, Bool> = new Map();
+		for(note in notes)
+		{
+			if(note == null || note.isEvent) continue;
+			existing[Std.int(note.songData[1]) + '|' + Math.round(note.strumTime * 10)] = true;
+		}
+
+		var added:Array<MetaNote> = [];
+		var streamIdx:Int = 0;
+		for(sec in r.a...r.b + 1)
+		{
+			if(sec < 0 || sec >= PlayState.SONG.notes.length) break;
+			var start:Float = cachedSectionTimes[sec];
+			var end:Float = (sec + 1 < cachedSectionTimes.length) ? cachedSectionTimes[sec + 1] : start + cachedSectionCrochets[sec] * 4;
+			var step:Float = cachedSectionCrochets[sec] * 4 / curQuant;
+			if(step <= 0.0001) step = Conductor.stepCrochet > 0 ? Conductor.stepCrochet : 50;
+			var t:Float = start;
+			while(t < end - 0.0001)
+			{
+				if(stream)
+				{
+					var curLane:Int = (lane + streamIdx) % totalKeys;
+					streamIdx++;
+					var key:String = curLane + '|' + Math.round(t * 10);
+					if(!existing.exists(key))
+					{
+						existing.set(key, true);
+						var secIdx:Int = findNoteSection(t);
+						var songData:Array<Dynamic> = [t, curLane, 0, null];
+						var newNote:MetaNote = createNote(songData, secIdx);
+						notes.push(newNote);
+						added.push(newNote);
+					}
+				}
+				else
+				{
+					var firstLane:Int = spam ? 0 : lane;
+					var lastLane:Int = spam ? totalKeys - 1 : lane;
+					for(l in firstLane...lastLane + 1)
+					{
+						var key:String = l + '|' + Math.round(t * 10);
+						if(existing.exists(key)) continue;
+						existing.set(key, true);
+						var secIdx:Int = findNoteSection(t);
+						var songData:Array<Dynamic> = [t, l, 0, null];
+						var newNote:MetaNote = createNote(songData, secIdx);
+						notes.push(newNote);
+						added.push(newNote);
+					}
+				}
+				t += step;
+			}
+		}
+		if(added.length < 1)
+		{
+			showOutput('No notes added in range ${r.a}-${r.b}');
+			return;
+		}
+		notes.sort(PlayState.sortByTime);
+		softReloadNotes();
+		addUndoAction(ADD_NOTE, {notes: added});
+		showOutput('Added ${added.length} ${spam ? 'spam' : (stream ? 'stream' : 'jack')} notes in sections ${r.a}-${r.b}');
+	}
+
+	function sectionDeleteRange(a:Int, b:Int):Void
+	{
+		var r = getSectionRange(a, b);
+		var removed:Array<MetaNote> = [];
+		for(note in notes)
+		{
+			if(note == null || note.isEvent) continue;
+			if(timeInSectionRange(note.strumTime, r.a, r.b)) removed.push(note);
+		}
+		if(removed.length < 1)
+		{
+			showOutput('No notes to delete in range ${r.a}-${r.b}');
+			return;
+		}
+		for(note in removed)
+		{
+			notes.remove(note);
+			selectedNotes.remove(note);
+		}
+		softReloadNotes();
+		addUndoAction(DELETE_NOTE, {notes: removed});
+		showOutput('Deleted ${removed.length} notes in sections ${r.a}-${r.b}');
+	}
+
 	// Undo/Redo stuff
 	var undoActions:Array<UndoStruct> = [];
 	var currentUndo:Int = 0;
@@ -5547,6 +6061,9 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 				selectedNotes = action.data.old;
 				if(lockedEvents) selectedNotes = selectedNotes.filter((note:MetaNote) -> !note.isEvent);
 				onSelectNote();
+
+			case MODIFY_NOTE:
+				applySectionModify(action.data.changes, false);
 		}
 		showOutput('Undo #${currentUndo+1}: ${action.action}');
 		FlxG.sound.play(Paths.sound('scrollMenu'), 0.4);
@@ -5580,6 +6097,9 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 				selectedNotes = action.data.current;
 				if(lockedEvents) selectedNotes = selectedNotes.filter((note:MetaNote) -> !note.isEvent);
 				onSelectNote();
+
+			case MODIFY_NOTE:
+				applySectionModify(action.data.changes, true);
 		}
 		showOutput('Redo #${currentUndo+1}: ${action.action}');
 		FlxG.sound.play(Paths.sound('scrollMenu'), 0.4);
@@ -5662,6 +6182,18 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 	{
 		for (act in undoActions)
 		{
+			if(act == null || act.data == null) continue;
+			if(act.action == MODIFY_NOTE)
+			{
+				var changes:Array<Dynamic> = act.data.changes;
+				if(changes != null)
+				{
+					for(change in changes)
+						if(change != null && change.note == oldNote)
+							change.note = newNote;
+				}
+				continue;
+			}
 			for (field in Reflect.fields(act.data))
 			{
 				var fld:Array<MetaNote> = cast Reflect.field(act.data, field);

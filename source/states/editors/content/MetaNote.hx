@@ -7,11 +7,20 @@ import flixel.util.FlxDestroyUtil;
 class MetaNote extends Note
 {
 	public static var noteTypeTexts:Map<Int, FlxText> = [];
+	public static var sustainSpritePool:Array<FlxSprite> = [];
+	public static var eventTextPool:Array<FlxText> = [];
+	public static var MAX_POOL_SIZE:Int = 64;
+
 	public var isEvent:Bool = false;
 	public var songData:Array<Dynamic>;
 	public var sustainSprite:FlxSprite;
 	public var chartY:Float = 0;
 	public var chartNoteData:Int = 0;
+
+	/** Visuals (atlas frames, sustain sprite, RGB shader) are only loaded while the note is in the visible editor window. */
+	public var visualsLoaded:Bool = false;
+	public var editorGfNote:Bool = false;
+	public var editorMustPress:Bool = false;
 
 	var tempCast:CastNote = null;
 	public function new(time:Float, data:Int, songData:Array<Dynamic>)
@@ -27,12 +36,127 @@ class MetaNote extends Note
 			doOppStuff: false
 		}
 
-		recycleNote(tempCast);
-		inEditor = true;
-
 		this.songData = songData;
 		this.strumTime = time;
 		this.chartNoteData = data;
+		this.noteData = data >= 0 ? data % ChartingState.GRID_COLUMNS_PER_PLAYER : 0;
+		this.mustPress = data >= 0 && data < ChartingState.GRID_COLUMNS_PER_PLAYER;
+		this.editorMustPress = this.mustPress;
+		this.scrollFactor.x = 0;
+		this.active = false;
+		this.exists = true;
+	}
+
+	/** Loads/reloads visual resources for a pooled data shell. */
+	public function ensureVisuals():Void
+	{
+		if(visualsLoaded) return;
+
+		this.editorMustPress = chartNoteData >= 0 && chartNoteData < ChartingState.GRID_COLUMNS_PER_PLAYER;
+		tempCast.strumTime = strumTime;
+		tempCast.noteData = noteData;
+		recycleNote(tempCast);
+		inEditor = true;
+		mustPress = editorMustPress;
+		gfNote = editorGfNote;
+		noteType = songData[3];
+		scrollFactor.x = 0;
+		active = false;
+		alpha = 1;
+		sustainLength = songData[2] != null ? songData[2] : 0;
+		holdEndTime = strumTime + sustainLength;
+		_lastZoom = -1;
+
+		updateHitbox();
+		if(width > height)
+			setGraphicSize(ChartingState.GRID_SIZE);
+		else
+			setGraphicSize(0, ChartingState.GRID_SIZE);
+		updateHitbox();
+
+		dirty = true;
+		visualsLoaded = true;
+	}
+
+	/** Releases visual resources back to the shared pools; note data stays valid for off-screen use. */
+	public function releaseVisuals():Void
+	{
+		if(!visualsLoaded) return;
+
+		visualsLoaded = false;
+		if(sustainSprite != null)
+		{
+			releaseSustainSprite(sustainSprite);
+			sustainSprite = null;
+		}
+		_noteTypeText = null;
+		clipRect = null;
+		frames = null;
+		alpha = 1;
+		colorTransform.redMultiplier = colorTransform.greenMultiplier = colorTransform.blueMultiplier = 1;
+		_lastZoom = -1;
+		active = false;
+		exists = true;
+		visible = true;
+	}
+
+	static function acquireSustainSprite():FlxSprite
+	{
+		var s:FlxSprite = sustainSpritePool.pop();
+		if(s == null)
+		{
+			s = new FlxSprite().makeGraphic(1, 1, FlxColor.WHITE);
+			s.scrollFactor.x = 0;
+		}
+		s.exists = true;
+		s.visible = true;
+		s.alpha = 1;
+		s.scrollFactor.x = 0;
+		return s;
+	}
+
+	static function releaseSustainSprite(s:FlxSprite):Void
+	{
+		if(s == null) return;
+		s.visible = false;
+		s.alpha = 0;
+		if(sustainSpritePool.length < MAX_POOL_SIZE)
+			sustainSpritePool.push(s);
+		else
+			s.destroy();
+	}
+
+	public static function acquireEventText():FlxText
+	{
+		var t:FlxText = eventTextPool.pop();
+		if(t == null)
+		{
+			t = new FlxText(0, 0, 400, '', 12);
+			t.setFormat(ChartingState.getEditorFontPath(), 12, FlxColor.WHITE, RIGHT);
+			t.scrollFactor.x = 0;
+		}
+		t.font = ChartingState.getEditorFontPath();
+		t.size = 12;
+		t.color = FlxColor.WHITE;
+		t.alignment = RIGHT;
+		t.text = '';
+		t.antialiasing = ClientPrefs.data.antialiasing;
+		t.exists = true;
+		t.visible = true;
+		t.alpha = 1;
+		return t;
+	}
+
+	public static function releaseEventText(t:FlxText):Void
+	{
+		if(t == null) return;
+		t.visible = false;
+		t.alpha = 0;
+		t.text = '';
+		if(eventTextPool.length < MAX_POOL_SIZE)
+			eventTextPool.push(t);
+		else
+			t.destroy();
 	}
 
 	public function changeNoteData(v:Int)
@@ -41,7 +165,10 @@ class MetaNote extends Note
 		this.songData[1] = v;
 		this.noteData = v % ChartingState.GRID_COLUMNS_PER_PLAYER;
 		this.mustPress = (v < ChartingState.GRID_COLUMNS_PER_PLAYER);
-		
+		this.editorMustPress = this.mustPress;
+
+		if(!visualsLoaded) return;
+
 		if(!PlayState.isPixelStage)
 			loadNoteAnims();
 		else
@@ -73,16 +200,23 @@ class MetaNote extends Note
 		v = Math.round(v / (stepCrochet / 2)) * (stepCrochet / 2);
 		songData[2] = sustainLength = Math.max(Math.min(v, stepCrochet * 128), 0);
 
-		if(sustainLength > 0)
+		if(!visualsLoaded) return;
+
+		if(sustainLength <= 0)
 		{
-			if(sustainSprite == null)
+			if(sustainSprite != null)
 			{
-				sustainSprite = new FlxSprite().makeGraphic(1, 1, FlxColor.WHITE);
-				sustainSprite.scrollFactor.x = 0;
+				releaseSustainSprite(sustainSprite);
+				sustainSprite = null;
 			}
-			sustainSprite.setGraphicSize(8, Math.max(ChartingState.GRID_SIZE/4, (Math.round((v * ChartingState.GRID_SIZE + ChartingState.GRID_SIZE) / stepCrochet) * zoom) - ChartingState.GRID_SIZE/2));
-			sustainSprite.updateHitbox();
+			return;
 		}
+
+		if(sustainSprite == null)
+			sustainSprite = acquireSustainSprite();
+
+		sustainSprite.setGraphicSize(8, Math.max(ChartingState.GRID_SIZE/4, (Math.round((v * ChartingState.GRID_SIZE + ChartingState.GRID_SIZE) / stepCrochet) * zoom) - ChartingState.GRID_SIZE/2));
+		sustainSprite.updateHitbox();
 	}
 
 	public var hasSustain(get, never):Bool;
@@ -115,6 +249,7 @@ class MetaNote extends Note
 				txt.shadowOffset.set(2, 2);
 				txt.borderColor = FlxColor.BLACK;
 				txt.scrollFactor.x = 0;
+				txt.font = ChartingState.getEditorFontPath();
 				noteTypeTexts.set(num, txt);
 			}
 			else txt = noteTypeTexts.get(num);
@@ -124,6 +259,8 @@ class MetaNote extends Note
 
 	override function draw()
 	{
+		if(!visualsLoaded) return;
+
 		if(sustainSprite != null && sustainSprite.exists && sustainSprite.visible && sustainLength > 0)
 		{
 			sustainSprite.x = this.x + this.width/2 - sustainSprite.width/2;
@@ -144,7 +281,11 @@ class MetaNote extends Note
 
 	override function destroy()
 	{
-		sustainSprite = FlxDestroyUtil.destroy(sustainSprite);
+		if(sustainSprite != null)
+		{
+			releaseSustainSprite(sustainSprite);
+			sustainSprite = null;
+		}
 		super.destroy();
 	}
 }
@@ -157,15 +298,38 @@ class EventMetaNote extends MetaNote
 		super(time, -1, eventData);
 		this.isEvent = true;
 		events = eventData[1];
-		//trace('events: $events');
-		//loadIcon();
-
-		eventText = new FlxText(0, 0, 400, '', 12);
-		eventText.setFormat(Paths.font('vcr.ttf'), 12, FlxColor.WHITE, RIGHT);
-		eventText.scrollFactor.x = 0;
-		eventText.antialiasing = ClientPrefs.data.antialiasing;
-		updateEventText();
 	}
+
+	override public function ensureVisuals():Void
+	{
+		if(visualsLoaded) return;
+
+		events = songData[1];
+		if(eventText == null) eventText = MetaNote.acquireEventText();
+		updateEventText();
+		scrollFactor.x = 0;
+		active = false;
+		exists = true;
+		alpha = 1;
+		visualsLoaded = true;
+	}
+
+	override public function releaseVisuals():Void
+	{
+		if(!visualsLoaded) return;
+
+		visualsLoaded = false;
+		frames = null;
+		if(eventText != null)
+		{
+			MetaNote.releaseEventText(eventText);
+			eventText = null;
+		}
+		active = false;
+		exists = true;
+		visible = true;
+	}
+
 	function loadIcon(){
 		if(events.length>1){
 			loadGraphic(Paths.image('editors/eventIcon-many'));
@@ -179,6 +343,8 @@ class EventMetaNote extends MetaNote
 	}
 	override function draw()
 	{
+		if(!visualsLoaded) return;
+
 		if(eventText != null && eventText.exists && eventText.visible)
 		{
 			eventText.y = this.y + this.height/2 - eventText.height/2;
@@ -210,7 +376,11 @@ class EventMetaNote extends MetaNote
 
 	override function destroy()
 	{
-		eventText = FlxDestroyUtil.destroy(eventText);
+		if(eventText != null)
+		{
+			MetaNote.releaseEventText(eventText);
+			eventText = null;
+		}
 		super.destroy();
 	}
 }

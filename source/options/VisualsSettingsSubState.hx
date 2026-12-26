@@ -275,6 +275,36 @@ class VisualsSettingsSubState extends BaseOptionsMenu
 			'iconStrength',
 			BOOL);
 		addOption(option);
+
+		var option:Option = new Option('Characters & BG',
+			'If unchecked, hides the stage, characters and background during gameplay.\nObjects stay loaded so scripts and coordinates keep working.',
+			'charsAndBG',
+			BOOL);
+		addOption(option);
+
+		// Editor font choices: bundled fonts + optional mod list.
+		var editorFonts:Array<String> = ['Default'];
+		#if sys
+		try {
+			if (sys.FileSystem.exists('assets/fonts')) {
+				for (f in sys.FileSystem.readDirectory('assets/fonts')) {
+					if (f.toLowerCase().endsWith('.ttf') && !editorFonts.contains(f))
+						editorFonts.push(f);
+				}
+			}
+		} catch (e:Dynamic) {}
+		#end
+		for (f in Mods.mergeAllTextsNamed('fonts/list.txt')) {
+			if (f.length > 0 && !editorFonts.contains(f)) editorFonts.push(f);
+		}
+		if (!editorFonts.contains(ClientPrefs.data.chartEditorFont))
+			ClientPrefs.data.chartEditorFont = 'Default';
+		var option:Option = new Option('Chart Editor Font:',
+			'Font used by the Chart Editor text. "Default" uses the engine default (smooth) font; pick vcr.ttf to match the old look.',
+			'chartEditorFont',
+			STRING,
+			editorFonts);
+		addOption(option);
 		
 		var option:Option = new Option('FPS Counter',
 			'If unchecked, hides FPS Counter.',

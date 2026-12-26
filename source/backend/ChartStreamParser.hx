@@ -11,6 +11,8 @@ class ChartStreamParser
 	static final CHUNK_SIZE:Int = 131072; // 128 KB
 
 	public static var hasCustomNotes:Bool = false;
+	/** JSON skeleton from the last successful streamed parse (used by desktop chart cache). */
+	public static var lastSkeleton:String = null;
 
 	#if sys
 	static function estimateNoteCount(path:String, fileSize:Float):Int
@@ -89,6 +91,7 @@ class ChartStreamParser
 
 	public static function parse(path:String, nameForError:String):SwagSong
 	{
+		lastSkeleton = null;
 		#if !sys
 		hasCustomNotes = true;
 		return null;
@@ -355,7 +358,8 @@ class ChartStreamParser
 		}
 		input.close();
 
-		return Song.parseJSON(skeleton.toString(), nameForError);
+		lastSkeleton = skeleton.toString();
+		return Song.parseJSON(lastSkeleton, nameForError);
 		#end
 	}
 

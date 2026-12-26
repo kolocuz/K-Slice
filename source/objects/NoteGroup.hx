@@ -9,6 +9,10 @@ class NoteGroup extends FlxTypedGroup<Note>
     var _ecyc_e:Note;
     var living:Int = 0;
 
+    /** Per-frame draw telemetry (reset in draw()). */
+    public var drawnInFrame:Int = 0;
+    public var skippedInFrame:Int = 0;
+
     /** Registers a note as alive (O(1) countLiving support). Call after recycleNote(), when density is set. */
     public function trackNote(n:Note) {
         if (n == null || n.counted) return;
@@ -83,12 +87,37 @@ class NoteGroup extends FlxTypedGroup<Note>
 
         final list = members;
         var note:Note;
+        var drawLimit:Int = 0;
+        if (PlayState.inPlayState && PlayState.instance != null)
+            drawLimit = PlayState.instance.renderDrawLimit;
+
+        var drawn:Int = 0;
+        var skipped:Int = 0;
         for (i in 0...list.length)
         {
             note = list[i];
-            if (note != null && note.exists && note.visible && note.alpha > 0 && note.alive)
-                note.drawToCamera(cam);
+            if (note == null || !note.exists || !note.alive) continue;
+
+            if (note.skipDraw)
+            {
+                ++skipped;
+                continue;
+            }
+
+            if (!note.visible || note.alpha <= 0) continue;
+
+            // Visual budget: skip only standard notes; modded visuals always draw.
+            if (drawLimit > 0 && drawn >= drawLimit && note.isVisuallyStandard())
+            {
+                ++skipped;
+                continue;
+            }
+
+            note.drawToCamera(cam);
+            ++drawn;
         }
+        drawnInFrame = drawn;
+        skippedInFrame = skipped;
     }
 
     public function fasterSort(reverse:Bool = false) {

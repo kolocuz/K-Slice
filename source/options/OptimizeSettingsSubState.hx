@@ -125,6 +125,12 @@ class OptimizeSettingsSubState extends BaseOptionsMenu
 		option.decimals = 1;
 		addOption(option);
 
+		var option:Option = new Option('Adaptive Spawn Time',
+			"If checked, smoothly lowers the spawning time limit when lagging,\nnever going below 0.2 ms. Ignored when Spawning Time Limit is 0.",
+			'adaptiveSpawnTime',
+			BOOL);
+		addOption(option);
+
         var option:Option = new Option('Insta-Check Spawned Notes',
 			"If checked, it judges whether or not to do hit logic\nimmediately after a note is spawned. It boosts game performance massively,\nbut only in specific scenarios. If you don't understand, enable this.",
 			'optimizeSpawnNote',
@@ -193,6 +199,12 @@ class OptimizeSettingsSubState extends BaseOptionsMenu
         var option:Option = new Option('Cache Charts',
 			'If enabled (default), chart files are cached in RAM after the first load\nfor instant re-entry. Disable to keep RAM usage flat on huge spam charts.',
 			'cacheAllowed',
+			BOOL);
+		addOption(option);
+
+		var option:Option = new Option('Show Note Stats',
+			'If checked, shows compact note/NPS statistics on the HUD.\nUpdated 4 times per second.',
+			'showNoteStats',
 			BOOL);
 		addOption(option);
 

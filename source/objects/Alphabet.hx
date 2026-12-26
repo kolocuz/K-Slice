@@ -538,6 +538,9 @@ class AlphaCharacter extends FlxSprite
 					{
 						anim = boldAnim;
 						isBoldFallback = !bold;
+						var fallbackScale:Float = (lowercase != this.character) ? 0.72 : 0.58;
+						this.scale.x *= fallbackScale;
+						this.scale.y *= fallbackScale;
 					}
 				}
 			}

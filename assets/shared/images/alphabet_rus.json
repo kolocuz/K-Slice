@@ -69,8 +69,8 @@
 		"э": { "animation": "э" },
 		"ю": { "animation": "ю" },
 		"я": { "animation": "я" },
-		"«": { "animation": "apostraphie" },
-		"»": { "animation": "apostraphie" },
+		"«": { "animation": "start quote" },
+		"»": { "animation": "end quote" },
 		"—": { "animation": "-" },
 		"–": { "animation": "-" }
 	}

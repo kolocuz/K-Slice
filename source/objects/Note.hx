@@ -529,8 +529,35 @@ class Note extends FlxSprite
 	var cachedCos:Float = 1;
 	var cachedSin:Float = 0;
 
+	/** Visual-only skip flag: hit logic, sustains and botplay keep running. */
+	public var skipDraw:Bool = false;
+	/** Set when scripts override visual fields; such notes are never visually skipped. */
+	public var visualModded:Bool = false;
+	var baseOffsetX:Float = 0;
+	var baseOffsetY:Float = 0;
+
+	public function isVisuallyStandard():Bool
+	{
+		if (visualModded) return false;
+		var strumAlpha:Float = strum != null ? strum.alpha : 1;
+		if (Math.abs(alpha - multAlpha * strumAlpha) > 0.001) return false;
+		if (PlayState.isPixelStage)
+		{
+			if (Math.abs(scale.x - PlayState.daPixelZoom) > 0.01) return false;
+		}
+		else
+		{
+			if (Math.abs(scale.x - 0.7) > 0.01) return false;
+			if (!isSustainNote && Math.abs(scale.y - 0.7) > 0.01) return false;
+		}
+		if (Math.abs(offsetX - baseOffsetX) > 0.01 || Math.abs(offsetY - baseOffsetY) > 0.01) return false;
+		return true;
+	}
+
 	public inline function drawToCamera(cam:FlxCamera):Void
 	{
+		if (skipDraw)
+			return;
 		if (graphic == null)
 			return;
 
@@ -732,6 +759,8 @@ else
 
 	override function kill() {
 		active = visible = false;
+		skipDraw = false;
+		visualModded = false;
 		clipRect = null;
 		super.kill();
 	}
@@ -745,6 +774,8 @@ else
 			target = DEFAULT_CAST;
 		wasGoodHit = hitByOpponent = tooLate = false;
 		canBeHit = missed = flipY = false;
+		skipDraw = false;
+		visualModded = false;
 		offset.set(0, 0);
 		hitHealth = 0.02; missHealth = 0.1;
 		lowPriority = hitCausesMiss = ratingDisabled = false;
@@ -859,6 +890,8 @@ else
 		this._lastSustainPixelZoom = -1;
 		dirty = true;
 		calcFrame();
+		baseOffsetX = offsetX;
+		baseOffsetY = offsetY;
 		x += offsetX;
 		return this;
 	}

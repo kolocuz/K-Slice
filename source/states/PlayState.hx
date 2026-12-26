@@ -387,9 +387,20 @@ class PlayState extends MusicBeatState
 	var betterRecycle:Bool = ClientPrefs.data.betterRecycle;
 	var limitNotes:Int = ClientPrefs.data.limitNotes;
 	var hideOverlapped:Float = ClientPrefs.data.hideOverlapped;
+
+	// Note telemetry / adaptive render budget
+	var showNoteStats:Bool = ClientPrefs.data.showNoteStats;
+	var noteStatsTxt:FlxText;
+	var noteStatsTimer:Float = 0;
+	var chartNotesLoaded:Int = 0;
+	var chartNotesPassed:Int = 0;
+	var noteDrawCount:Int = 0;
+	var noteDrawSkipCount:Int = 0;
+	public var renderDrawLimit:Int = 0;
+	var frameTimeAvg:Float = 0;
 	var skipSpawnNote:Bool = ClientPrefs.data.skipSpawnNote;
 	var bulkSkip:Bool = ClientPrefs.data.bulkSkip;
-	var breakTimeLimit:Float = ClientPrefs.data.breakTimeLimit;
+	var activeBreakTimeLimit:Float = 0;
 	var optimizeSpawnNote:Bool = ClientPrefs.data.optimizeSpawnNote;
 
 	// CoolUtils Shortcut
@@ -929,6 +940,14 @@ static function set_loaded(value:Bool):Bool {
 		if (ClientPrefs.data.randomText && FlxG.random.bool(ClientPrefs.data.randomChance * 100) && !ffmpegMode)
 			botplayTxt.text = FlxG.random.getObject(freeBotplayTxt);
 
+		noteStatsTxt = new FlxText(10, 10, 420, "", 14);
+		noteStatsTxt.setFormat(Paths.font("vcr.ttf"), 14, FlxColor.WHITE, LEFT, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
+		noteStatsTxt.scrollFactor.set();
+		noteStatsTxt.borderSize = 1;
+		noteStatsTxt.antialiasing = ClientPrefs.data.antialiasing;
+		noteStatsTxt.visible = showNoteStats;
+		uiGroup.add(noteStatsTxt);
+
 		uiGroup.cameras = [camHUD];
 		notesGroup.cameras = [camHUD];
 		if (showPopups) popUpGroup.cameras = [camHUD];
@@ -1057,7 +1076,12 @@ static function set_loaded(value:Bool):Bool {
 		skipNoteSplash.active = false;
 		skipNoteSplash.alpha = 0.00001;
 		currSus.resize(8); prevSus.resize(8);
+		renderDrawLimit = ClientPrefs.data.limitNotes;
+		activeBreakTimeLimit = ClientPrefs.data.breakTimeLimit;
+		chartNotesLoaded = unspawnNotes.length;
+		chartNotesPassed = 0;
 		if (limitNotes == 0) limitNotes = 2147483647;
+		camGame.visible = ClientPrefs.data.charsAndBG;
 
 		var diff = ClientPrefs.data.noteOffset;
 		if (Conductor.songPosition - diff < startOnTime && startOnTime > 0 && unspawnNotes.length > 0) {
@@ -2700,6 +2724,7 @@ static function set_loaded(value:Bool):Bool {
 
 		prevDecBeat = curDecBeat;
 		super.update(globalElapsed);
+		updateNoteTelemetry(elapsed);
 
 		if (curDecStep != _lastScriptDecStep)
 		{
@@ -3481,7 +3506,13 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 		    : opponentStrums;
 		dunceNote.strum = strumGroup.members[dunceNote.noteData];
 		var noteOv:Map<String, Dynamic> = LuaUtils._noteOverrides.get(targetNote);
-		if (noteOv != null) { for (k => v in noteOv) Reflect.setProperty(dunceNote, k, v); }
+		if (noteOv != null) {
+			for (k => v in noteOv) {
+				Reflect.setProperty(dunceNote, k, v);
+				if (k == 'alpha' || k == 'scale' || k == 'offsetX' || k == 'offsetY' || k == 'angle' || k == 'angleDir' || k == 'flipX' || k == 'flipY' || k == 'colorTransform')
+					dunceNote.visualModded = true;
+			}
+		}
 		
 		dist[availNoteData] = 0.45 * (Conductor.songPosition - dunceNote.strumTime) * songSpeed;
 
@@ -3521,6 +3552,14 @@ dunceNote.rgbShader.b = 0xFF990022;
 dunceNote.rgbShader.enabled = false;
 }
 } else dunceNote.visible = true;
+
+		// Visual-only overlap skip: never hide modded notes; hit logic is untouched either way.
+		if (!dunceNote.isVisuallyStandard()) {
+			dunceNote.visible = true;
+			dunceNote.skipDraw = false;
+		} else {
+			dunceNote.skipDraw = hideOverlapped > 0 && !dunceNote.visible;
+		}
 
 		if (spawnNoteEvent) {
 			var noteArgs = _spawnNoteArgs;
@@ -3563,15 +3602,21 @@ dunceNote.rgbShader.enabled = false;
 
 		if (unspawnNotes.length > currentId)
 		{
-			// Per-frame spawn time budget: leftover notes spawn over the next frames
-			var spawnDeadline:Float = timeout + (breakTimeLimit * 0.001);
+			// Per-frame spawn time budget: leftover notes spawn over the next frames.
+			// Adaptive mode varies activeBreakTimeLimit in updateNoteTelemetry(),
+			// never letting it reach 0 (which would mean unlimited).
+			if (ClientPrefs.data.breakTimeLimit <= 0) activeBreakTimeLimit = 0;
+			else if (!ClientPrefs.data.adaptiveSpawnTime) activeBreakTimeLimit = ClientPrefs.data.breakTimeLimit;
+			else if (activeBreakTimeLimit <= 0) activeBreakTimeLimit = ClientPrefs.data.breakTimeLimit;
+
+			var spawnDeadline:Float = timeout + (activeBreakTimeLimit * 0.001);
 			targetNote = unspawnNotes[currentId];
 			initSpawnInfo(targetNote);
 			isDisplay = targetNote.strumTime - fixedPosition < shownTime;
 
 			while (isDisplay && limitCount < limitNotes)
 			{
-				if (breakTimeLimit > 0 && (nanoPosition ? CoolUtil.getNanoTime() : Timer.stamp()) > spawnDeadline) break;
+				if (activeBreakTimeLimit > 0 && (nanoPosition ? CoolUtil.getNanoTime() : Timer.stamp()) > spawnDeadline) break;
 				canBeHit = fixedPosition > targetNote.strumTime; // false is before, true is after
 				tooLate = fixedPosition > targetNote.strumTime + noteKillOffset;
 				noteJudge = castHold ? tooLate : canBeHit;
@@ -3643,6 +3688,7 @@ dunceNote.rgbShader.enabled = false;
 			}
 		}
 
+		if (!castHold) ++chartNotesPassed;
 		if (castMust) skipBfCNote = targetNote; else skipOpCNote = targetNote;
 	}
 
@@ -3650,6 +3696,48 @@ dunceNote.rgbShader.enabled = false;
 	var processedReal:Int = 0;
 	var processedRealTimer:Float = 0;
 	var processedRealElapsed:Float = 0;
+
+	function updateNoteTelemetry(elapsed:Float):Void
+	{
+		renderDrawLimit = ClientPrefs.data.limitNotes;
+
+		// Adaptive spawn time budget: smoothly tightens under lag, bounded to
+		// [0.2 ms, breakTimeLimit] and never 0 (0 disables the limit).
+		var spawnPref:Float = ClientPrefs.data.breakTimeLimit;
+		if (spawnPref <= 0) {
+			activeBreakTimeLimit = 0;
+		} else if (!ClientPrefs.data.adaptiveSpawnTime) {
+			activeBreakTimeLimit = spawnPref;
+		} else {
+			if (activeBreakTimeLimit <= 0 || activeBreakTimeLimit > spawnPref) activeBreakTimeLimit = spawnPref;
+			frameTimeAvg = frameTimeAvg <= 0 ? elapsed : FlxMath.lerp(frameTimeAvg, elapsed, 0.08);
+			var targetFrame:Float = 1.0 / Math.max(1, ClientPrefs.data.framerate);
+			var minBudget:Float = Math.min(0.2, spawnPref);
+			if (frameTimeAvg > targetFrame * 1.25) {
+				activeBreakTimeLimit = Math.max(minBudget, activeBreakTimeLimit * 0.9);
+			} else if (frameTimeAvg < targetFrame * 1.08) {
+				activeBreakTimeLimit = Math.min(spawnPref, activeBreakTimeLimit + Math.max(0.05, (spawnPref - activeBreakTimeLimit) * 0.05));
+			}
+			activeBreakTimeLimit = FlxMath.bound(activeBreakTimeLimit, minBudget, spawnPref);
+		}
+
+		noteStatsTimer -= elapsed;
+		if (noteStatsTimer <= 0) {
+			noteStatsTimer = 0.25;
+			if (notes != null) {
+				noteDrawCount = notes.drawnInFrame;
+				noteDrawSkipCount = notes.skippedInFrame;
+			}
+			if (noteStatsTxt != null) {
+				noteStatsTxt.visible = showNoteStats;
+				if (showNoteStats)
+					noteStatsTxt.text = 'Notes: $noteDrawCount  Skip: $noteDrawSkipCount';
+			}
+			setOnScripts('chartNotesLoaded', chartNotesLoaded);
+			setOnScripts('chartNotesPassed', chartNotesPassed);
+		}
+	}
+
 	public function noteUpdate()
 	{
 		if (generatedMusic)
@@ -3717,9 +3805,15 @@ dunceNote.rgbShader.enabled = false;
 									prevSus[availNoteData] = currSus[availNoteData];
 								}
 
+								if (!daNote.isVisuallyStandard()) {
+									daNote.visible = true;
+									daNote.skipDraw = false;
+								} else daNote.skipDraw = !daNote.visible;
+
 								if (daNote.visible) daNote.followStrumNote(songSpeed, dist[availNoteData]);
 								++shownCnt;
 							} else {
+								daNote.skipDraw = false;
 								daNote.followStrumNote(songSpeed, 0.45 * (Conductor.songPosition - daNote.strumTime) * songSpeed); ++shownCnt;
 							}
 						
@@ -5998,6 +6092,7 @@ dunceNote.rgbShader.enabled = false;
 
 	public function invalidateNote(note:Note):Void {
 		if (!note.exists) return;
+		if (!note.isSustainNote) ++chartNotesPassed;
 		note.exists = note.visible = false;
 		notes.untrackNote(note);
 		if (betterRecycle) notes.push(note);

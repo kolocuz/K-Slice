@@ -49,6 +49,7 @@ import states.InitState;
 	public var skipSpawnNote:Bool = true;
 	public var bulkSkip:Bool = true;
 	public var breakTimeLimit:Float = 12.0;
+	public var adaptiveSpawnTime:Bool = false;
 	public var optimizeSpawnNote:Bool = true;
 	public var noteHitPreEvent:Bool = true;
 	public var noteHitEvent:Bool = true;
@@ -57,6 +58,7 @@ import states.InitState;
 	public var spawnNoteEvent:Bool = true;
 	public var disableGC:Bool = false;
 	public var cacheAllowed:Bool = true;
+	public var showNoteStats:Bool = false;
 
 	// Graphic Settings
 	public var lowQuality:Bool = false;
@@ -72,6 +74,8 @@ import states.InitState;
 	public var lastFreeplayMod:String = '||bf';
 
 	// Visuals Settings
+	public var charsAndBG:Bool = true;
+	public var chartEditorFont:String = 'Default';
 	public var noteSkin:String = 'Default';
 	public var splashSkin:String = 'Psych';
 	public var splashAlpha:Float = 0.6;
