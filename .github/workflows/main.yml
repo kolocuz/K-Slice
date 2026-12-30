@@ -15,7 +15,7 @@ on:
       type:
         description: 'Build type'
         type: choice
-        options: [release, debug, profile]
+        options: [release, debug, profile, final]
         default: release
       platforms:
         description: 'Platforms (comma: win,linux,android)'
@@ -24,6 +24,18 @@ on:
         description: 'Include base game assets'
         type: boolean
         default: true
+      weeks:
+        description: 'Include base game weeks (INCLUDE_BASE_WEEKS)'
+        type: boolean
+        default: false
+      bits32:
+        description: 'Build 32-bit (32bits)'
+        type: boolean
+        default: false
+      projectFlags:
+        description: 'Extra Lime/Project.xml flags (e.g. -DNO_BASEGAME_FILES -DATSC_SUPPORT)'
+        type: string
+        default: ''
       publish:
         description: 'Publish GitHub Release (else artifacts only)'
         type: boolean
@@ -92,6 +104,9 @@ jobs:
       buildMode: ${{ inputs.mode }}
       buildType: ${{ inputs.type }}
       basegame: ${{ inputs.basegame }}
+      includeWeeks: ${{ inputs.weeks }}
+      bits32: ${{ inputs.bits32 }}
+      projectFlags: ${{ inputs.projectFlags }}
       retentionDays: ${{ fromJSON(inputs.retention) }}
 
   Linux:
@@ -109,6 +124,9 @@ jobs:
       buildMode: ${{ inputs.mode }}
       buildType: ${{ inputs.type }}
       basegame: ${{ inputs.basegame }}
+      includeWeeks: ${{ inputs.weeks }}
+      bits32: ${{ inputs.bits32 }}
+      projectFlags: ${{ inputs.projectFlags }}
       retentionDays: ${{ fromJSON(inputs.retention) }}
 
   Android:
@@ -127,6 +145,9 @@ jobs:
       buildMode: ${{ inputs.mode }}
       buildType: ${{ inputs.type }}
       basegame: ${{ inputs.basegame }}
+      includeWeeks: ${{ inputs.weeks }}
+      bits32: ${{ inputs.bits32 }}
+      projectFlags: ${{ inputs.projectFlags }}
       retentionDays: ${{ fromJSON(inputs.retention) }}
 
   Release:
@@ -156,6 +177,8 @@ jobs:
           body: |
             ## K-Slice v${{ inputs.version }}
             Build: `${{ inputs.mode }}` / `${{ inputs.type }}`
+            Base game: `${{ inputs.basegame }}`, Base weeks: `${{ inputs.weeks }}`, 32-bit: `${{ inputs.bits32 }}`
+            Extra flags: `${{ inputs.projectFlags }}`
           files: |
             release-assets/**/*.zip
             release-assets/**/*.tar.gz

@@ -33,11 +33,23 @@ on:
       buildType:
         required: false
         type: string
-        default: 'release'   # release | debug | profile
+        default: 'release'   # release | debug | profile | final
       basegame:
         required: false
         type: boolean
         default: true
+      includeWeeks:
+        required: false
+        type: boolean
+        default: false
+      bits32:
+        required: false
+        type: boolean
+        default: false
+      projectFlags:
+        required: false
+        type: string
+        default: ''
       retentionDays:
         required: false
         type: number
@@ -71,11 +83,29 @@ jobs:
       - name: Set build directory
         shell: bash
         run: |
+          # Must match BUILD_DIR resolution order in Project.xml.
+          BUILD_DIR=release
           if [[ "${{ inputs.buildType }}" == "debug" ]]; then
-            echo "BUILD_DIR=debug" >> $GITHUB_ENV
-          else
-            echo "BUILD_DIR=release" >> $GITHUB_ENV
+            BUILD_DIR=debug
           fi
+          if [[ "${{ inputs.bits32 }}" == "true" ]]; then
+            BUILD_DIR=32bit
+          fi
+          if [[ "${{ inputs.includeWeeks }}" == "true" ]]; then
+            if [[ "${{ inputs.buildType }}" == "debug" ]]; then
+              BUILD_DIR=debug_with_weeks
+            else
+              BUILD_DIR=release_with_weeks
+            fi
+          fi
+          if [[ "${{ inputs.basegame }}" == "false" ]]; then
+            if [[ "${{ inputs.buildType }}" == "debug" ]]; then
+              BUILD_DIR=debug_nobase
+            else
+              BUILD_DIR=release_nobase
+            fi
+          fi
+          echo "BUILD_DIR=$BUILD_DIR" >> $GITHUB_ENV
 
       - name: Restore Libraries for compilation
         uses: actions/cache/restore@v4
@@ -88,7 +118,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .hxcpp_cache
-          key: hxcpp-${{ inputs.exportPath }}-${{ inputs.buildType }}-${{ hashFiles('setup/**') }}
+          key: hxcpp-${{ inputs.exportPath }}-${{ inputs.buildType }}-${{ inputs.basegame }}-${{ inputs.includeWeeks }}-${{ inputs.bits32 }}-${{ hashFiles('Project.xml', 'setup/**') }}
           restore-keys: |
             hxcpp-${{ inputs.exportPath }}-${{ inputs.buildType }}-
             hxcpp-${{ inputs.exportPath }}-
@@ -97,12 +127,12 @@ jobs:
         if: inputs.buildMode == 'fast'
         uses: actions/cache/restore@v4
         with:
-          key: ${{ inputs.cachePath }}-${{ inputs.buildType }}
+          key: ${{ inputs.cachePath }}-${{ inputs.buildType }}-${{ env.BUILD_DIR }}
           path: |
             export/${{ env.BUILD_DIR }}/${{ inputs.exportPath }}/haxe/
             export/${{ env.BUILD_DIR }}/${{ inputs.exportPath }}/obj/
           restore-keys: |
-            ${{ inputs.cachePath }}-${{ inputs.buildType }}
+            ${{ inputs.cachePath }}-${{ inputs.buildType }}-${{ env.BUILD_DIR }}
 
       - name: Install & Cache libVLC (Linux)
         if: inputs.exportPath == 'linux'
@@ -131,11 +161,17 @@ jobs:
 
       - name: Compile
         shell: bash
+        env:
+          PROJECT_FLAGS: ${{ inputs.projectFlags }}
         run: |
           FLAGS="${{ inputs.buildArgs }}"
-          if [[ "${{ inputs.buildType }}" == "debug" ]]; then FLAGS="$FLAGS -Ddebug"; fi
+          if [[ "${{ inputs.buildType }}" == "debug" ]]; then FLAGS="$FLAGS -debug"; fi
           if [[ "${{ inputs.buildType }}" == "profile" ]]; then FLAGS="$FLAGS -DPROFILE_BUILD"; fi
+          if [[ "${{ inputs.buildType }}" == "final" ]]; then FLAGS="$FLAGS -final"; fi
           if [[ "${{ inputs.basegame }}" == "false" ]]; then FLAGS="$FLAGS -DNO_BASEGAME_FILES"; fi
+          if [[ "${{ inputs.includeWeeks }}" == "true" ]]; then FLAGS="$FLAGS -DINCLUDE_BASE_WEEKS"; fi
+          if [[ "${{ inputs.bits32 }}" == "true" ]]; then FLAGS="$FLAGS -D32bits"; fi
+          if [[ -n "$PROJECT_FLAGS" ]]; then FLAGS="$FLAGS $PROJECT_FLAGS"; fi
           if [[ "${{ inputs.buildMode }}" == "full" ]]; then FLAGS="$FLAGS -clean"; fi
           echo "Compiling: haxelib run lime build $FLAGS"
           haxelib run lime build $FLAGS
@@ -176,7 +212,7 @@ jobs:
         if: inputs.buildMode == 'fast'
         uses: actions/github-script@v7
         env:
-          CACHE_KEY: ${{ inputs.cachePath }}-${{ inputs.buildType }}
+          CACHE_KEY: ${{ inputs.cachePath }}-${{ inputs.buildType }}-${{ env.BUILD_DIR }}
         with:
           script: |
             try {
@@ -202,7 +238,7 @@ jobs:
         if: inputs.buildMode == 'fast'
         uses: actions/cache/save@v4
         with:
-          key: ${{ inputs.cachePath }}-${{ inputs.buildType }}
+          key: ${{ inputs.cachePath }}-${{ inputs.buildType }}-${{ env.BUILD_DIR }}
           path: |
             export/${{ env.BUILD_DIR }}/${{ inputs.exportPath }}/haxe/
             export/${{ env.BUILD_DIR }}/${{ inputs.exportPath }}/obj/
