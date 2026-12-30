@@ -169,7 +169,7 @@ class ScreenshotPlugin extends FlxBasic
         // if the loop has been started, and is finished, then we kill. it
         if (asyncLoop.finished)
         {
-          if (screenshotBuffer != [])
+          if (screenshotBuffer.length > 0)
           {
             trace("finished processing screenshot buffer");
             screenshotBuffer = [];
@@ -428,10 +428,10 @@ class ScreenshotPlugin extends FlxBasic
                     }
 
                     previewSprite.removeEventListener(MouseEvent.MOUSE_DOWN, previewSpriteOpenScreenshotsFolder);
-                    previewSprite.removeEventListener(MouseEvent.MOUSE_OVER, onHover);
+                    previewSprite.removeEventListener(MouseEvent.MOUSE_MOVE, onHover);
                     previewSprite.removeEventListener(MouseEvent.MOUSE_OUT, onHoverOut);
 
-                    FlxG.stage.removeChild(previewSprite);
+                    if (previewSprite.parent != null) previewSprite.parent.removeChild(previewSprite);
                   }
                 });
             });
@@ -649,7 +649,7 @@ class ScreenshotPlugin extends FlxBasic
   {
     stateChanging = false;
     screenshotBeingSpammed = false;
-    FlxG.stage.removeChild(previewSprite);
+    if (previewSprite != null && previewSprite.parent != null) previewSprite.parent.removeChild(previewSprite);
   }
 
   override public function destroy():Void
@@ -661,8 +661,9 @@ class ScreenshotPlugin extends FlxBasic
     FlxG.signals.gameResized.remove(this.resizeBitmap);
     FlxG.signals.preStateSwitch.remove(this.saveUnsavedBufferedScreenshots);
     FlxG.signals.postStateSwitch.remove(this.postStateSwitch);
-    FlxG.stage.removeChild(previewSprite);
-    FlxG.stage.removeChild(flashSprite);
+    if (screenshotSpammedTimer != null) screenshotSpammedTimer.cancel();
+    if (previewSprite != null && previewSprite.parent != null) previewSprite.parent.removeChild(previewSprite);
+    if (flashSprite != null && flashSprite.parent != null) flashSprite.parent.removeChild(flashSprite);
     // WindowUtil.windowExit.remove(onWindowClose);
     // CrashHandler.errorSignal.remove(onWindowCrash);
     // CrashHandler.criticalErrorSignal.remove(onWindowCrash);

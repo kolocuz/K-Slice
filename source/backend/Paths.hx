@@ -96,11 +96,11 @@ class Paths
 	public static function clearStoredMemory()
 	{
 		// clear anything not in the tracked assets list
-		for (key in FlxG.bitmap._cache.keys())
+		var cacheKeys:Array<String> = [for (key in FlxG.bitmap._cache.keys()) key];
+		for (key in cacheKeys)
 		{
 			if (!currentTrackedAssets.exists(key))
 				destroyGraphic(FlxG.bitmap.get(key));
-			
 		}
 
 		// clear all sounds that are cached
@@ -394,7 +394,7 @@ class Paths
 
 	inline static public function getTextFromFile(key:String, ?ignoreMods:Bool = false):String
 	{
-		var path:String = getPath(key, TEXT, !ignoreMods);
+		var path:String = getPath(key, TEXT, null, !ignoreMods);
 		return NativeFileSystem.getContent(path);
 	}
 
@@ -459,7 +459,8 @@ class Paths
 	static public function getMultiAtlas(keys:Array<String>, ?parentFolder:String = null, ?allowGPU:Bool = true):FlxAtlasFrames
 	{
 		if(keys == null || keys.length == 0) return null;
-		var parentFrames:FlxAtlasFrames = Paths.getAtlas(keys[0].trim());
+		var parentFrames:FlxAtlasFrames = Paths.getAtlas(keys[0].trim(), parentFolder, allowGPU);
+		if(parentFrames == null) return null;
 		if(keys.length > 1)
 		{
 			var original:FlxAtlasFrames = parentFrames;

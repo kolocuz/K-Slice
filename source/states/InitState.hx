@@ -37,12 +37,12 @@ class InitState extends MusicBeatState
 		backend.Native.fixScaling();
 		#end
 
+		trace("Loading game settings");
+		ClientPrefs.loadPrefs();
+
 		#if CHECK_FOR_UPDATES
 		fetchUpdateData();
 		#end
-
-		trace("Loading game settings");
-		ClientPrefs.loadPrefs();
 
 		// No GC mode: disable the collector once for the whole session.
 		// Manual collections still work while disabled (cpp.vm.Gc.run).
@@ -170,18 +170,24 @@ class InitState extends MusicBeatState
 					var oldVer = curVersion.split('.');
 					var newVer = updateVersion.split('.');
 
-					var oInt = 0, nInt = 0;
+					var oInt:Null<Int> = 0, nInt:Null<Int> = 0;
 
-					mustUpdate = oldVer.length < newVer.length;
-					if (!mustUpdate) {
-						for (i in 0...newVer.length) {
-							oInt = Std.parseInt(oldVer[i]);
-							nInt = Std.parseInt(newVer[i]);
+					mustUpdate = false;
+					var totalParts:Int = oldVer.length > newVer.length ? oldVer.length : newVer.length;
+					for (i in 0...totalParts)
+					{
+						// Missing trailing parts count as 0 (e.g. 0.2 vs 0.2.1).
+						oInt = i < oldVer.length ? Std.parseInt(oldVer[i]) : 0;
+						nInt = i < newVer.length ? Std.parseInt(newVer[i]) : 0;
+						if (oInt == null) oInt = 0;
+						if (nInt == null) nInt = 0;
 
-							if (oInt < nInt) {
-								mustUpdate = true;
-								break;
-							}
+						// Local already ahead on a higher segment: newer than online, stop.
+						if (oInt > nInt) break;
+						if (oInt < nInt)
+						{
+							mustUpdate = true;
+							break;
 						}
 					}
 

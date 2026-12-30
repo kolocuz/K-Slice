@@ -2299,6 +2299,7 @@ class FreeplayState extends MusicBeatSubstate
 		if (capsuleOptionsMenu != null)
 		{
 			remove(capsuleOptionsMenu);
+			capsuleOptionsMenu.destroy();
 			capsuleOptionsMenu = null;
 		}
 	}
@@ -2333,6 +2334,8 @@ class FreeplayState extends MusicBeatSubstate
 				UserErrorSubstate.makeMessage("Missing instrumentals",
 					'Couldn\'t find Inst in \nsongs/${instPath}\nMake sure that there is a Inst.ogg file'
 				);
+				busy = false;
+				letterSort.inputEnabled = true;
 				return;
 			}
 		}

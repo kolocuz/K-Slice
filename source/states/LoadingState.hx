@@ -403,8 +403,11 @@ class LoadingState extends MusicBeatState
 		if (stopMusic && FlxG.sound.music != null)
 			FlxG.sound.music.stop();
 
-		FlxG.camera.visible = false;
-		if(!gotError) MusicBeatState.switchState(target);
+		if(!gotError)
+		{
+			FlxG.camera.visible = false;
+			MusicBeatState.switchState(target);
+		}
 		transitioning = true;
 		finishedLoading = true;
 	}
@@ -428,7 +431,7 @@ class LoadingState extends MusicBeatState
 	{
 		for (key => bitmap in requestedBitmaps)
 		{
-			if (bitmap != null && Paths.cacheBitmap(originalBitmapKeys.get(key), bitmap) != null) {}
+			if (bitmap != null && Paths.cacheBitmap(originalBitmapKeys.get(key), null, bitmap) != null) {}
 			else {
 				#if debug
 				trace('failed to cache image $key');
@@ -511,6 +514,10 @@ class LoadingState extends MusicBeatState
 			workers = 4;
 			#end
 		}
+		#if sys
+		if (threadPool != null)
+			threadPool.shutdown();
+		#end
 		threadPool = new FixedThreadPool(workers);
 		#end
 	}
@@ -668,9 +675,13 @@ class LoadingState extends MusicBeatState
 					songsToPrepare.push(prefixVocals);
 			}
 
-			if (player2 != player1)
+			var runPlayer2:Bool = player2 != player1;
+			var runGf:Bool = stageData != null && !stageData.hide_girlfriend && gfVersion != player2 && gfVersion != player1;
+			if (runPlayer2) threadsMax++;
+			if (runGf) threadsMax++;
+
+			if (runPlayer2)
 			{
-				threadsMax++;
 				#if sys
 				threadPool.run(() -> {
 					try { preloadCharacter(player2, prefixVocals); } catch (e:Dynamic) {}
@@ -681,9 +692,8 @@ class LoadingState extends MusicBeatState
 				completedThread();
 				#end
 			}
-			if (stageData != null && !stageData.hide_girlfriend && gfVersion != player2 && gfVersion != player1)
+			if (runGf)
 			{
-				threadsMax++;
 				#if sys
 				threadPool.run(() -> {
 					try { preloadCharacter(gfVersion); } catch (e:Dynamic) {}
@@ -936,7 +946,8 @@ class LoadingState extends MusicBeatState
 				else trace('no such image $key exists');
 			}
 
-			return Paths.currentTrackedAssets.get(requestKey).bitmap;
+			var tracked = Paths.currentTrackedAssets.get(requestKey);
+			return tracked != null ? tracked.bitmap : null;
 		}
 		catch(e:haxe.Exception)
 		{

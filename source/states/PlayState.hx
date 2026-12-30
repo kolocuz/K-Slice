@@ -3134,7 +3134,7 @@ static function set_loaded(value:Bool):Bool {
 						case 3:
 							info = 'Processed Real Notes: $processedReal / ${numFormat(processedRealElapsed * 1000, 3)} ms';
 						case 4:
-							info = '${skipAnim[0]} / ${skipAnim[1]} / ${skipAnim[2]}\n${_loopVector[0].strumTime} / ${_loopVector[1].strumTime}';
+							info = '${skipAnim[0]} / ${skipAnim[1]} / ${skipAnim[2]}\n${_loopVector[0] != null ? _loopVector[0].strumTime : 0} / ${_loopVector[1] != null ? _loopVector[1].strumTime : 0}';
 						case 5:
 							info = '${revStr(hex2bin(hit.hex(2)))}\n${revStr(hex2bin(skipHit.hex(2)))}';
 						case 6:
@@ -3825,7 +3825,7 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 	// Reusable note slots: allocated once per PlayState instead of once per frame.
 	// Must not be static - FlxSprite graphics depend on PlayState.isPixelStage, so a
 	// Note kept alive for the whole process would hold a destroyed texture.
-	var _loopVector:Vector<Note> = new Vector(2, new Note());
+	var _loopVector:Vector<Note> = new Vector(2);
 	var skipArray:Array<Dynamic> = [];
 	var skipAnim:Vector<Bool> = new Vector(3, false);
 	var skipHitSearch:Int;
@@ -3871,9 +3871,10 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 				}
 
 				if (showPopups) {
-					if (!changePopup && skipAnim[2]) popUpHitNote = _loopVector[1];
+					if (!changePopup && skipAnim[2])
+						popUpHitNote = _loopVector[1] != null ? _loopVector[1] : _loopVector[0];
 					else if (changePopup && skipAnim[0]) {
-						popUpHitNote = skipAnim[2] ? _loopVector[1] : _loopVector[0];
+						popUpHitNote = (skipAnim[2] && _loopVector[1] != null) ? _loopVector[1] : _loopVector[0];
 					}
 				}
 
@@ -6158,45 +6159,73 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 			resetSubState();
 		}
 
-		#if LUA_ALLOWED
-		for (lua in luaArray)
+		#if VIDEOS_ALLOWED
+		if (videoCutscene != null)
 		{
-			lua.call('onDestroy', []);
-			lua.stop();
+			remove(videoCutscene);
+			videoCutscene.destroy();
+			videoCutscene = null;
 		}
-		luaArray = null;
-		CallbackHandler.scriptListVersion++; // invalidates the "state -> script" cache
+		#end
+
+		#if LUA_ALLOWED
+		if (luaArray != null)
+		{
+			for (lua in luaArray.copy())
+			{
+				if (lua != null)
+				{
+					lua.call('onDestroy', []);
+					lua.stop();
+				}
+			}
+			luaArray = null;
+		}
+		CallbackHandler.scriptListVersion++;
 		FunkinLua.customFunctions.clear();
 		#end
 
 		#if HSCRIPT_ALLOWED
-		for (script in hscriptArray)
-			if (script != null)
+		if (hscriptArray != null)
+		{
+			for (script in hscriptArray)
 			{
-				script.call('onDestroy');
-				script.destroy();
+				if (script != null)
+				{
+					script.call('onDestroy');
+					script.destroy();
+				}
 			}
-
-		hscriptArray = null;
+			hscriptArray = null;
+		}
 		#end
+
 		// Keep unspawnNotes when only pausing/opening options - clear only on real exit
 		if (leavePlayState)
 		{
 			eventNotes.resize(0);
 			for (i in 0...susplashMap.length) susplashMap[i] = null;
 		}
+
 		if (splashUsing != null)
 			for (arr in splashUsing)
 				if (arr != null) arr.resize(0);
+
 		stagesFunc(stage -> stage.destroy());
 
 		FlxG.stage.removeEventListener(KeyboardEvent.KEY_DOWN, onKeyPress);
 		FlxG.stage.removeEventListener(KeyboardEvent.KEY_UP, onKeyRelease);
 
-		FlxG.camera.filters = [];
+		if (FlxG.camera != null) FlxG.camera.filters = [];
+		if (camGame != null) camGame.filters = [];
+		if (camHUD != null) camHUD.filters = [];
+		if (camOther != null) camOther.filters = [];
+		runtimeShaders.clear();
 		FlxG.maxElapsed = 0.1;
 
-		#if FLX_PITCH FlxG.sound.music.pitch = 1; #end
+		#if FLX_PITCH
+		if (FlxG.sound.music != null) FlxG.sound.music.pitch = 1;
+		#end
 		FlxG.animationTimeScale = 1;
 
 		Note.globalRgbShaders = [];
@@ -6220,22 +6249,24 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 				FlxG.drawFramerate = ClientPrefs.data.framerate;
 				FlxG.updateFramerate = ClientPrefs.data.framerate;
 			}
-			if (!previewRender) video.destroy();
+			if (!previewRender && video != null) video.destroy();
 
 			FlxG.stage.application.window.vsync = ClientPrefs.data.vsync;
 			ClientPrefs.data.noteOffset = backupOffset;
 
-			if (video.wentPreview != null) ClientPrefs.data.previewRender = false;
+			if (video != null && video.wentPreview != null) ClientPrefs.data.previewRender = false;
 		}
 		#end
 
 		LuaUtils._noteOverrides.clear();
 		inPlayState = false;
+
 		// No GC mode: one full collection on exit, then GC stays disabled for the session
 		if (ClientPrefs.data.disableGC)
 			MemoryUtil.collect(true);
 		super.destroy();
 	}
+
 
 	var lastStepHit:Float = -1;
 
@@ -6557,8 +6588,10 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 			excludeValues = _defaultExcludeValues;
 
 		arr.resize(0);
-		for (script in luaArray)
+		if (luaArray == null) return returnVal;
+		for (script in luaArray.copy())
 		{
+			if (script == null) continue;
 			if (script.closed)
 			{
 				arr.push(script);
@@ -6607,18 +6640,20 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 		// OPTIMIZATION: never mutate the caller's array (it may be a shared static like _defaultExcludeValues).
 		// Semantics preserved: Function_Continue is always treated as excluded.
 
+		if (hscriptArray == null) return returnVal;
 		if (hscriptArray.length < 1)
 			return returnVal;
 
-		for (script in hscriptArray)
+		for (script in hscriptArray.copy())
 		{
 			@:privateAccess
-			if (script == null || !script.exists(funcToCall) || exclusions.contains(script.origin))
+			if (script == null || script.interp == null || !script.exists(funcToCall) || exclusions.contains(script.origin))
 				continue;
 
 			try
 			{
 				var callValue = script.call(funcToCall, args);
+				if (callValue == null) continue;
 				myValue = callValue.returnValue;
 
 				if ((myValue == LuaUtils.Function_StopHScript || myValue == LuaUtils.Function_StopAll)
@@ -6654,13 +6689,14 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 	public function setOnLuas(variable:String, arg:Dynamic, exclusions:Array<String> = null)
 	{
 		#if LUA_ALLOWED
-		if (luaArray.length < 1)
+		if (luaArray == null || luaArray.length < 1)
 			return;
 
 		if (exclusions == null)
 			exclusions = _emptyExclusions;
-		for (script in luaArray)
+		for (script in luaArray.copy())
 		{
+			if (script == null || script.closed) continue;
 			if (exclusions.contains(script.scriptName))
 				continue;
 
@@ -6672,13 +6708,15 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 	public function setOnHScript(variable:String, arg:Dynamic, exclusions:Array<String> = null)
 	{
 		#if HSCRIPT_ALLOWED
-		if (hscriptArray.length < 1)
+		if (hscriptArray == null || hscriptArray.length < 1)
 			return;
 
 		if (exclusions == null)
 			exclusions = _emptyExclusions;
-		for (script in hscriptArray)
+		for (script in hscriptArray.copy())
 		{
+			@:privateAccess
+			if (script == null || script.interp == null) continue;
 			if (exclusions.contains(script.origin))
 				continue;
 

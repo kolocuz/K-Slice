@@ -270,7 +270,16 @@ class ExtraFunctions
 			return false;
 		});
 		Lua_helper.add_callback(lua, "getTextFromFile", function(path:String, ?ignoreModFolders:Bool = false) {
-			return Paths.getTextFromFile(path, ignoreModFolders);
+			if(path == null || path.length == 0) {
+				FunkinLua.luaTrace("getTextFromFile: invalid path!", false, false, FlxColor.RED);
+				return null;
+			}
+			try {
+				return Paths.getTextFromFile(path, ignoreModFolders);
+			} catch(e:Dynamic) {
+				FunkinLua.luaTrace("getTextFromFile: Error trying to read " + path + ": " + e, false, false, FlxColor.RED);
+				return null;
+			}
 		});
 		Lua_helper.add_callback(lua, "directoryFileList", function(folder:String) {
 			var list:Array<String> = [];

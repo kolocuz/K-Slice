@@ -58,7 +58,25 @@ class FFMpeg {
 
     public function setup(testMode:Bool = false) {
         var executable:String = #if windows 'ffmpeg.exe' #else 'ffmpeg' #end;
-        if (!FileSystem.exists(executable)) {
+        var found:Bool = FileSystem.exists(executable);
+        if (!found)
+        {
+            var pathEnv:String = Sys.getEnv('PATH');
+            if (pathEnv != null)
+            {
+                for (dir in pathEnv.split(#if windows ';' #else ':' #end))
+                {
+                    if (dir == null || dir.length == 0) continue;
+                    if (FileSystem.exists(dir + '/' + executable))
+                    {
+                        executable = dir + '/' + executable;
+                        found = true;
+                        break;
+                    }
+                }
+            }
+        }
+        if (!found) {
             if (testMode) {
                 throw "not found ffmpeg";
             } {
@@ -109,7 +127,7 @@ class FFMpeg {
         arguments.push(fileName + fileExts);
         
         if (!ClientPrefs.data.previewRender && !testMode) trace("running " + arguments);
-        process = new Process('ffmpeg', arguments);
+        process = new Process(executable, arguments);
 
         buffer = new Rectangle(0, 0, x, y);
         FlxG.autoPause = false;
@@ -156,6 +174,7 @@ class FFMpeg {
         var added:Bool = false;
         while (!added)
         {
+            if (!writerRunning || process == null || process.exitCode(false) != null) break;
             queueMutex.acquire();
             if (writeQueue.length < MAX_QUEUE)
             {
@@ -182,6 +201,9 @@ class FFMpeg {
     public function destroy():Void
     {
         writerRunning = false;
+        queueMutex.acquire();
+        writeQueue = [];
+        queueMutex.release();
 
         if (writerThread != null)
         {

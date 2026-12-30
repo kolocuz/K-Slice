@@ -208,6 +208,16 @@ class FlxTimer implements IFlxDestroyable
 	{
 		_timeCounter += elapsed;
 
+		if (time == 0)
+		{
+			// A zero-duration timer fires once on the next update and ignores loops.
+			// Without this guard, loops = 0 would subtract 0 forever in the while loop.
+			_timeCounter = 0;
+			_loopsCounter = 1;
+			finished = true;
+			return;
+		}
+
 		while ((_timeCounter >= time) && active && !finished)
 		{
 			_timeCounter -= time;

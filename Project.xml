@@ -5,9 +5,9 @@ xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
 xmlns:config="http://openfl.org"
 xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/xsd/project-1.0.4.xsd">
 	<!-- _________________________ Application Settings _________________________ -->
-	<app unless="PROFILE_BUILD || mobile" title="Friday Night Funkin': K-Slice" file="K-Slice" packageName="com.kolocuz.kslice" package="com.kolocuz.kslice" main="Main" version="0.2.1" company="Kolocuz" />
-	<app if="PROFILE_BUILD" title="K-Slice Engine Profiling build" file="K-Slice" packageName="com.kolocuz.testKslice" package="com.kolocuz.testKslice" main="Main" version="0.2.1"  company="Kolocuz" />
-	<app if="mobile" unless="PROFILE_BUILD" title="K-Slice Engine" file="K-Slice" packageName="com.kolocuz.kslice" package="com.kolocuz.kslice" main="Main" version="0.2.1"  company="Kolocuz" />
+	<app unless="PROFILE_BUILD || mobile" title="Friday Night Funkin': K-Slice" file="K-Slice" packageName="com.kolocuz.kslice" package="com.kolocuz.kslice" main="Main" version="0.3.0" company="Kolocuz" />
+	<app if="PROFILE_BUILD" title="K-Slice Engine Profiling build" file="K-Slice" packageName="com.kolocuz.testKslice" package="com.kolocuz.testKslice" main="Main" version="0.3.0"  company="Kolocuz" />
+	<app if="mobile" unless="PROFILE_BUILD" title="K-Slice Engine" file="K-Slice" packageName="com.kolocuz.kslice" package="com.kolocuz.kslice" main="Main" version="0.3.0"  company="Kolocuz" />
 
 	<!--Switch Export with Unique ApplicationID and Icon-->
 	<set name="APP_ID" value="0x0100f6c013bbc000" />
@@ -45,8 +45,8 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 	<!-- Enables Discord's Rich Presence integration -->
 	<define name="DISCORD_ALLOWED" if="desktop" unless="hl"/>
 	
-	<!-- Adds a Base game content to your build. Disabled on web by default to save RAM unless explicitly requested. -->
-	<define name="BASE_GAME_FILES" unless="NO_BASEGAME_FILES || web" />
+	<define name="BASE_GAME_FILES" unless="NO_BASEGAME_FILES" />
+	<define name="NO_BASE_WEEKS" unless="INCLUDE_BASE_WEEKS" />
 
 	<!-- Adds support for touchscreen devices (like mobiles) -->
 	<define name="TOUCH_CONTROLS_ALLOWED" if="mobile || web || debug" />
@@ -61,7 +61,7 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 	<!-- <define name="ATSC_SUPPORT" if="android"/>  -->
 	
 	<!-- Displays a "Touch here to play" screen-->
-	<define name="TOUCH_HERE_TO_PLAY" if="TOUCH_CONTROLS_ALLOWED debug"/>
+	<define name="TOUCH_HERE_TO_PLAY" if="TOUCH_CONTROLS_ALLOWED &amp;&amp; debug"/>
 
 	<!-- Other stuff -->
 	<define name="ACHIEVEMENTS_ALLOWED" />
@@ -71,8 +71,7 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 	<define name="SHOW_LOADING_SCREEN" />
 
 	<!-- Forces the game to unload UI assets before loading the song assets -->
-	<!-- <define name="STRICT_LOADING_SCREEN" /> -->
-	<define name="STRICT_LOADING_SCREEN" if="mobile || web" />
+	<define name="STRICT_LOADING_SCREEN" />
 
 	<define name="MULTITHREADED_LOADING" if="cpp" /> <!-- UNCOMMENTING THIS LINE WILL ENABLE MULTITHREADED LOADING, WHICH IMPROVES LOADING TIMES, BUT WITH A LOW CHANCE FOR THE GAME FREEZE ON SONG LOAD -->
 	<define name="PSYCH_WATERMARKS"/> <!-- DELETE THIS TO REMOVE THE PSYCH LOGO FROM LOADING SCREEN -->
@@ -130,6 +129,11 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 	<set name="BUILD_DIR" value="export/release" unless="debug || HXCPP_TRACY" />
 	<set name="BUILD_DIR" value="export/32bit" if="32bits" />
 
+	<set name="BUILD_DIR" value="export/release_with_weeks" if="INCLUDE_BASE_WEEKS" unless="debug" />
+	<set name="BUILD_DIR" value="export/debug_with_weeks" if="INCLUDE_BASE_WEEKS &amp;&amp; debug" />
+	<set name="BUILD_DIR" value="export/release_nobase" if="NO_BASEGAME_FILES" unless="debug" />
+	<set name="BUILD_DIR" value="export/debug_nobase" if="NO_BASEGAME_FILES &amp;&amp; debug" />
+
 	<classpath name="source" />
 	<java if="android" path="source/mobile/external/android/java" />
 
@@ -178,19 +182,20 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 	<section if="BASE_GAME_FILES">
 
 		<section if="ATSC_SUPPORT">
-			<assets path="assets/base_game/week_data" rename="assets"   exclude="*.png"/>
-			<assets path="assets/base_game/week_data/week6" rename="assets/week6"   include="*.png"/>
+			<assets path="assets/base_game/week_data" rename="assets" exclude="*.png"/>
+			<assets path="assets/base_game/week_data/week6" rename="assets/week6" include="*.png"/>
 			<assets path="assets/base_game/characters" rename="assets/shared/images/characters" exclude="*.png"/>
 		</section>
 
 		<section unless="ATSC_SUPPORT">
 			<assets path="assets/base_game/week_data" rename="assets" library="weeks" exclude="*.astc" if="web"/>
+			<assets path="assets/base_game/week_data" rename="assets" exclude="*.astc" unless="web"/>
 			<assets path="assets/base_game/characters" rename="assets/shared/images/characters" library="weeks" exclude="*.astc" if="web"/>
-
-			<assets path="assets/base_game/week_data" rename="assets"   exclude="*.astc" unless="web"/>
 			<assets path="assets/base_game/characters" rename="assets/shared/images/characters" exclude="*.astc" unless="web"/>
 		</section>
-		<assets path="assets/base_game/shared" rename="assets/shared" />
+
+		<assets path="assets/base_game/shared" rename="assets/shared" exclude="weeks" if="NO_BASE_WEEKS"/>
+		<assets path="assets/base_game/shared" rename="assets/shared" unless="NO_BASE_WEEKS"/>
 		<assets path="assets/base_game/characters_pixel" rename="assets/shared/images/characters" />
 	</section>
 
@@ -247,15 +252,13 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 	
 	<!-- ______________________________ Haxedefines _____________________________ -->
 
-	<!-- Use C++11 Libraries on build -->
-	<haxedef name="HXCPP_CPP11" if="cpp" />
-
 	<!-- Allow working memory greater than 1 gigabyte -->
 	<haxedef name="HXCPP_GC_BIG_BLOCKS" if="cpp" />
 
-	<!-- Enable experimental generational garbage collector -->
-	<haxedef name="HXCPP_GC_GENERATIONAL" if="cpp" unless="HXCPP_TRACY_MEMORY" />
-	
+	<!-- Monitor GC times and expand the heap when collections run long:
+	     fewer GC pauses, at the cost of extra RAM. -->
+	<haxedef name="HXCPP_GC_DYNAMIC_SIZE" if="cpp" />
+
 	<!-- Disable the Flixel core focus lost screen -->
 	<haxedef name="FLX_NO_FOCUS_LOST_SCREEN" />
 
@@ -271,14 +274,20 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 	<!-- I hate you @superpowers04 for changing commits like that -->
 	<define name="SHUT_UP_LINC_LUAJIT" />
 
-	<!--Used for crash handler-->
-        <section if="cpp">
-            <haxedef name="HXCPP_CHECK_POINTER" unless="release" />
-            <!-- <haxedef name="HXCPP_GC_MOVING" unless="HXCPP_TRACY_MEMORY"/> -->
-            <haxedef name="HXCPP_STACK_LINE" unless="release" />
-            <haxedef name="HXCPP_STACK_TRACE" unless="release" />
-            <haxedef name="HXCPP_CATCH_SEGV" />
-        </section>
+	<!-- C++ standard & Crash handler -->
+	<section if="cpp">
+		<haxedef name="HXCPP_CPP11" unless="final" />
+		<haxedef name="HXCPP_CPP17" if="final" />
+
+		<haxedef name="HXCPP_CHECK_POINTER" if="final" />
+		<haxedef name="HXCPP_STACK_LINE" if="final" />
+
+		<haxedef name="HXCPP_STACK_TRACE" unless="final" />
+		<haxedef name="HXCPP_CATCH_SEGV" unless="final" />
+
+		<haxedef name="no-debug" if="final" />
+	</section>
+
 
 	<!-- Desktop-only native chart cache (LZMA); never built on mobile -->
 	<section if="cpp" unless="mobile">
@@ -316,7 +325,7 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 	<!-- Disable deprecated warnings -->
 	<haxedef name='no-deprecation-warnings' />	
 	<!-- for lime to not recompile asset cache on every build-->
-	<haxedef name='lime_disable_assets_version' />	
+	<haxedef name='lime_disable_assets_version' unless="INCLUDE_BASE_WEEKS || NO_BASEGAME_FILES" />
 	<!--Disable deprecated warnings-->
 	<haxedef name='no_ssl' if="hl" />	
 
@@ -326,9 +335,11 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 
 	<!-- ==================== RELEASE BUILD OPTIMIZATIONS ==================== -->
 	<section unless="debug">
-		<haxedef name="HXCPP_OPTIMIZE_LINK" if="desktop release" />
-		<haxedef name="HXCPP_FAST_LINK" />
+		<haxedef name="HXCPP_FAST_LINK" unless="final" />
+
+		<haxedef name="HXCPP_OPTIMIZE_LINK" if="desktop final" />
 	</section>
+
 
 	<!-- ==================== FULL HAXE & LIBS EXPOSURE ==================== -->
 	<!-- Enable standard DCE on web to reduce JS bundle memory footprint -->

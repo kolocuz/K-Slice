@@ -1297,20 +1297,25 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 	
 					notes.sort(PlayState.sortByTime);
 					var noteSec:Int = 0;
-					var nextSectionTime:Float = cachedSectionTimes[noteSec + 1];
-					var curSectionTime:Float = cachedSectionTimes[noteSec];
-					for (num => note in notes)
+					if(cachedSectionTimes.length > 0)
 					{
-						if(note == null) continue;
-			
-						while(cachedSectionTimes[noteSec + 1] <= note.strumTime)
+						var nextSectionTime:Float = cachedSectionTimes.length > 1 ? cachedSectionTimes[noteSec + 1] : cachedSectionTimes[noteSec];
+						var curSectionTime:Float = cachedSectionTimes[noteSec];
+						for (num => note in notes)
 						{
-							noteSec++;
-							nextSectionTime = cachedSectionTimes[noteSec + 1];
-							curSectionTime = cachedSectionTimes[noteSec];
+							if(note == null) continue;
+
+							while(noteSec + 1 < cachedSectionTimes.length && cachedSectionTimes[noteSec + 1] <= note.strumTime)
+							{
+								noteSec++;
+								nextSectionTime = noteSec + 1 < cachedSectionTimes.length ? cachedSectionTimes[noteSec + 1] : cachedSectionTimes[noteSec];
+								curSectionTime = cachedSectionTimes[noteSec];
+							}
+							noteSec = Std.int(FlxMath.bound(noteSec, 0, cachedSectionTimes.length - 1));
+							positionNoteYOnTime(note, noteSec);
+							var crochets:Float = noteSec < cachedSectionCrochets.length ? cachedSectionCrochets[noteSec] : 4;
+							note.updateSustainToZoom(crochets / 4, curZoom);
 						}
-						positionNoteYOnTime(note, noteSec);
-						note.updateSustainToZoom(cachedSectionCrochets[noteSec] / 4, curZoom);
 					}
 	
 					for (event in events)
@@ -2338,7 +2343,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 		trace('song completed');
 		setSongPlaying(false);
 		Conductor.songPosition = FlxG.sound.music.time = vocals.time = opponentVocals.time = FlxG.sound.music.length - 1;
-		curSec = PlayState.SONG.notes.length - 1;
+		curSec = PlayState.SONG.notes.length > 0 ? PlayState.SONG.notes.length - 1 : 0;
 		forceDataUpdate = true;
 	}
 
@@ -5525,7 +5530,7 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 					var changedSelected:Bool = false;
 					for(i in num...notes.length)
 					{
-						var n = notes[num];
+						var n = notes[i];
 						if(n != null)
 						{
 							if(selectedNotes.contains(n))
@@ -5683,6 +5688,8 @@ class ChartingState extends MusicBeatState implements PsychUIEventHandler.PsychU
 
 	override function destroy()
 	{
+		if(FlxG.sound.music != null && FlxG.sound.music.onComplete != null)
+			FlxG.sound.music.onComplete = null;
 		Note.globalRgbShaders = [];
 		backend.NoteTypesConfig.clearNoteTypesData();
 

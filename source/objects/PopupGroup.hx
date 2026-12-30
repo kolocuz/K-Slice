@@ -29,6 +29,6 @@ class PopupGroup extends FlxTypedGroup<Popup>
     }
 
     function compare(a:Float, b:Float):Int {
-        return a > b ? a == b ? 1 : 0 : -1;
+        return a < b ? -1 : a > b ? 1 : 0;
     }
 }

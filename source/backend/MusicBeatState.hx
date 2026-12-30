@@ -207,11 +207,18 @@ class MusicBeatState extends FlxState
 
 	private function updateSection():Void
 	{
-		if (stepsToDo < 1) stepsToDo = Math.round(getBeatsOnSection() * 4);
+		if (stepsToDo < 1)
+		{
+			var beats = getBeatsOnSection();
+			if (beats <= 0) beats = 4;
+			stepsToDo = Math.round(beats * 4);
+		}
 		while(curStep >= stepsToDo)
 		{
 			curSection++;
-			stepsToDo += Math.round(getBeatsOnSection() * 4);
+			var beats = getBeatsOnSection();
+			if (beats <= 0) beats = 4;
+			stepsToDo += Math.round(beats * 4);
 			sectionHit();
 		}
 	}

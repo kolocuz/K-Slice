@@ -98,6 +98,9 @@ class FreeplayState extends MusicBeatState
 		PlayState.isStoryMode = false;
 		WeekData.reloadWeekFiles(false);
 
+		// Classic freeplay uses the system pointer so players can click/search.
+		FlxG.mouse.visible = !Controls.instance.controllerMode;
+
 		#if DISCORD_ALLOWED
 		// Updating Discord Rich Presence
 		DiscordClient.changePresence("In the Old Freeplay Menus", null);
@@ -202,9 +205,12 @@ class FreeplayState extends MusicBeatState
 		add(loadingText);
 
 		if(curSelected >= songs.length) curSelected = 0;
-		bg.color = songs[curSelected].color;
-		intendedColor = bg.color;
-		lerpSelected = curSelected;
+		if (songs.length > 0)
+		{
+			bg.color = songs[curSelected].color;
+			intendedColor = bg.color;
+			lerpSelected = curSelected;
+		}
 
 		curDifficulty = Math.round(Math.max(0, Difficulty.defaultList.indexOf(lastDifficultyName)));
 
@@ -628,7 +634,7 @@ class FreeplayState extends MusicBeatState
 				player.pauseOrResume(!player.playing);
 			}
 		}
-		else if (controls.ACCEPT && !player.playingMusic && !typingSearch)
+		else if (controls.ACCEPT && !player.playingMusic && !typingSearch && songs.length > 0)
 		{
 			persistentUpdate = false;
 			var songLowercase:String = Paths.formatToSongPath(songs[curSelected].name);
@@ -739,7 +745,7 @@ class FreeplayState extends MusicBeatState
 
 	function changeDiff(change:Int = 0)
 	{
-		if (player.playingMusic)
+		if (player.playingMusic || songs.length == 0)
 			return;
 
 		curDifficulty = FlxMath.wrap(curDifficulty + change, 0, Difficulty.list.length-1);
@@ -881,6 +887,7 @@ class FreeplayState extends MusicBeatState
 
 	override function destroy():Void
 	{
+		FlxG.mouse.visible = false;
 		if(songSearchText != null)
 		{
 			if(songSearchText.parent != null)

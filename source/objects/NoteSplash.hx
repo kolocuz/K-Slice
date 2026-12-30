@@ -203,11 +203,17 @@ class NoteSplash extends FlxSprite
 	var castNote:CastNote;
 	public function spawnSplashNote(note:Note, ?noteData:Null<Int>, ?randomize:Bool = true)
 	{	
+		if (note != null && note.noteSplashData.disabled)
+			return;
+
 		if (note != null && note.noteSplashData.texture != null)
 			loadSplash(note.noteSplashData.texture);
 
 		if (note != null && note.noteSplashData.disabled)
 			return;
+
+		spawned = true;
+		aliveTime = 0;
 
 		if (babyArrow != null)
 			setPosition(babyArrow.x - Note.swagWidth * 0.95, babyArrow.y - Note.swagWidth); // To prevent it from being misplaced for one game tick
@@ -447,6 +453,7 @@ class NoteSplash extends FlxSprite
 
 	override function kill() {
 		super.kill();
+		spawned = false;
 	}
 	
 	function set_maxAnims(value:Int)

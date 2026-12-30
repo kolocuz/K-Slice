@@ -259,7 +259,15 @@ class CustomState extends MusicBeatState
 				script.set(key, value);
 		}
 
-		script.execute();
+		try
+		{
+			script.execute();
+		}
+		catch (e:Dynamic)
+		{
+			try script.destroy() catch (_:Dynamic) {}
+			throw e;
+		}
 		return script;
 	}
 

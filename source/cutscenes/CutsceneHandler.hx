@@ -61,8 +61,8 @@ class CutsceneHandler extends FlxBasic
 		cutsceneTime += elapsed;
 		while(timedEvents.length > 0 && timedEvents[0].time <= cutsceneTime)
 		{
-			timedEvents[0].func();
-			timedEvents.shift();
+			var event = timedEvents.shift();
+			if(event != null && event.func != null) event.func();
 		}
 		
 		if(_canSkip && cutsceneTime > 0.1)

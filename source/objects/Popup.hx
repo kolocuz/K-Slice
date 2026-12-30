@@ -145,6 +145,7 @@ class Popup extends FlxSprite {
     }
 
     override public function kill() {
+        if (type == NONE) return;
         type = NONE;
         exists = visible = false;
         i.popUpGroup.push(this);

@@ -138,8 +138,9 @@ class StoryMenuState extends MusicBeatState
 		for (i in 0...WeekData.weeksList.length)
 		{
 			var weekFile:WeekData = WeekData.weeksLoaded.get(WeekData.weeksList[i]);
+			if (weekFile == null) continue;
 			var isLocked:Bool = FreeplayHelpers.weekIsLocked(WeekData.weeksList[i]);
-			if ((!isLocked || !weekFile.hiddenUntilUnlocked) && weekFile != null)
+			if (!isLocked || !weekFile.hiddenUntilUnlocked)
 			{
 				loadedWeeks.push(weekFile);
 				ModsHelper.setDirectoryFromWeek(weekFile);
@@ -168,6 +169,11 @@ class StoryMenuState extends MusicBeatState
 			}
 		}
 
+		if (loadedWeeks.length < 1)
+		{
+			MusicBeatState.switchState(new MainMenuState());
+			return;
+		}
 		ModsHelper.setDirectoryFromWeek(loadedWeeks[0]);
 		var charArray:Array<String> = loadedWeeks[0].weekCharacters;
 		for (char in 0...3)
@@ -435,6 +441,8 @@ class StoryMenuState extends MusicBeatState
 
 	function selectWeek()
 	{
+		if (loadedWeeks.length < 1 || curWeek < 0 || curWeek >= loadedWeeks.length)
+			return;
 		if (!FreeplayHelpers.weekIsLocked(loadedWeeks[curWeek].fileName))
 		{
 			var succsess = StoryModeHooks.prepareWeek(this);
@@ -462,6 +470,8 @@ class StoryMenuState extends MusicBeatState
 
 	function changeDifficulty(change:Int = 0):Void
 	{
+		if (loadedWeeks.length < 1 || curWeek < 0 || curWeek >= loadedWeeks.length)
+			return;
 		curDifficulty += change;
 
 		if (curDifficulty < 0)

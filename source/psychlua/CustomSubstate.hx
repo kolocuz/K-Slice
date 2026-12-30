@@ -32,6 +32,10 @@ class CustomSubstate extends MusicBeatSubstate
 	}
 	#end
 	
+	public static var pausedGame:Bool = false;
+	private var savedFollowLerp:Float = 0.1;
+	private var didPauseGame:Bool = false;
+
 	public static function openCustomSubstate(name:String, ?pauseGame:Bool = false)
 	{
 		if(PlayState.instance == null)
@@ -40,18 +44,35 @@ class CustomSubstate extends MusicBeatSubstate
 			return;
 		}
 
-		if(pauseGame)
+		if(instance != null)
 		{
-			FlxG.camera.followLerp = 0;
+			closeCustomSubstate();
+			if(PlayState.instance != null && PlayState.instance.subState != null)
+				PlayState.instance.resetSubState();
+		}
+
+		var startedPause:Bool = false;
+		var previousFollowLerp:Float = 0.1;
+		if(pauseGame && !pausedGame)
+		{
+			startedPause = true;
+			pausedGame = true;
+			if (FlxG.camera != null)
+			{
+				previousFollowLerp = FlxG.camera.followLerp;
+				FlxG.camera.followLerp = 0;
+			}
 			PlayState.instance.persistentUpdate = false;
 			PlayState.instance.persistentDraw = true;
 			PlayState.instance.paused = true;
-			if(FlxG.sound.music != null) {
+			if(FlxG.sound.music != null)
 				FlxG.sound.music.pause();
+			if(PlayState.instance.vocals != null)
 				PlayState.instance.vocals.pause();
-			}
 		}
 		instance = new CustomSubstate(name);
+		instance.didPauseGame = startedPause;
+		instance.savedFollowLerp = previousFollowLerp;
 		PlayState.instance.openSubState(instance);
 	}
 
@@ -223,6 +244,21 @@ class CustomSubstate extends MusicBeatSubstate
 			PlayState.instance.callOnScripts('onCustomSubstateDestroy', [name]);
 			PlayState.instance.setOnHScript('customSubstate', null);
 			PlayState.instance.setOnHScript('customSubstateName', 'unnamed');
+			if(didPauseGame)
+			{
+				didPauseGame = false;
+				pausedGame = false;
+				if (FlxG.camera != null) FlxG.camera.followLerp = savedFollowLerp;
+				PlayState.instance.persistentUpdate = true;
+				PlayState.instance.persistentDraw = true;
+				PlayState.instance.paused = false;
+				if(FlxG.sound.music != null)
+					FlxG.sound.music.resume();
+				if(PlayState.instance.vocals != null)
+					PlayState.instance.vocals.resume();
+				if(PlayState.instance.opponentVocals != null)
+					PlayState.instance.opponentVocals.resume();
+			}
 		}
 
 		instance = null;

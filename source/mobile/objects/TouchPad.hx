@@ -99,8 +99,6 @@ class TouchPad extends MobileInputManager
 	override public function destroy()
 	{
 		super.destroy();
-		onButtonUp.destroy();
-		onButtonDown.destroy();
 
 		for (fieldName in Reflect.fields(this))
 		{
@@ -108,6 +106,8 @@ class TouchPad extends MobileInputManager
 			if (Std.isOfType(field, TouchButton))
 				Reflect.setField(this, fieldName, FlxDestroyUtil.destroy(field));
 		}
+		onButtonUp.destroy();
+		onButtonDown.destroy();
 	}
 
 	public function setExtrasDefaultPos()
@@ -140,11 +140,15 @@ class TouchPad extends MobileInputManager
 			var field = Reflect.field(this, button);
 			if (button.toLowerCase().contains('extra') && Std.isOfType(field, TouchButton))
 			{
-				if (MobileData.save.data.extraData.length > int)
+				if (MobileData.save.data.extraData.length <= int)
 					setExtrasDefaultPos();
+				if (MobileData.save.data.extraData.length <= int) break;
 				var point = MobileData.save.data.extraData[int];
-				field.x = point.x;
-				field.y = point.y;
+				if (point != null)
+				{
+					field.x = point.x;
+					field.y = point.y;
+				}
 				int++;
 			}
 		}

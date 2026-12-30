@@ -231,6 +231,7 @@ class Note extends FlxSprite
 
 			noteFramesCollection = Paths.noteSkinFramesMap.get(value);
 			noteFramesAnimation = Paths.noteSkinAnimsMap.get(value);
+			if (noteFramesCollection == null || noteFramesAnimation == null) return value;
 			if (frames != noteFramesCollection) frames = noteFramesCollection;
 			if (animation != noteFramesAnimation) animation.copyFrom(noteFramesAnimation);
 			
@@ -466,6 +467,7 @@ class Note extends FlxSprite
 
 	function attemptToAddAnimationByPrefix(name:String, prefix:String, framerate:Float = 24, doLoop:Bool = true)
 	{
+		if (frames == null || frames.frames == null) return;
 		var animFrames = [];
 		@:privateAccess
 		animation.findByPrefix(animFrames, prefix);
@@ -473,6 +475,7 @@ class Note extends FlxSprite
 
 		animation.addByPrefix(name, prefix, framerate, doLoop);
 	}
+
 
 	var songTime:Float = 0;
 	var safeZone:Float = 0;

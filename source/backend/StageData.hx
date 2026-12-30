@@ -82,6 +82,10 @@ class StageData {
 			if(NativeFileSystem.exists(path))
 				return cast tjson.TJSON.parse(NativeFileSystem.getContent(path));
 		}
+		catch(e:Dynamic)
+		{
+			trace('[StageData] Failed to parse stage "${stage}": ${e}');
+		}
 		return dummy();
 	}
 
@@ -115,7 +119,7 @@ class StageData {
 		var addedObjects:Map<String, FlxSprite> = [];
 		for (num => data in objectList)
 		{
-			if (addedObjects.exists(data)) continue;
+			if (data.name != null && addedObjects.exists(data.name)) continue;
 
 			switch(data.type)
 			{

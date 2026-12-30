@@ -10,7 +10,7 @@ class CallbackHandler
 
 	// Cache "Lua state -> the script owning it". Replaces the linear luaArray scan
 	// for local callbacks (was O(N) on every call).
-	static var _scriptByState:Map<State, FunkinLua> = new Map<State, FunkinLua>();
+	static var _scriptByState:Map<String, FunkinLua> = new Map<String, FunkinLua>();
 	static var _stateCacheVersion:Int = -1;
 	// PlayState the cache was built from: outside gameplay (CustomState, a standalone
 	// CustomSubstate, PlayState.instance == null) it is rebuilt as an empty map and
@@ -20,57 +20,59 @@ class CallbackHandler
 	static function getScriptForState(l:State):FunkinLua
 	{
 		var game:PlayState = PlayState.instance;
+		if (game == null)
+		{
+			_scriptByState.clear();
+			_stateCacheVersion = scriptListVersion;
+			_stateCacheGame = null;
+			return null;
+		}
 		if (_stateCacheVersion != scriptListVersion || _stateCacheGame != game)
 		{
 			_scriptByState.clear();
-			if (game != null && game.luaArray != null)
+			if (game.luaArray != null)
 			{
 				for (script in game.luaArray)
-					if (script != null && script.lua != null) _scriptByState.set(script.lua, script);
+					if (script != null && script.lua != null) _scriptByState.set(Lua_helper.getStateKey(script.lua), script);
 			}
 			_stateCacheVersion = scriptListVersion;
 			_stateCacheGame = game;
 		}
-		return _scriptByState.get(l);
+		return _scriptByState.get(Lua_helper.getStateKey(l));
 	}
 
 	public static inline function call(l:State, fname:String):Int
 	{
+		if(l == null || fname == null) return 0;
+
+		var script:FunkinLua = FunkinLua.lastCalledScript;
+		if(script == null || script.lua != l) script = getScriptForState(l);
+		if(script == null)
+		{
+			//Fallback linear scan: the cache may not know about this script yet
+			var game:PlayState = PlayState.instance;
+			if(game != null && game.luaArray != null)
+			{
+				for (other in game.luaArray)
+					if(other != null && other.lua == l)
+					{
+						script = other;
+						break;
+					}
+			}
+		}
+		if(script != null && (script.closed || script.lua == null)) return 0;
+
+		var luaTop:Int = -1;
 		try
 		{
-			//trace('calling $fname');
+			luaTop = Lua.gettop(l);
+
 			//Global script functions are looked up in the shared registry first (fast path)
-			var cbf:Dynamic = Lua_helper.callbacks.get(fname);
-
-			if(cbf == null)
-			{
-				//Local functions have the lowest priority
-				//This is to prevent a "for" loop being called in every single operation,
-				//so that it only loops on reserved/special functions
-				var last:FunkinLua = FunkinLua.lastCalledScript;
-				if(last != null && last.lua == l) cbf = last.callbacks.get(fname);
-				else
-				{
-					var script:FunkinLua = getScriptForState(l);
-					if(script != null) cbf = script.callbacks.get(fname);
-					else
-					{
-						//Fallback linear scan: the cache may not know about this script yet
-						var game:PlayState = PlayState.instance;
-						if(game != null && game.luaArray != null)
-						{
-							for (other in game.luaArray)
-								if(other != null && other.lua == l)
-								{
-									cbf = other.callbacks.get(fname);
-									break;
-								}
-						}
-					}
-				}
-			}
-
-			if(cbf == null) return 0;
+			var stateCallbacks = Lua_helper.callbacks.get(Lua_helper.getStateKey(l));
+			var cbf:Dynamic = stateCallbacks != null ? stateCallbacks.get(fname) : null;
+			if(cbf == null && script != null) cbf = script.callbacks.get(fname);
+			if(cbf == null) { Lua.settop(l, luaTop); return 0; }
 
 			var nparams:Int = Lua.gettop(l);
 			var args:Array<Dynamic> = [];
@@ -84,19 +86,40 @@ class CallbackHandler
 
 			ret = Reflect.callMethod(null,cbf,args);
 
-			if(ret != null){
-				Convert.toLua(l, ret);
-				return 1;
-			}
-		}
-		catch(e:haxe.Exception)
-		{
-			if(Lua_helper.sendErrorsToLua)
+			// The callback could have closed or stopped its script while running.
+			if(script != null && (script.closed || script.lua == null))
 			{
-				LuaL.error(l, 'CALLBACK ERROR! ${e.details()}');
+				if(l != null && luaTop >= 0) Lua.settop(l, luaTop);
 				return 0;
 			}
-			throw e;
+			if(l == null) return 0;
+
+			if(ret != null){
+				if(Convert.toLua(l, ret)) return 1;
+				Lua.settop(l, luaTop);
+				return 0;
+			}
+			if(luaTop >= 0) Lua.settop(l, luaTop);
+		}
+		catch(e:Dynamic)
+		{
+			var msg:String = Std.string(e);
+			var errClass:String = '';
+			try {
+				var eType = Type.getClass(e);
+				if(eType != null) errClass = Type.getClassName(eType);
+			} catch(_:Dynamic) {}
+			var fatal:Bool = msg.indexOf('hxSehException') >= 0 || msg.indexOf('SehException') >= 0
+				|| errClass.indexOf('SehException') >= 0;
+			if(fatal) return 0;
+
+			if(luaTop >= 0 && l != null) Lua.settop(l, luaTop);
+			trace('CALLBACK ERROR ($fname): $msg');
+			if(Lua_helper.sendErrorsToLua && l != null)
+			{
+				LuaL.error(l, 'CALLBACK ERROR! $msg');
+				return 0;
+			}
 		}
 		return 0;
 	}

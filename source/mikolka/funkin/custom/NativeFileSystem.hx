@@ -255,10 +255,6 @@ class NativeFileSystem
 		#end
 
 		#if NATIVE_LOOKUP
-		#if OPENFL_LOOKUP
-		if (!isModded)
-			return false;
-		#end
 		if (!result)
 		{
 			result = sys.FileSystem.isDirectory(addCwd(directory));

@@ -800,6 +800,7 @@ class ModsMenuState extends MusicBeatState
 	{
 		if (mod == null)
 			mod = modsList.all[curSelectedMod];
+		if (mod == null) return;
 		if (position >= modsList.all.length)
 			position = 0;
 		else if (position < 0)
@@ -812,6 +813,8 @@ class ModsMenuState extends MusicBeatState
 
 		var curMod:ModItem = modsGroup.members[id];
 		if (curMod == null)
+			return;
+		if (modsGroup.members[position] == null)
 			return;
 
 		if (curMod.mustRestart || modsGroup.members[position].mustRestart)

@@ -19,6 +19,8 @@ class DiscordClient
 	// hides this field from scripts and reflection in general
 	@:unreflective private static var __thread:Thread;
 	@:unreflective private static var __shutdown:Bool = false;
+	@:unreflective private static var __threadAlive:Bool = false;
+	@:unreflective private static var __threadMutex:sys.thread.Mutex = new sys.thread.Mutex();
 
 	public static function check()
 	{
@@ -38,9 +40,33 @@ class DiscordClient
 
 	public dynamic static function shutdown()
 	{
+		if (!isInitialized && !__threadAlive && __thread == null)
+			return;
+		var hadInitialized:Bool = isInitialized;
 		isInitialized = false;
 		__shutdown = true;
-		Discord.Shutdown();
+		if (__thread == null)
+		{
+			if (hadInitialized)
+			{
+				__threadMutex.acquire();
+				Discord.Shutdown();
+				__threadMutex.release();
+			}
+			__shutdown = false;
+			return;
+		}
+		var waited:Float = 0;
+		while (__threadAlive && waited < 2.0)
+		{
+			Sys.sleep(0.01);
+			waited += 0.01;
+		}
+		if (!__threadAlive)
+		{
+			__thread = null;
+			__shutdown = false;
+		}
 	}
 	
 	private static function onReady(request:cpp.RawConstPointer<DiscordUser>):Void
@@ -78,12 +104,15 @@ class DiscordClient
 
 		if(!isInitialized) trace("Discord Client initialized");
 
-		if (__thread == null)
+		if (__thread == null || !__threadAlive)
 		{
+			__shutdown = false;
+			__threadAlive = true;
 			__thread = Thread.create(() ->
 			{
 				while (!__shutdown)
 				{
+					__threadMutex.acquire();
 					if (isInitialized)
 					{
 						#if DISCORD_DISABLE_IO_THREAD
@@ -91,10 +120,20 @@ class DiscordClient
 						#end
 						Discord.RunCallbacks();
 					}
+					__threadMutex.release();
 
-					// Wait 1 second until the next loop...
-					Sys.sleep(1.0);
+					// Wait up to 1 second, waking promptly on shutdown...
+					var slept:Float = 0;
+					while (!__shutdown && slept < 1.0)
+					{
+						Sys.sleep(0.05);
+						slept += 0.05;
+					}
 				}
+				__threadMutex.acquire();
+				Discord.Shutdown();
+				__threadMutex.release();
+				__threadAlive = false;
 			});
 		}
 		isInitialized = true;

@@ -627,3 +627,10 @@ setting_pause_music-breakfast: "Завтрак"
 setting_pause_music-breakfast_(pico): "Завтрак (Pico)"
 setting_pause_music-breakfast_(pixel): "Завтрак (Pixel)"
 setting_time_bar-time_elapsed_+_time_left: "Прошло + осталось"
+
+// Общие
+Yes: "Да"
+No: "Нет"
+Botplay: "Ботплей"
+Practice Mode: "Режим тренировки"
+Charting Mode: "Режим чартинга"

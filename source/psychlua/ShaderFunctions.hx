@@ -39,8 +39,13 @@ class ShaderFunctions
 
 			if(leObj != null) {
 				var arr:Array<String> = funk.runtimeShaders.get(shader);
-				leObj.shader = new FlxRuntimeShader(arr[0], arr[1]);
-				return true;
+				try {
+					leObj.shader = new FlxRuntimeShader(arr[0], arr[1]);
+					return true;
+				} catch(e:Dynamic) {
+					FunkinLua.luaTrace('setSpriteShader: Failed to create shader $shader: $e', false, false, FlxColor.RED);
+					return false;
+				}
 			}
 			#else
 			FunkinLua.luaTrace("setSpriteShader: Platform unsupported for Runtime Shaders!", false, false, FlxColor.RED);
@@ -156,8 +161,13 @@ class ShaderFunctions
 				FunkinLua.luaTrace("setShaderBool: Shader is not FlxRuntimeShader!", false, false, FlxColor.RED);
 				return false;
 			}
-			shader.setBool(prop, value);
-			return true;
+			try {
+				shader.setBool(prop, value);
+				return true;
+			} catch(e:Dynamic) {
+				FunkinLua.luaTrace('setShaderBool: $e', false, false, FlxColor.RED);
+				return false;
+			}
 			#else
 			FunkinLua.luaTrace("setShaderBool: Platform unsupported for Runtime Shaders!", false, false, FlxColor.RED);
 			return false;
@@ -171,8 +181,13 @@ class ShaderFunctions
 				FunkinLua.luaTrace("setShaderBoolArray: Shader is not FlxRuntimeShader!", false, false, FlxColor.RED);
 				return false;
 			}
-			shader.setBoolArray(prop, values);
-			return true;
+			try {
+				shader.setBoolArray(prop, values);
+				return true;
+			} catch(e:Dynamic) {
+				FunkinLua.luaTrace('setShaderBoolArray: $e', false, false, FlxColor.RED);
+				return false;
+			}
 			#else
 			FunkinLua.luaTrace("setShaderBoolArray: Platform unsupported for Runtime Shaders!", false, false, FlxColor.RED);
 			return false;
@@ -186,8 +201,13 @@ class ShaderFunctions
 				FunkinLua.luaTrace("setShaderInt: Shader is not FlxRuntimeShader!", false, false, FlxColor.RED);
 				return false;
 			}
-			shader.setInt(prop, value);
-			return true;
+			try {
+				shader.setInt(prop, value);
+				return true;
+			} catch(e:Dynamic) {
+				FunkinLua.luaTrace('setShaderInt: $e', false, false, FlxColor.RED);
+				return false;
+			}
 			#else
 			FunkinLua.luaTrace("setShaderInt: Platform unsupported for Runtime Shaders!", false, false, FlxColor.RED);
 			return false;
@@ -201,8 +221,13 @@ class ShaderFunctions
 				FunkinLua.luaTrace("setShaderIntArray: Shader is not FlxRuntimeShader!", false, false, FlxColor.RED);
 				return false;
 			}
-			shader.setIntArray(prop, values);
-			return true;
+			try {
+				shader.setIntArray(prop, values);
+				return true;
+			} catch(e:Dynamic) {
+				FunkinLua.luaTrace('setShaderIntArray: $e', false, false, FlxColor.RED);
+				return false;
+			}
 			#else
 			FunkinLua.luaTrace("setShaderIntArray: Platform unsupported for Runtime Shaders!", false, false, FlxColor.RED);
 			return false;
@@ -216,8 +241,13 @@ class ShaderFunctions
 				FunkinLua.luaTrace("setShaderFloat: Shader is not FlxRuntimeShader!", false, false, FlxColor.RED);
 				return false;
 			}
-			shader.setFloat(prop, value);
-			return true;
+			try {
+				shader.setFloat(prop, value);
+				return true;
+			} catch(e:Dynamic) {
+				FunkinLua.luaTrace('setShaderFloat: $e', false, false, FlxColor.RED);
+				return false;
+			}
 			#else
 			FunkinLua.luaTrace("setShaderFloat: Platform unsupported for Runtime Shaders!", false, false, FlxColor.RED);
 			return false;
@@ -232,8 +262,13 @@ class ShaderFunctions
 				return false;
 			}
 
-			shader.setFloatArray(prop, values);
-			return true;
+			try {
+				shader.setFloatArray(prop, values);
+				return true;
+			} catch(e:Dynamic) {
+				FunkinLua.luaTrace('setShaderFloatArray: $e', false, false, FlxColor.RED);
+				return false;
+			}
 			#else
 			FunkinLua.luaTrace("setShaderFloatArray: Platform unsupported for Runtime Shaders!", false, false, FlxColor.RED);
 			return true;
@@ -254,8 +289,13 @@ class ShaderFunctions
 			if(value != null && value.bitmap != null)
 			{
 				// trace('Found bitmapdata. Width: ${value.bitmap.width} Height: ${value.bitmap.height}');
-				shader.setSampler2D(prop, value.bitmap);
-				return true;
+				try {
+					shader.setSampler2D(prop, value.bitmap);
+					return true;
+				} catch(e:Dynamic) {
+					FunkinLua.luaTrace('setShaderSampler2D: $e', false, false, FlxColor.RED);
+					return false;
+				}
 			}
 			return false;
 			#else
@@ -278,7 +318,7 @@ class ShaderFunctions
 			FunkinLua.luaTrace('Error on getting shader: Object $obj not found', false, false, FlxColor.RED);
 			return null;
 		}
-		return cast (target.shader, FlxRuntimeShader);
+		return Std.isOfType(target.shader, FlxRuntimeShader) ? cast(target.shader, FlxRuntimeShader) : null;
 	}
 	#end
 }

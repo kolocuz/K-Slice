@@ -48,6 +48,7 @@ class LuaUtils
 
 	public static function setVarInArray(instance:Dynamic, variable:String, value:Dynamic, allowMaps:Bool = false):Any
 	{
+		if(variable == null || instance == null) return value;
 		// Fast path: avoid allocating an array for the common "plainName" case.
 		var splitProps:Array<String> = variable.indexOf('[') == -1 ? null : variable.split('[');
 		if(splitProps != null)
@@ -64,10 +65,30 @@ class LuaUtils
 			for (i in 1...splitProps.length)
 			{
 				var j:Dynamic = splitProps[i].substr(0, splitProps[i].length - 1);
-				if(i >= splitProps.length-1) //Last array
-					target[j] = value;
-				else //Anything else
+				if(target == null) return value;
+
+				var isArray:Bool = Std.isOfType(target, Array);
+				if(isArray)
+				{
+					var arr:Array<Dynamic> = cast target;
+					var idx:Null<Int> = Std.parseInt(Std.string(j));
+					if(idx == null || idx < 0 || idx >= arr.length) return value;
+					if(i >= splitProps.length-1) //Last array
+					{
+						arr[idx] = value;
+						return target;
+					}
+					target = arr[idx];
+				}
+				else
+				{
+					if(i >= splitProps.length-1) //Last array
+					{
+						target[j] = value;
+						return target;
+					}
 					target = target[j];
+				}
 			}
 			return target;
 		}
@@ -89,6 +110,7 @@ class LuaUtils
 	}
 	public static function getVarInArray(instance:Dynamic, variable:String, allowMaps:Bool = false):Any
 	{
+		if(variable == null) return null;
 		if(instance == PlayState.instance) { switch(variable) { case 'unspawnNotes': return PlayState.unspawnNotes; case 'healthBarBG': return PlayState.instance.healthBar != null ? PlayState.instance.healthBar.bg : null; case 'timeBarBG': return PlayState.instance.timeBar != null ? PlayState.instance.timeBar.bg : null; case 'camFollowPos': return PlayState.instance.camFollow; } }
 		if(instance == backend.ClientPrefs && !Reflect.hasField(backend.ClientPrefs, variable) && Reflect.hasField(backend.ClientPrefs.data, variable)) return Reflect.getProperty(backend.ClientPrefs.data, variable);
 		if(instance == PlayState.instance && variable == 'unspawnNotes') return PlayState.unspawnNotes;
@@ -108,8 +130,18 @@ class LuaUtils
 
 			for (i in 1...splitProps.length)
 			{
+				if(target == null) return null;
 				var j:Dynamic = splitProps[i].substr(0, splitProps[i].length - 1);
-				target = target[j];
+
+				if(Std.isOfType(target, Array))
+				{
+					var arr:Array<Dynamic> = cast target;
+					var idx:Null<Int> = Std.parseInt(Std.string(j));
+					if(idx == null || idx < 0 || idx >= arr.length) return null;
+					target = arr[idx];
+				}
+				else
+					target = target[j];
 			}
 			return target;
 		}
@@ -213,21 +245,28 @@ class LuaUtils
 				return false;
 		}*/
 
+		if(variable == null) return false;
 		//trace(variable);//! FlxState implements iterator for Playstate, but we can't use them like MAPs
-		if(variable.exists != null && variable.keyValueIterator != null && !Std.isOfType(variable,FlxState)) return true;
+		try {
+			if(variable.exists != null && variable.keyValueIterator != null && !Std.isOfType(variable,FlxState)) return true;
+		} catch(e:Dynamic) {}
 		return false;
 	}
 
 	public static function setGroupStuff(leArray:Dynamic, variable:String, value:Dynamic, ?allowMaps:Bool = false) {
+if(leArray == null || variable == null) return value;
 var split:Array<String> = variable.split('.');
 if(split.length > 1) {
 var obj:Dynamic = Reflect.getProperty(leArray, split[0]);
-for (i in 1...split.length-1)
+for (i in 1...split.length-1) {
+if(obj == null) return value;
 obj = Reflect.getProperty(obj, split[i]);
+}
 
 leArray = obj;
 variable = split[split.length-1];
 }
+if(leArray == null) return value;
 
 if(leArray != null && !Std.isOfType(leArray, FlxBasic) && Reflect.hasField(leArray, 'strumTime')) {
 var nd:Int = Reflect.field(leArray, 'noteData');
@@ -274,15 +313,19 @@ return value;
 }
 
 public static function getGroupStuff(leArray:Dynamic, variable:String, ?allowMaps:Bool = false):Dynamic {
+if(leArray == null || variable == null) return null;
 var split:Array<String> = variable.split('.');
 if(split.length > 1) {
 var obj:Dynamic = Reflect.getProperty(leArray, split[0]);
-for (i in 1...split.length-1)
+for (i in 1...split.length-1) {
+if(obj == null) return null;
 obj = Reflect.getProperty(obj, split[i]);
+}
 
 leArray = obj;
 variable = split[split.length-1];
 }
+if(leArray == null) return null;
 
 if(leArray != null && !Std.isOfType(leArray, FlxBasic) && Reflect.hasField(leArray, 'strumTime')) {
 var nd:Int = Reflect.field(leArray, 'noteData');
@@ -390,7 +433,7 @@ return Reflect.getProperty(leArray, variable);
 			}
 
 			if(prefix != null) obj.animation.addByIndices(name, prefix, indices, '', framerate, loop);
-			else obj.animation.addByIndices(name, prefix, indices, '', framerate, loop);
+			else obj.animation.add(name, indices, framerate, loop);
 
 			if(obj.animation.curAnim == null)
 			{

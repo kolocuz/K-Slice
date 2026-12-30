@@ -63,6 +63,7 @@ class FunkinLua {
 	public function new(scriptName:String) {
 		lua = LuaL.newstate();
 		LuaL.openlibs(lua);
+		LuaL.dostring(lua, "collectgarbage('setpause', 110); collectgarbage('setstepmul', 300);");
 
 		//trace('Lua version: ' + Lua.version());
 		//trace("LuaJIT version: " + Lua.versionJIT());
@@ -347,9 +348,9 @@ class FunkinLua {
 			if(luaPath != null)
 			{
 				var foundAny:Bool = false;
-				for (luaInstance in curGame.luaArray)
+				for (luaInstance in curGame.luaArray.copy())
 				{
-					if(luaInstance.scriptName == luaPath)
+					if(luaInstance != null && luaInstance.scriptName == luaPath)
 					{
 						trace('Closing lua script $luaPath');
 						luaInstance.stop();
@@ -587,8 +588,9 @@ class FunkinLua {
 			return oldTweenFunction(tag, vars, {alpha: value}, duration, ease, 'doTweenAlpha');
 		});
 		Lua_helper.add_callback(lua, "doTweenZoom", function(tag:String, camera:String, value:Dynamic, duration:Float, ?ease:String = 'linear') {
+			if(camera == null) camera = '';
 			switch(camera.toLowerCase()) {
-				case 'camgame' | 'curGame': camera = 'camGame';
+				case 'camgame' | 'curgame': camera = 'camGame';
 				case 'camhud' | 'hud': camera = 'camHUD';
 				case 'camother' | 'other': camera = 'camOther';
 				default:
@@ -1593,16 +1595,6 @@ class FunkinLua {
 		});
 		Lua_helper.add_callback(lua, "setSoundPitch", function(tag:String, value:Float, ?doPause:Bool = false) {
 			#if FLX_PITCH
-			tag = LuaUtils.formatVariable('sound_$tag');
-			var snd:FlxSound = MusicBeatState.getVariables().get(tag);
-			if(snd != null)
-			{
-				var wasResumed:Bool = snd.playing;
-				if (doPause) snd.pause();
-				snd.pitch = value;
-				if (doPause && wasResumed) snd.play();
-			}
-			
 			if(tag == null || tag.length < 1)
 			{
 				if(FlxG.sound.music != null)
@@ -1611,19 +1603,18 @@ class FunkinLua {
 					if (doPause) FlxG.sound.music.pause();
 					FlxG.sound.music.pitch = value;
 					if (doPause && wasResumed) FlxG.sound.music.play();
-					return;
 				}
+				return;
 			}
-			else
+
+			tag = LuaUtils.formatVariable('sound_$tag');
+			var snd:FlxSound = MusicBeatState.getVariables().get(tag);
+			if(snd != null)
 			{
-				var snd:FlxSound = MusicBeatState.getVariables().get(tag);
-				if(snd != null)
-				{
-					var wasResumed:Bool = snd.playing;
-					if (doPause) snd.pause();
-					snd.pitch = value;
-					if (doPause && wasResumed) snd.play();
-				}
+				var wasResumed:Bool = snd.playing;
+				if (doPause) snd.pause();
+				snd.pitch = value;
+				if (doPause && wasResumed) snd.play();
 			}
 			#else
 			luaTrace("setSoundPitch: Sound Pitch is not supported on this platform!", false, false, FlxColor.RED);
@@ -1690,20 +1681,22 @@ class FunkinLua {
 			else
 				result = LuaL.dostring(lua, scriptName);
 
-			var resultStr:String = Lua.tostring(lua, result);
-			if(resultStr != null && result != 0) {
+			if(result != 0) {
+				var resultStr:String = Lua.tostring(lua, -1);
+				if(resultStr == null || resultStr == '') resultStr = 'Unknown Lua error (code $result)';
 				Eseq.pln(resultStr);
 				#if (desktop || mobile)
 				CoolUtil.showPopUp(resultStr, 'Error on lua script!');
 				#else
 				luaTrace('$scriptName\n$resultStr', true, false, FlxColor.RED);
 				#end
-				lua = null;
+				stop();
 				return;
 			}
 			if(isString) scriptName = 'unknown';
 		} catch(e:Dynamic) {
 			trace(e);
+			stop();
 			return;
 		}
 		trace('lua file loaded succesfully:' + scriptName);
@@ -1714,13 +1707,25 @@ class FunkinLua {
 	//main
 	public var lastCalledFunction:String = '';
 	public static var lastCalledScript:FunkinLua = null;
-	public function call(func:String, args:Array<Dynamic>):Dynamic {
-		if(closed) return LuaUtils.Function_Continue;
+	var _updateErrorCount:Int = 0;
+	var _lastUpdateErrorTime:Float = -1000;
+	var _inCall:Int = 0;
+	var _pendingClose:Bool = false;
+	var _fatalError:Bool = false;
 
+	public function call(func:String, args:Array<Dynamic>):Dynamic {
+		if(closed || _pendingClose || lua == null) return LuaUtils.Function_Continue;
+		if(args == null) args = [];
+
+		var prevScript:FunkinLua = lastCalledScript;
+		var prevFunc:String = lastCalledFunction;
 		lastCalledFunction = func;
 		lastCalledScript = this;
+		_inCall++;
+
+		var luaTop:Int = -1;
 		try {
-			if(lua == null) return LuaUtils.Function_Continue;
+			luaTop = Lua.gettop(lua);
 
 			Lua.getglobal(lua, func);
 			var type:Int = Lua.type(lua, -1);
@@ -1729,7 +1734,11 @@ class FunkinLua {
 				if (type > Lua.LUA_TNIL)
 					luaTrace("ERROR (" + func + "): attempt to call a " + LuaUtils.typeToString(type) + " value", false, false, FlxColor.RED);
 
-				Lua.pop(lua, 1);
+				if(lua != null && luaTop >= 0) Lua.settop(lua, luaTop);
+				_inCall--;
+				lastCalledScript = prevScript;
+				lastCalledFunction = prevFunc;
+				if(_pendingClose && _inCall <= 0) stop();
 				return LuaUtils.Function_Continue;
 			}
 
@@ -1740,6 +1749,11 @@ class FunkinLua {
 			if (status != Lua.LUA_OK) {
 				var error:String = getErrorMessage(status);
 				luaTrace("ERROR (" + func + "): " + error, false, false, FlxColor.RED);
+				if(lua != null && luaTop >= 0) Lua.settop(lua, luaTop);
+				_inCall--;
+				lastCalledScript = prevScript;
+				lastCalledFunction = prevFunc;
+				if(_pendingClose && _inCall <= 0) stop();
 				return LuaUtils.Function_Continue;
 			}
 
@@ -1747,18 +1761,59 @@ class FunkinLua {
 			var result:Dynamic = cast Convert.fromLua(lua, -1);
 			if (result == null) result = LuaUtils.Function_Continue;
 
-			Lua.pop(lua, 1);
-			if(closed) stop();
+			if(lua != null && luaTop >= 0) Lua.settop(lua, luaTop);
+			_updateErrorCount = 0;
+
+			_inCall--;
+			lastCalledScript = prevScript;
+			lastCalledFunction = prevFunc;
+			if((closed || _pendingClose) && _inCall <= 0) stop();
 			return result;
 		}
 		catch (e:Dynamic) {
-			trace(e);
+			_inCall--;
+			lastCalledScript = prevScript;
+			lastCalledFunction = prevFunc;
+
+			var errText:String = Std.string(e);
+			var errClass:String = '';
+			try {
+				var eType = Type.getClass(e);
+				if(eType != null) errClass = Type.getClassName(eType);
+			} catch(_:Dynamic) {}
+
+			var fatal:Bool = errText.indexOf('hxSehException') >= 0 || errClass.indexOf('SehException') >= 0;
+			if(!fatal && lua != null && luaTop >= 0) {
+				try { Lua.settop(lua, luaTop); } catch(_:Dynamic) { fatal = true; }
+			}
+
+			var isUpdate:Bool = (func == 'onUpdate' || func == 'onUpdatePost');
+			if(isUpdate) {
+				var now:Float = haxe.Timer.stamp();
+				if(now - _lastUpdateErrorTime > 1.0) _updateErrorCount = 0;
+				_lastUpdateErrorTime = now;
+				_updateErrorCount++;
+			} else {
+				_updateErrorCount = 0;
+			}
+
+			trace('Lua script error in $scriptName :: $func: $errText');
+			if(fatal || (isUpdate && _updateErrorCount >= 3)) {
+				luaTrace('Fatal Lua error in $scriptName ($func): $errText. Script stopped.', false, false, FlxColor.RED);
+				if(fatal) {
+					_fatalError = true;
+					if(_inCall <= 0) lua = null;
+				}
+				stop();
+			} else if(_pendingClose && _inCall <= 0) {
+				stop();
+			}
 		}
 		return LuaUtils.Function_Continue;
 	}
 
 	public function set(variable:String, data:Dynamic) {
-		if(lua == null) {
+		if(lua == null || closed || _pendingClose) {
 			return;
 		}
 
@@ -1773,16 +1828,28 @@ class FunkinLua {
 
 	public function stop() {
 		closed = true;
+		if(curGame != null && curGame.luaArray != null)
+			curGame.luaArray.remove(this);
+		CallbackHandler.scriptListVersion++;
+		if(lastCalledScript == this) lastCalledScript = null;
 
-		if(lua == null) {
+		if(_inCall > 0) {
+			_pendingClose = true;
 			return;
 		}
-		Lua.close(lua);
-		lua = null;
+
+		_pendingClose = false;
+		if(lua != null) {
+			var tmpLua = lua;
+			lua = null;
+			if(!_fatalError) {
+				try { Lua.close(tmpLua); } catch(_:Dynamic) {}
+			}
+		}
 		#if HSCRIPT_ALLOWED
 		if(hscript != null)
 		{
-			hscript.destroy();
+			try { hscript.destroy(); } catch(_:Dynamic) {}
 			hscript = null;
 		}
 		#end
@@ -1845,7 +1912,7 @@ class FunkinLua {
 			if(deprecated && !getBool('luaDeprecatedWarnings')) {
 				return;
 			}
-			PlayState.instance.addTextToDebug(text, color);
+			if(PlayState.instance != null) PlayState.instance.addTextToDebug(text, color);
 		}
 	}
 
@@ -1983,7 +2050,7 @@ class FunkinLua
 			if(deprecated) {
 				return;
 			}
-			PlayState.instance.addTextToDebug(text, color);
+			if(PlayState.instance != null) PlayState.instance.addTextToDebug(text, color);
 		}
 	}
 }

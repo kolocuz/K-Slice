@@ -146,6 +146,14 @@ class UserErrorSubstate extends MusicBeatSubstate
 		}
 	}
 
+	override function destroy()
+	{
+		if (camOverlay != null && FlxG.cameras.list.contains(camOverlay))
+			FlxG.cameras.remove(camOverlay);
+		camOverlay = null;
+		super.destroy();
+	}
+
 	override function update(elapsed:Float)
 	{
 		super.update(elapsed);
@@ -153,7 +161,8 @@ class UserErrorSubstate extends MusicBeatSubstate
 			return;
 		if (TouchUtil.justPressed || controls.ACCEPT)
 		{
-			FlxG.cameras.remove(camOverlay);
+			if (camOverlay != null && FlxG.cameras.list.contains(camOverlay))
+				FlxG.cameras.remove(camOverlay);
 			if (!isCritical)
 			{
 				_parentState.persistentUpdate = true;
@@ -161,8 +170,11 @@ class UserErrorSubstate extends MusicBeatSubstate
 				return;
 			}
 			TitleState.initialized = false;
-            ScreenshotPlugin.instance.destroy();
-            ScreenshotPlugin.instance = null;
+            if (ScreenshotPlugin.instance != null)
+            {
+                ScreenshotPlugin.instance.destroy();
+                ScreenshotPlugin.instance = null;
+            }
 			TitleState.closedState = false;
 			#if LEGACY_PSYCH
 			if (Main.fpsVar != null)

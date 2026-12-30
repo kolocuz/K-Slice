@@ -830,12 +830,13 @@ class CharacterEditorState extends MusicBeatState implements PsychUIEventHandler
 			try
 			{
 				Paths.loadAnimateAtlas(character.atlas, character.imageFile);
+				character.isAnimateAtlas = true;
 			}
 			catch(e:Dynamic)
 			{
+				character.isAnimateAtlas = false;
 				FlxG.log.warn('Could not load atlas ${character.imageFile}: $e');
 			}
-			character.isAnimateAtlas = true;
 		}
 		else
 		{
@@ -1339,7 +1340,7 @@ class CharacterEditorState extends MusicBeatState implements PsychUIEventHandler
 	function onSaveComplete(_):Void
 	{
 		if(_file == null) return;
-		_file.removeEventListener(Event.COMPLETE, onSaveComplete);
+		_file.removeEventListener(#if desktop Event.SELECT #else Event.COMPLETE #end, onSaveComplete);
 		_file.removeEventListener(Event.CANCEL, onSaveCancel);
 		_file.removeEventListener(IOErrorEvent.IO_ERROR, onSaveError);
 		_file = null;
@@ -1352,7 +1353,7 @@ class CharacterEditorState extends MusicBeatState implements PsychUIEventHandler
 	function onSaveCancel(_):Void
 	{
 		if(_file == null) return;
-		_file.removeEventListener(Event.COMPLETE, onSaveComplete);
+		_file.removeEventListener(#if desktop Event.SELECT #else Event.COMPLETE #end, onSaveComplete);
 		_file.removeEventListener(Event.CANCEL, onSaveCancel);
 		_file.removeEventListener(IOErrorEvent.IO_ERROR, onSaveError);
 		_file = null;
@@ -1364,7 +1365,7 @@ class CharacterEditorState extends MusicBeatState implements PsychUIEventHandler
 	function onSaveError(_):Void
 	{
 		if(_file == null) return;
-		_file.removeEventListener(Event.COMPLETE, onSaveComplete);
+		_file.removeEventListener(#if desktop Event.SELECT #else Event.COMPLETE #end, onSaveComplete);
 		_file.removeEventListener(Event.CANCEL, onSaveCancel);
 		_file.removeEventListener(IOErrorEvent.IO_ERROR, onSaveError);
 		_file = null;

@@ -168,7 +168,11 @@ class WeekData {
 		}
 
 		if(rawJson != null && rawJson.length > 0) {
-			return cast tjson.TJSON.parse(rawJson);
+			try {
+				return cast tjson.TJSON.parse(rawJson);
+			} catch(e:Dynamic) {
+				trace('[WeekData] Failed to parse week "${path}": ${e}');
+			}
 		}
 		return null;
 	}
@@ -177,12 +181,16 @@ class WeekData {
 
 	//To use on PlayState.hx or Highscore stuff
 	public static function getWeekFileName():String {
-		return weeksList[PlayState.storyWeek];
+		var idx:Int = PlayState.storyWeek;
+		if(idx < 0 || idx >= weeksList.length) return null;
+		return weeksList[idx];
 	}
 
 	//Used on LoadingState, nothing really too relevant
 	public static function getCurrentWeek():WeekData {
-		return weeksLoaded.get(weeksList[PlayState.storyWeek]);
+		var idx:Int = PlayState.storyWeek;
+		if(idx < 0 || idx >= weeksList.length) return null;
+		return weeksLoaded.get(weeksList[idx]);
 	}
 
 	public static function setDirectoryFromWeek(?data:WeekData = null) {

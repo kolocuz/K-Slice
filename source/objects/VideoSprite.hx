@@ -79,6 +79,7 @@ class VideoSprite extends FlxSpriteGroup {
 	}
 
 	var alreadyDestroyed:Bool = false;
+	var finished:Bool = false;
 	override function destroy()
 	{
 		if(alreadyDestroyed)
@@ -148,8 +149,9 @@ class VideoSprite extends FlxSpriteGroup {
 	}
 	function finishVideo()
 		{
-			if (!alreadyDestroyed)
+			if (!alreadyDestroyed && !finished)
 			{
+				finished = true;
 				if(finishCallback != null)
 					finishCallback();
 	

@@ -125,10 +125,10 @@ class HScript extends Iris
 			trace('initializing haxe interp for: ${parent.scriptName}');
 			try {
 				parent.hscript = new HScript(parent, code, varsToBring);
-			} catch(e:IrisError) {
+			} catch(e:Dynamic) {
 				var pos:HScriptInfos = cast {fileName: parent.scriptName, isLua: true};
 				if(parent.lastCalledFunction != '') pos.funcName = parent.lastCalledFunction;
-				Iris.error(Printer.errorToString(e, false), pos);
+				Iris.error(Std.isOfType(e, IrisError) ? Printer.errorToString(cast e, false) : Std.string(e), pos);
 				parent.hscript = null;
 			}
 		}
@@ -142,12 +142,12 @@ class HScript extends Iris
 				var ret:Dynamic = hs.execute();
 				hs.returnValue = ret;
 			}
-			catch(e:IrisError)
+			catch(e:Dynamic)
 			{
 				var pos:HScriptInfos = cast hs.interp.posInfos();
 				pos.isLua = true;
 				if(parent.lastCalledFunction != '') pos.funcName = parent.lastCalledFunction;
-				Iris.error(Printer.errorToString(e, false), pos);
+				Iris.error(Std.isOfType(e, IrisError) ? Printer.errorToString(cast e, false) : Std.string(e), pos);
 				hs.returnValue = null;
 			}
 		}
@@ -745,17 +745,13 @@ next: function() return new CastNoteProxy(states.PlayState.unspawnNotes[i++])
 
 class CustomInterp extends crowplexus.hscript.Interp
 {
-	public var parentInstance(default, set):Dynamic = [];
-	private var _instanceFields:Array<String>;
+	public var parentInstance(default, set):Dynamic = null;
+	private var _instanceFields:Array<String> = [];
 	function set_parentInstance(inst:Dynamic):Dynamic
 	{
 		parentInstance = inst;
-		if(parentInstance == null)
-		{
-			_instanceFields = [];
-			return inst;
-		}
-		_instanceFields = Type.getInstanceFields(Type.getClass(inst));
+		var cls = (inst != null) ? Type.getClass(inst) : null;
+		_instanceFields = (cls != null) ? Type.getInstanceFields(cls) : [];
 		return inst;
 	}
 
