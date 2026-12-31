@@ -15,7 +15,7 @@ haxelib git funkin.vis https://github.com/kolocuz/funkVis.git kslice-fixes --qui
 haxelib git hxcpp https://github.com/kolocuz/hxcpp.git funkin --quiet --skip-dependencies
 haxelib git flixel-addons https://github.com/kolocuz/flixel-addons.git pslice-dev --quiet --skip-dependencies
 haxelib install flixel-tools 1.5.1 --quiet --skip-dependencies
-haxelib install hscript-iris 1.1.3 --quiet --skip-dependencies
+haxelib git hscript-iris https://github.com/kolocuz/hscript-iris.git kslice-fixes --quiet --skip-dependencies
 haxelib git tjson https://github.com/kolocuz/TJSON.git kslice-fixes --quiet --skip-dependencies
 #Specific
 haxelib git lime https://github.com/kolocuz/lime.git main --quiet --skip-dependencies
@@ -23,7 +23,7 @@ haxelib install openfl 9.4.1 --quiet --skip-dependencies
 haxelib git hxdiscord_rpc https://github.com/kolocuz/hxdiscord_rpc.git kslice-fixes --quiet --skip-dependencies
 haxelib git hxvlc https://github.com/kolocuz/hxvlc.git pslice-dev --quiet --skip-dependencies
 haxelib install extension-haptics 1.0.4 --quiet --skip-dependencies
-haxelib install extension-androidtools 2.2.2 --quiet --skip-dependencies
+haxelib git extension-androidtools https://github.com/kolocuz/extension-androidtools.git kslice-fixes --quiet --skip-dependencies
 haxelib git linc_luajit https://github.com/kolocuz/linc_luajit.git master --quiet --skip-dependencies
 #Extra Libraries
 haxelib git flixel-perspective https://github.com/kolocuz/flixel-perspective.git main --quiet --skip-dependencies

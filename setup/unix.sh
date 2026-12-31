@@ -21,7 +21,7 @@ haxelib git funkin.vis https://github.com/kolocuz/funkVis.git kslice-fixes --qui
 haxelib git hxcpp https://github.com/kolocuz/hxcpp.git funkin --quiet --skip-dependencies
 haxelib git flixel-addons https://github.com/kolocuz/flixel-addons.git pslice-dev --quiet --skip-dependencies
 haxelib install flixel-tools 1.5.1 --quiet --skip-dependencies
-haxelib install hscript-iris 1.1.3 --quiet --skip-dependencies
+haxelib git hscript-iris https://github.com/kolocuz/hscript-iris.git kslice-fixes --quiet --skip-dependencies
 haxelib git tjson https://github.com/kolocuz/TJSON.git kslice-fixes --quiet --skip-dependencies
 haxelib git hxvlc https://github.com/kolocuz/hxvlc.git pslice-dev --quiet --skip-dependencies
 #Specific
