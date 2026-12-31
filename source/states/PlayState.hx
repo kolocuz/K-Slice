@@ -3101,10 +3101,15 @@ static function set_loaded(value:Bool):Bool {
 					var additional:Int = 0;
 					for (strums in [opponentStrums, playerStrums]) {
 						for (strum in strums) {
-							switch(strum.animation.curAnim.name) {
-								case "static": additional = 0;
-								case "press": additional = 1;
-								case "confirm": additional = 2;
+							additional = 0;
+							var curAnim = (strum != null && strum.animation != null) ? strum.animation.curAnim : null;
+							if (curAnim != null) {
+								switch(curAnim.name) {
+									case "static": additional = 0;
+									case "press": additional = 1;
+									case "confirm": additional = 2;
+									default: additional = 0;
+								}
 							}
 							info += ', $additional';
 						}
@@ -3441,7 +3446,9 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 	var bulkSkipCount:Float;
 	var noteInterval:Float;
 	function spamSpawn() {
-		for (spam in spamNotes) {
+		var spamIndex:Int = spamNotes.length - 1;
+		while (spamIndex >= 0) {
+			var spam = spamNotes[spamIndex];
 			fixedPosition = Conductor.songPosition - ClientPrefs.data.noteOffset;
 			limitCount = notes.countLiving();
 
@@ -3498,6 +3505,7 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 				isDisplay = spam.seedNote.strumTime - fixedPosition < shownTime && spam.seedNote.strumTime != prevStrumTime;
 				timeLimit = (nanoPosition ? CoolUtil.getNanoTime() : Timer.stamp()) - timeout < shownRealTime;
 			}
+			--spamIndex;
 		}
 	}
 
@@ -3977,10 +3985,12 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 			}
 			
 			if (enableHoldSplash) {
-				for (holdSplash in susplashMap) {
-					// if (holdSplash != null && (susEnds & 1 > 0)) holdSplash.showEndSplash();
-					susEnds >>= 1;
+				for (i in 0...susplashMap.length) {
+					var holdSplash = susplashMap[i];
+					if (holdSplash != null && (susEnds & (1 << i)) != 0 && holdSplash.alive && holdSplash.exists && holdSplash.holding && !holdSplash.ending)
+						holdSplash.showEndSplash();
 				}
+				susEnds = 0;
 			}
 
 			skipAnim[0] = skipCnt > 0;
@@ -5494,7 +5504,8 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 
 		var strumGroup = opponentChart ? opponentStrums : playerStrums;
 		var spr:StrumNote = strumGroup.members[key];
-		if (strumsBlocked[key] != true && spr != null && spr.animation.curAnim.name != 'confirm')
+		var sprCurAnim = (spr != null && spr.animation != null) ? spr.animation.curAnim : null;
+		if (strumsBlocked[key] != true && spr != null && (sprCurAnim == null || sprCurAnim.name != 'confirm'))
 		{
 			spr.playAnim('pressed');
 			spr.resetAnim = 0;
@@ -6426,6 +6437,47 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 	var multPlusY:Float = 0;
 	var angle:Float = 0;
 
+	function updateIconBeat(icon:HealthIcon, index:Int):Void
+	{
+		if (icon == null) return;
+		angle = 0;
+		switch (iconBopType) {
+			case 'Default':
+				multPlusX = multPlusY = 0.2;
+			case 'Horizontal':
+				multPlusX = 0.2;
+				multPlusY = -0.4;
+			case 'Vertical':
+				multPlusX = -0.4;
+				multPlusY = 0.2;
+			case 'Drill':
+				multPlusX = 0.6;
+				// multPlusY = 0.0;
+				angle = (index == 0 ? 25 : -25);
+			case 'HRK Style':
+				if ((curBeat % 2 == 0) == (index == 0)) { // Simulate XNOR branch
+					multPlusX = 0.8;
+					multPlusY = 0.2;
+					angle = 30;
+				} else {
+					multPlusX = 0.2;
+					multPlusY = 0.15;
+					angle = -20;
+				}
+		}
+
+		// if (icon.flipX) angle = -angle;
+		if (iconStrength) {
+			hpRatio = Math.max(index == 0 ? 2 - healthLerp : healthLerp, 0);
+			multPlusX = Math.pow(1 + multPlusX, hpRatio) - 1;
+			multPlusY = Math.pow(1 + multPlusY, hpRatio) - 1;
+			angle *= hpRatio;
+		}
+
+		icon.scale.set(1 + multPlusX * bopRatio, 1 + multPlusY * bopRatio);
+		icon.angle = angle * bopRatio;
+	}
+
 	override function beatHit()
 	{
 		if (lastBeatHit > curBeat)
@@ -6440,45 +6492,8 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 		bopRatio = 1 - beatRatio;
 
 		if (iconBopType != "None") {
-			for (index => icon in [iconP2, iconP1]) {
-				angle = 0;
-				switch (iconBopType) {
-					case 'Default':
-						multPlusX = multPlusY = 0.2;
-					case 'Horizontal':
-						multPlusX = 0.2;
-						multPlusY = -0.4;
-					case 'Vertical':
-						multPlusX = -0.4;
-						multPlusY = 0.2;
-					case 'Drill':
-						multPlusX = 0.6;
-						// multPlusY = 0.0;
-						angle = (index == 0 ? 25 : -25);
-					case 'HRK Style':
-						if ((curBeat % 2 == 0) == (index == 0)) { // Simulate XNOR branch
-							multPlusX = 0.8;
-							multPlusY = 0.2;
-							angle = 30;
-						} else {
-							multPlusX = 0.2;
-							multPlusY = 0.15;
-							angle = -20;
-						}
-				}
-
-				// if (icon.flipX) angle = -angle;
-				
-				if (iconStrength) {
-					hpRatio = Math.max(index == 0 ? 2 - healthLerp : healthLerp, 0);
-					multPlusX = Math.pow(1 + multPlusX, hpRatio) - 1;
-					multPlusY = Math.pow(1 + multPlusY, hpRatio) - 1;
-					angle *= hpRatio;
-				}
-
-				icon.scale.set(1 + multPlusX * bopRatio, 1 + multPlusY * bopRatio);
-				icon.angle = angle * bopRatio;
-			}
+			updateIconBeat(iconP2, 0);
+			updateIconBeat(iconP1, 1);
 		}
 
 		iconP1.updateHitbox();
@@ -6877,8 +6892,9 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 			if (strumSpr != null)
 			{
 				strumSpr.playAnim('confirm', true);
-				strumCurAnim = strumSpr.animation.curAnim;
-				strumSpr.resetAnim = (1 / strumCurAnim.frameRate) * strumCurAnim.numFrames;
+				strumCurAnim = strumSpr.animation != null ? strumSpr.animation.curAnim : null;
+				if (strumCurAnim != null && strumCurAnim.frameRate > 0)
+					strumSpr.resetAnim = (1 / strumCurAnim.frameRate) * strumCurAnim.numFrames;
 			}
 			hit |= 1 << strumHitId;
 			if (!strumSpr.inSustain) strumSpr.inSustain = inSustain;
