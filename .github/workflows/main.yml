@@ -46,8 +46,8 @@ on:
         default: false
       retention:
         description: 'Artifact retention days'
-        type: number
-        default: 7
+        type: string
+        default: '7'
 
 permissions:
   contents: write

@@ -38,4 +38,4 @@ jobs:
       artifactName: K-Slice_dev_windows
       cachePath: K-Slice2.build-windows
       cacheLibrariesKey: ${{ needs.BuildCaches.outputs.cache-key }}
-      retentionDays: 3
+      retentionDays: '3'

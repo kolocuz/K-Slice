@@ -48,8 +48,8 @@ on:
         default: ''
       retentionDays:
         required: false
-        type: number
-        default: 7
+        type: string
+        default: '7'
 
 env:
   HAXE_VERSION: 4.3.7
