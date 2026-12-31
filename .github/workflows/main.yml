@@ -28,12 +28,8 @@ on:
         description: 'Include base game weeks (INCLUDE_BASE_WEEKS)'
         type: boolean
         default: false
-      bits32:
-        description: 'Build 32-bit (32bits)'
-        type: boolean
-        default: false
       projectFlags:
-        description: 'Extra Lime/Project.xml flags (e.g. -DNO_BASEGAME_FILES -DATSC_SUPPORT)'
+        description: 'Extra Lime/Project.xml flags (e.g. -DATSC_SUPPORT)'
         type: string
         default: ''
       publish:
@@ -105,9 +101,8 @@ jobs:
       buildType: ${{ inputs.type }}
       basegame: ${{ inputs.basegame }}
       includeWeeks: ${{ inputs.weeks }}
-      bits32: ${{ inputs.bits32 }}
       projectFlags: ${{ inputs.projectFlags }}
-      retentionDays: ${{ fromJSON(inputs.retention) }}
+      retentionDays: ${{ inputs.retention }}
 
   Linux:
     needs: CacheLinux
@@ -125,9 +120,8 @@ jobs:
       buildType: ${{ inputs.type }}
       basegame: ${{ inputs.basegame }}
       includeWeeks: ${{ inputs.weeks }}
-      bits32: ${{ inputs.bits32 }}
       projectFlags: ${{ inputs.projectFlags }}
-      retentionDays: ${{ fromJSON(inputs.retention) }}
+      retentionDays: ${{ inputs.retention }}
 
   Android:
     needs: CacheAndroid
@@ -146,9 +140,8 @@ jobs:
       buildType: ${{ inputs.type }}
       basegame: ${{ inputs.basegame }}
       includeWeeks: ${{ inputs.weeks }}
-      bits32: ${{ inputs.bits32 }}
       projectFlags: ${{ inputs.projectFlags }}
-      retentionDays: ${{ fromJSON(inputs.retention) }}
+      retentionDays: ${{ inputs.retention }}
 
   Release:
     name: Publish Release
@@ -177,7 +170,7 @@ jobs:
           body: |
             ## K-Slice v${{ inputs.version }}
             Build: `${{ inputs.mode }}` / `${{ inputs.type }}`
-            Base game: `${{ inputs.basegame }}`, Base weeks: `${{ inputs.weeks }}`, 32-bit: `${{ inputs.bits32 }}`
+            Base game: `${{ inputs.basegame }}`, Base weeks: `${{ inputs.weeks }}`
             Extra flags: `${{ inputs.projectFlags }}`
           files: |
             release-assets/**/*.zip
@@ -204,5 +197,9 @@ jobs:
           echo "| Android | ${{ needs.Android.result }} |" >> $GITHUB_STEP_SUMMARY
           if [[ "${{ inputs.publish }}" == "true" ]]; then
             echo "" >> $GITHUB_STEP_SUMMARY
-            echo "✅ Release: v${{ inputs.version }}" >> $GITHUB_STEP_SUMMARY
+            if [[ "${{ needs.Release.result }}" == "success" ]]; then
+              echo "✅ Release: v${{ inputs.version }}" >> $GITHUB_STEP_SUMMARY
+            else
+              echo "❌ Release: v${{ inputs.version }} (${{ needs.Release.result }})" >> $GITHUB_STEP_SUMMARY
+            fi
           fi

@@ -1,4 +1,8 @@
 #!/bin/bash
+set -e
+
+cd "$(dirname "$0")/.."
+
 echo Making the haxelib and setuping folder in same time...
 #haxelib newrepo
 echo Installing dependencies...
@@ -14,7 +18,7 @@ haxelib install flixel-tools 1.5.1 --quiet --skip-dependencies
 haxelib install hscript-iris 1.1.3 --quiet --skip-dependencies
 haxelib git tjson https://github.com/kolocuz/TJSON.git kslice-fixes --quiet --skip-dependencies
 #Specific
-haxelib git lime https://github.com/kolocuz/lime.git main --quiet
+haxelib git lime https://github.com/kolocuz/lime.git main --quiet --skip-dependencies
 haxelib install openfl 9.4.1 --quiet --skip-dependencies
 haxelib git hxdiscord_rpc https://github.com/kolocuz/hxdiscord_rpc.git kslice-fixes --quiet --skip-dependencies
 haxelib git hxvlc https://github.com/kolocuz/hxvlc.git pslice-dev --quiet --skip-dependencies

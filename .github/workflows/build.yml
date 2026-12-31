@@ -42,10 +42,6 @@ on:
         required: false
         type: boolean
         default: false
-      bits32:
-        required: false
-        type: boolean
-        default: false
       projectFlags:
         required: false
         type: string
@@ -56,7 +52,7 @@ on:
         default: 7
 
 env:
-  HAXE_VERSION: 4.3.6
+  HAXE_VERSION: 4.3.7
   HXCPP_NO_COLOUR: 1
   HXCPP_COMPILE_CACHE: ${{ github.workspace }}/.hxcpp_cache
   HXCPP_CACHE_MB: 4096
@@ -82,24 +78,54 @@ jobs:
 
       - name: Set build directory
         shell: bash
+        env:
+          PROJECT_FLAGS: ${{ inputs.projectFlags }}
         run: |
           # Must match BUILD_DIR resolution order in Project.xml.
-          BUILD_DIR=release
+          DEBUG=false
+          TRACY=false
           if [[ "${{ inputs.buildType }}" == "debug" ]]; then
+            DEBUG=true
+          fi
+          if [[ "${{ inputs.buildType }}" == "profile" ]]; then
+            TRACY=true
+          fi
+          if [[ " $PROJECT_FLAGS " == *" -debug "* || " $PROJECT_FLAGS " == *" -Ddebug "* ]]; then
+            DEBUG=true
+          fi
+          if [[ " $PROJECT_FLAGS " == *" -DPROFILE_BUILD "* ]]; then
+            TRACY=true
+          fi
+
+          BUILD_DIR=release
+          if [[ "$DEBUG" == "true" ]]; then
             BUILD_DIR=debug
           fi
-          if [[ "${{ inputs.bits32 }}" == "true" ]]; then
-            BUILD_DIR=32bit
+          if [[ "$TRACY" == "true" ]]; then
+            BUILD_DIR=release
           fi
-          if [[ "${{ inputs.includeWeeks }}" == "true" ]]; then
-            if [[ "${{ inputs.buildType }}" == "debug" ]]; then
+
+          WEEKS="${{ inputs.includeWeeks }}"
+          if [[ " $PROJECT_FLAGS " == *" -DINCLUDE_BASE_WEEKS "* ]]; then
+            WEEKS=true
+          fi
+          NOBASE=false
+          if [[ "${{ inputs.basegame }}" == "false" ]]; then
+            NOBASE=true
+          fi
+          if [[ " $PROJECT_FLAGS " == *" -DNO_BASEGAME_FILES "* ]]; then
+            NOBASE=true
+          fi
+
+          if [[ "$WEEKS" == "true" ]]; then
+            if [[ "$DEBUG" == "true" ]]; then
               BUILD_DIR=debug_with_weeks
             else
               BUILD_DIR=release_with_weeks
             fi
           fi
-          if [[ "${{ inputs.basegame }}" == "false" ]]; then
-            if [[ "${{ inputs.buildType }}" == "debug" ]]; then
+          if [[ "$NOBASE" == "true" ]]; then
+            if [[ "$DEBUG" == "true" ]]; then
               BUILD_DIR=debug_nobase
             else
               BUILD_DIR=release_nobase
@@ -118,7 +144,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: .hxcpp_cache
-          key: hxcpp-${{ inputs.exportPath }}-${{ inputs.buildType }}-${{ inputs.basegame }}-${{ inputs.includeWeeks }}-${{ inputs.bits32 }}-${{ hashFiles('Project.xml', 'setup/**') }}
+          key: hxcpp-${{ inputs.exportPath }}-${{ inputs.buildType }}-${{ inputs.basegame }}-${{ inputs.includeWeeks }}-${{ hashFiles('Project.xml', 'setup/**') }}
           restore-keys: |
             hxcpp-${{ inputs.exportPath }}-${{ inputs.buildType }}-
             hxcpp-${{ inputs.exportPath }}-
@@ -170,7 +196,6 @@ jobs:
           if [[ "${{ inputs.buildType }}" == "final" ]]; then FLAGS="$FLAGS -final"; fi
           if [[ "${{ inputs.basegame }}" == "false" ]]; then FLAGS="$FLAGS -DNO_BASEGAME_FILES"; fi
           if [[ "${{ inputs.includeWeeks }}" == "true" ]]; then FLAGS="$FLAGS -DINCLUDE_BASE_WEEKS"; fi
-          if [[ "${{ inputs.bits32 }}" == "true" ]]; then FLAGS="$FLAGS -D32bits"; fi
           if [[ -n "$PROJECT_FLAGS" ]]; then FLAGS="$FLAGS $PROJECT_FLAGS"; fi
           if [[ "${{ inputs.buildMode }}" == "full" ]]; then FLAGS="$FLAGS -clean"; fi
           echo "Compiling: haxelib run lime build $FLAGS"

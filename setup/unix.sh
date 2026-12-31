@@ -1,4 +1,5 @@
 #!/bin/sh
+set -e
 
 #SETUP FOR MAC AND LINUX SYSTEMS!!!
 
@@ -7,6 +8,8 @@
 
 
 #https://haxe.org/download
+
+cd "$(dirname "$0")/.."
 
 echo Installing dependencies...
 #Universal
@@ -22,7 +25,7 @@ haxelib install hscript-iris 1.1.3 --quiet --skip-dependencies
 haxelib git tjson https://github.com/kolocuz/TJSON.git kslice-fixes --quiet --skip-dependencies
 haxelib git hxvlc https://github.com/kolocuz/hxvlc.git pslice-dev --quiet --skip-dependencies
 #Specific
-haxelib git lime https://github.com/kolocuz/lime.git main --quiet
+haxelib git lime https://github.com/kolocuz/lime.git main --quiet --skip-dependencies
 haxelib install openfl 9.4.1 --quiet --skip-dependencies
 haxelib git hxdiscord_rpc https://github.com/kolocuz/hxdiscord_rpc.git kslice-fixes --quiet --skip-dependencies
 haxelib git linc_luajit https://github.com/kolocuz/linc_luajit.git master --quiet --skip-dependencies
@@ -35,4 +38,3 @@ haxelib git haxeui-flixel https://github.com/kolocuz/haxeui-flixel.git pslice-de
 haxelib git hxmath https://github.com/kolocuz/hxmath.git master --quiet --skip-dependencies
 haxelib git hxnoise https://github.com/kolocuz/hxNoise.git master --quiet --skip-dependencies
 echo Finished!
-

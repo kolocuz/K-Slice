@@ -20,7 +20,7 @@ on:
         value: ${{ jobs.build.outputs.cache-key }}
 
 env:
-  HAXE_VERSION: 4.3.6
+  HAXE_VERSION: 4.3.7
 
 jobs:
   build:
