@@ -51,7 +51,7 @@ class CrashState extends FlxState
 		var star = #if CHECK_FOR_UPDATES "" #else "*" #end;
 		dateNow = dateNow.replace(' ', '_');
 		dateNow = dateNow.replace(':', "'");
-		errMsg += 'K-Slice v${MainMenuState.kSliceVersion}$star (Base: H-Slice+JS ${MainMenuState.hrkVersion}, P-Slice ${MainMenuState.pSliceVersion}, Psych Engine ${MainMenuState.psychEngineVersion})\n';
+		errMsg += 'K-Slice v${MainMenuState.kSliceVersion}$star\n';
 		errMsg += '\nUncaught Error: ' + error.message + "\n";
 		for (x in error.extendedTrace)
 		{
