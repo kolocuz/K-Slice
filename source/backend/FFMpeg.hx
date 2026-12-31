@@ -205,12 +205,14 @@ class FFMpeg
 		if (working == null || working.length == 0) return 'Raw Mode';
 		var vendor:String = gpuVendor().toLowerCase();
 		var preferred:Array<String> = [];
-		if (vendor.indexOf('nvidia') >= 0) preferred = ['NVENC'];
-		else if (vendor.indexOf('amd') >= 0 || vendor.indexOf('ati') >= 0) preferred = ['AMF'];
-		else if (vendor.indexOf('intel') >= 0) preferred = ['QSV'];
-		for (prefix in preferred)
-			for (c in working)
-				if (c.indexOf(prefix) >= 0) return c;
+		if (vendor.indexOf('nvidia') >= 0) preferred = ['H.264 NVENC', 'H.265 NVENC', 'AV1 NVENC'];
+		else if (vendor.indexOf('amd') >= 0 || vendor.indexOf('ati') >= 0) preferred = ['H.264 AMF', 'H.265 AMF'];
+		else if (vendor.indexOf('intel') >= 0) preferred = ['H.264 QSV', 'H.265 QSV'];
+		for (c in preferred)
+			if (working.indexOf(c) >= 0) return c;
+		var fallback:Array<String> = ['H.264', 'H.265', 'VP9', 'VP8', 'AV1'];
+		for (c in fallback)
+			if (working.indexOf(c) >= 0) return c;
 		for (c in working)
 			if (c != 'Raw Mode') return c;
 		return 'Raw Mode';
