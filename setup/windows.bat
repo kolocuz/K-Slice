@@ -1,5 +1,5 @@
 @echo off
-:: cache v3: haxelib path fixes (grig.audio + nape-haxe4 dev path)
+:: cache v4: extension-androidtools Environment inline fix
 setlocal
 color 0a
 pushd "%~dp0.."

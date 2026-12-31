@@ -1,5 +1,5 @@
 #!/bin/sh
-# cache v3: haxelib path fixes (grig.audio + nape-haxe4 dev path)
+# cache v4: extension-androidtools Environment inline fix
 set -e
 
 #SETUP FOR MAC AND LINUX SYSTEMS!!!
