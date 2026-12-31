@@ -33,13 +33,14 @@ class FFMpeg
 
 	// Frame writer thread: keeps encoding / raw writing off the main thread.
 	var writeQueue:Array<Bytes> = [];
+	var freeBuffers:Array<Bytes> = [];
 	var queueMutex:Mutex = new Mutex();
 	var writerThread:Thread;
 	var writerRunning:Bool = false;
 	var writerThreadAlive:Bool = false;
 	var writerError:String = null;
 	var framesWritten:Int = 0;
-	static inline var MAX_QUEUE:Int = #if linux 45 #else 15 #end;
+	static inline var MAX_QUEUE:Int = 3;
 
 	// Raw Mode (cross-platform fallback).
 	public var usingRawMode:Bool = false;
@@ -494,9 +495,9 @@ class FFMpeg
 		FlxG.autoPause = false;
 		saveMaxElapsed();
 		resetWriterState();
-		writerThreadAlive = true;
-		writerRunning = true;
-		writerThread = Thread.create(writerLoop);
+		writerRunning = false;
+		writerThreadAlive = false;
+		writerThread = null;
 		trace('Raw Mode enabled: $rawDir');
 	}
 
@@ -504,9 +505,18 @@ class FFMpeg
 	{
 		queueMutex.acquire();
 		writeQueue = [];
+		freeBuffers = [];
 		queueMutex.release();
 		framesWritten = 0;
 		writerError = null;
+	}
+
+	function recycleFrame(frame:Bytes):Void
+	{
+		if (frame == null) return;
+		queueMutex.acquire();
+		if (freeBuffers.length <= MAX_QUEUE) freeBuffers.push(frame);
+		queueMutex.release();
 	}
 
 	function hasQueuedFrames():Bool
@@ -559,6 +569,7 @@ class FFMpeg
 					framesWritten++;
 				}
 				#end
+				recycleFrame(frame);
 			}
 		}
 		catch (e:Dynamic)
@@ -609,19 +620,39 @@ class FFMpeg
 	public function pipeFrame():Void
 	{
 		if (writerError != null) return;
-		if (!usingRawMode)
-		{
-			#if desktop
-			if (process == null) return;
-			#else
-			return;
-			#end
-		}
+
+		#if desktop
+		if (!usingRawMode && process == null) return;
+		#else
+		if (!usingRawMode) return;
+		#end
 
 		image = window.readPixels();
 		bytes = image.getPixels(buffer);
+		if (bytes == null) return;
 
-		var copy:Bytes = Bytes.alloc(bytes.length);
+		if (usingRawMode)
+		{
+			try
+			{
+				if (rawOutput == null) rawOutput = File.write(rawDir + '/video.rgba', true);
+				rawOutput.write(bytes);
+				rawBytesWritten += bytes.length;
+				framesWritten++;
+				if (framesWritten % 30 == 0) rawOutput.flush();
+			}
+			catch (e:Dynamic)
+			{
+				writerError = Std.string(e);
+			}
+			return;
+		}
+
+		var copy:Bytes = null;
+		queueMutex.acquire();
+		if (freeBuffers.length > 0) copy = freeBuffers.pop();
+		queueMutex.release();
+		if (copy == null || copy.length != bytes.length) copy = Bytes.alloc(bytes.length);
 		copy.blit(0, bytes, 0, bytes.length);
 		enqueueFrame(copy);
 	}
