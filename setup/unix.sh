@@ -1,5 +1,5 @@
 #!/bin/sh
-# cache v2: grig.audio flexible tink_core dependency
+# cache v3: haxelib path fixes (grig.audio + nape-haxe4 dev path)
 set -e
 
 #SETUP FOR MAC AND LINUX SYSTEMS!!!
@@ -34,6 +34,7 @@ haxelib git linc_luajit https://github.com/kolocuz/linc_luajit.git master --quie
 haxelib git flixel-perspective https://github.com/kolocuz/flixel-perspective.git main --quiet --skip-dependencies
 haxelib git flixel3d https://github.com/kolocuz/flixel3d.git main --quiet --skip-dependencies
 haxelib git nape-haxe4 https://github.com/kolocuz/nape-haxe4.git master --quiet --skip-dependencies
+haxelib dev nape-haxe4 .haxelib/nape-haxe4/git/haxelib
 haxelib git haxeui-core https://github.com/kolocuz/haxeui-core.git master --quiet --skip-dependencies
 haxelib git haxeui-flixel https://github.com/kolocuz/haxeui-flixel.git master --quiet --skip-dependencies
 haxelib git hxmath https://github.com/kolocuz/hxmath.git master --quiet --skip-dependencies

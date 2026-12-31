@@ -1,5 +1,5 @@
 @echo off
-:: cache v2: grig.audio flexible tink_core dependency
+:: cache v3: haxelib path fixes (grig.audio + nape-haxe4 dev path)
 setlocal
 pushd "%~dp0.."
 echo Making the haxelib and setuping folder in same time...
@@ -28,6 +28,7 @@ haxelib git linc_luajit https://github.com/kolocuz/linc_luajit.git master --quie
 haxelib git flixel-perspective https://github.com/kolocuz/flixel-perspective.git main --quiet --skip-dependencies || goto :fail
 haxelib git flixel3d https://github.com/kolocuz/flixel3d.git main --quiet --skip-dependencies || goto :fail
 haxelib git nape-haxe4 https://github.com/kolocuz/nape-haxe4.git master --quiet --skip-dependencies || goto :fail
+haxelib dev nape-haxe4 .haxelib/nape-haxe4/git/haxelib || goto :fail
 haxelib git haxeui-core https://github.com/kolocuz/haxeui-core.git master --quiet --skip-dependencies || goto :fail
 haxelib git haxeui-flixel https://github.com/kolocuz/haxeui-flixel.git master --quiet --skip-dependencies || goto :fail
 haxelib git hxmath https://github.com/kolocuz/hxmath.git master --quiet --skip-dependencies || goto :fail
