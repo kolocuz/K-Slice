@@ -36,6 +36,8 @@ class Option
 
 	public var displayFormat:String = '%v'; //How String/Float/Percent/Int values are shown, %v = Current value, %d = Default value
 	public var description:String = '';
+	public var lockedDescription:String = '';
+	public var isLocked:Void->Bool = null; //Optional callback: while true, option cannot be changed
 	public var name:String = 'Unknown';
 
 	public var defaultKeys:Keybind = null; //Only used in keybind type
@@ -100,6 +102,11 @@ class Option
 		//nothing lol
 		if(onChange != null) onChange();
 		
+	}
+
+	public function isLockedNow():Bool
+	{
+		return isLocked != null && isLocked();
 	}
 
 	dynamic public function getValue():Dynamic

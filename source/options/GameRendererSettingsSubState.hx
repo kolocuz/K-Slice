@@ -74,7 +74,7 @@ class GameRendererSettingsSubState extends BaseOptionsMenu
 			"If checked, the game will render videos.\nThis forces turn on Botplay and disables the debug menu keys.",
 			'ffmpegMode',
 			BOOL);
-		option.onChange = resetTimeScale;
+		option.onChange = onChangeRendererMode;
 		addOption(option);
 
 		var option:Option = new Option('Garbage Collection Rate',
@@ -213,6 +213,12 @@ class GameRendererSettingsSubState extends BaseOptionsMenu
 	function onChangeBitrate()
 	{
 		bitOption.scrollSpeed = interpolate(1, 100, (holdTime - 0.5) / 5, 3);
+	}
+
+	function onChangeRendererMode()
+	{
+		resetTimeScale();
+		ClientPrefs.applyRendererSpawnSettings();
 	}
 
 	function resetTimeScale()

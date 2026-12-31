@@ -113,23 +113,35 @@ class OptimizeSettingsSubState extends BaseOptionsMenu
 			BOOL);
 		addOption(option);
 
-        var option:Option = new Option('Spawning Time Limit:',
-			"Max time per frame spent spawning notes (in ms).\nSet to 0 to disable the limit.",
+        var autoOption:Option = new Option('Auto Spawn Limit',
+			"If checked, computes the spawning time limit from the current target frame,\nusing 72% of frame time (12 ms at 60 FPS, 6 ms at 120 FPS, 3 ms at 240 FPS).\nIgnored when Spawning Time Limit is 0.",
+			'autoSpawnLimit',
+			BOOL);
+		autoOption.isLocked = function() return ClientPrefs.data.ffmpegMode;
+		autoOption.lockedDescription = 'Auto Spawn Limit is disabled while Game Renderer is enabled.';
+		addOption(autoOption);
+
+        var limitOption:Option = new Option('Spawning Time Limit:',
+			"Max time per frame spent spawning notes (in ms).\nSet to 0 to disable the limit.\nIgnored when Auto Spawn Limit is checked.",
 			'breakTimeLimit',
 			FLOAT);
-		option.displayFormat = "%v ms";
-		option.scrollSpeed = 10.0;
-		option.minValue = 0.0;
-		option.maxValue = 50.0;
-		option.changeValue = 0.5;
-		option.decimals = 1;
-		addOption(option);
+		limitOption.displayFormat = "%v ms";
+		limitOption.scrollSpeed = 10.0;
+		limitOption.minValue = 0.0;
+		limitOption.maxValue = 50.0;
+		limitOption.changeValue = 0.5;
+		limitOption.decimals = 1;
+		limitOption.isLocked = function() return ClientPrefs.data.autoSpawnLimit || ClientPrefs.data.ffmpegMode;
+		limitOption.lockedDescription = 'Spawning Time Limit is fixed while Auto Spawn Limit or Game Renderer is enabled.';
+		addOption(limitOption);
 
-		var option:Option = new Option('Adaptive Spawn Time',
+		var adaptiveOption:Option = new Option('Adaptive Spawn Time',
 			"If checked, smoothly lowers the spawning time limit when lagging,\nnever going below 0.2 ms. Ignored when Spawning Time Limit is 0.",
 			'adaptiveSpawnTime',
 			BOOL);
-		addOption(option);
+		adaptiveOption.isLocked = function() return ClientPrefs.data.ffmpegMode;
+		adaptiveOption.lockedDescription = 'Adaptive Spawn Time is disabled while Game Renderer is enabled.';
+		addOption(adaptiveOption);
 
         var option:Option = new Option('Insta-Check Spawned Notes',
 			"If checked, it judges whether or not to do hit logic\nimmediately after a note is spawned. It boosts game performance massively,\nbut only in specific scenarios. If you don't understand, enable this.",

@@ -218,7 +218,7 @@ class BaseOptionsMenu extends MusicBeatSubstate
 			close();
 		}
 
-		if (nextAccept <= 0)
+		if (nextAccept <= 0 && !curOption.isLockedNow())
 		{
 			switch (curOption.type)
 			{
@@ -343,10 +343,12 @@ class BaseOptionsMenu extends MusicBeatSubstate
 		{
 			nextAccept -= 1;
 		}
+		refreshOptionAlpha();
 	}
 
 	function onAcceptPress()
 	{
+		if (curOption.isLockedNow()) return;
 		FlxG.sound.play(Paths.sound('scrollMenu'), ClientPrefs.data.sfxVolume);
 		switch (curOption.type)
 		{
@@ -596,7 +598,13 @@ class BaseOptionsMenu extends MusicBeatSubstate
 			curSelected = Math.round(curSelectedPartial);
 		}
 		
-		descText.text = optionsArray[curSelected].description;
+		var selectedOption:Option = optionsArray[curSelected];
+		descText.text = selectedOption.description;
+		if (selectedOption.isLockedNow())
+		{
+			var lockText:String = selectedOption.lockedDescription != '' ? selectedOption.lockedDescription : 'Inactive.';
+			descText.text = '[INACTIVE] ' + lockText + '\n' + descText.text;
+		}
 		descText.screenCenter(Y);
 		descText.y += 270;
 		descText.y = Math.min(descText.y, FlxG.height - 30 - descText.height);
@@ -604,15 +612,11 @@ class BaseOptionsMenu extends MusicBeatSubstate
 		for (num => item in grpOptions.members)
 		{
 			item.targetY = num - curSelectedPartial;
-			item.alpha = 0.6;
-			if (num == curSelected)
-				item.alpha = 1;
+			item.alpha = getOptionAlpha(num);
 		}
 		for (text in grpTexts)
 		{
-			text.alpha = 0.6;
-			if (text.ID == curSelected)
-				text.alpha = 1;
+			text.alpha = getOptionAlpha(text.ID);
 		}
 
 		descBox.setPosition(descText.x - 10, descText.y - 10);
@@ -620,6 +624,21 @@ class BaseOptionsMenu extends MusicBeatSubstate
 		descBox.updateHitbox();
 
 		curOption = optionsArray[curSelected]; // shorter lol
+	}
+
+	function getOptionAlpha(index:Int):Float
+	{
+		if (index < 0 || index >= optionsArray.length) return 1;
+		if (optionsArray[index].isLockedNow()) return 0.25;
+		return index == curSelected ? 1 : 0.6;
+	}
+
+	function refreshOptionAlpha():Void
+	{
+		for (num => item in grpOptions.members)
+			if (num < optionsArray.length) item.alpha = getOptionAlpha(num);
+		for (text in grpTexts)
+			if (text != null && text.ID >= 0 && text.ID < optionsArray.length) text.alpha = getOptionAlpha(text.ID);
 	}
 
 	function reloadCheckboxes()

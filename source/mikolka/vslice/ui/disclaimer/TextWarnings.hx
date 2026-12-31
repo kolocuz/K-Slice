@@ -12,14 +12,14 @@ class OutdatedState extends WarningState
 		var guh:StringBuf = new StringBuf();
 
 		guh.add('Sup $bro, looks like you\'re running an\n');
-		guh.add('outdated version of H-Slice Engine (${MainMenuState.hrkVersion}),\n');
+		guh.add('outdated version of K-Slice Engine (${MainMenuState.kSliceVersion}),\n');
 		guh.add('please update to $newVersion!\n');
 		guh.add('Press $escape to proceed anyway.\n\n');
 		guh.add('Thank you for using the Engine!\n');
 
 		super(guh.toString(), () ->
 		{
-			CoolUtil.browserLoad("https://github.com/HRK-EXEX/H-Slice/releases");
+			CoolUtil.browserLoad("https://github.com/kolocuz/K-Slice/releases");
 		}, null, nextState);
 	}
 }

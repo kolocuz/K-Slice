@@ -37,6 +37,10 @@ import states.InitState;
 	public var lastProbeVersion:Int = 0;
 	public var preshot:Bool = false;
 	public var previewRender:Bool = false;
+	public var rendererSavedSpawnSettings:Bool = false;
+	public var rendererSavedAutoSpawnLimit:Bool = false;
+	public var rendererSavedAdaptiveSpawnTime:Bool = false;
+	public var rendererSavedBreakTimeLimit:Float = 12.0;
 
 	// Optimize Settings
 	public var openDoor:String = "!";
@@ -52,6 +56,7 @@ import states.InitState;
 	public var skipSpawnNote:Bool = true;
 	public var bulkSkip:Bool = true;
 	public var breakTimeLimit:Float = 12.0;
+	public var autoSpawnLimit:Bool = false;
 	public var adaptiveSpawnTime:Bool = false;
 	public var optimizeSpawnNote:Bool = true;
 	public var noteHitPreEvent:Bool = true;
@@ -339,6 +344,31 @@ class ClientPrefs {
 		FlxG.log.add("Settings saved!");
 	}
 
+	public static function applyRendererSpawnSettings():Void
+	{
+		if(data == null) return;
+		if(data.ffmpegMode)
+		{
+			if(!data.rendererSavedSpawnSettings)
+			{
+				data.rendererSavedAutoSpawnLimit = data.autoSpawnLimit;
+				data.rendererSavedAdaptiveSpawnTime = data.adaptiveSpawnTime;
+				data.rendererSavedBreakTimeLimit = data.breakTimeLimit;
+				data.rendererSavedSpawnSettings = true;
+			}
+			data.autoSpawnLimit = false;
+			data.adaptiveSpawnTime = false;
+			data.breakTimeLimit = 0.0;
+		}
+		else if(data.rendererSavedSpawnSettings)
+		{
+			data.autoSpawnLimit = data.rendererSavedAutoSpawnLimit;
+			data.adaptiveSpawnTime = data.rendererSavedAdaptiveSpawnTime;
+			data.breakTimeLimit = data.rendererSavedBreakTimeLimit;
+			data.rendererSavedSpawnSettings = false;
+		}
+	}
+
 	public static function loadPrefs() {
 		#if ACHIEVEMENTS_ALLOWED Achievements.load(); #end
 
@@ -364,6 +394,7 @@ class ClientPrefs {
 			data.breakTimeLimit = cast(oldBreakLimit, Bool) ? 12.0 : 0.0;
 			FlxG.save.data.breakTimeLimit = data.breakTimeLimit;
 		}
+		applyRendererSpawnSettings();
 
 		// First run: pick language from the system locale (Russian systems get ru-RU, everyone else English)
 		if (!Reflect.hasField(FlxG.save.data, 'language')) {
