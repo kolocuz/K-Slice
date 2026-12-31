@@ -1,5 +1,5 @@
 @echo off
-:: cache v4: extension-androidtools Environment inline fix
+:: cache v5: extension-androidtools null-safety fix
 setlocal
 color 0a
 pushd "%~dp0.."

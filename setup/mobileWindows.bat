@@ -1,5 +1,5 @@
 @echo off
-:: cache v4: extension-androidtools Environment inline fix
+:: cache v5: extension-androidtools null-safety fix
 setlocal
 pushd "%~dp0.."
 echo Making the haxelib and setuping folder in same time...

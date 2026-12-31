@@ -1,5 +1,5 @@
 #!/bin/bash
-# cache v4: extension-androidtools Environment inline fix
+# cache v5: extension-androidtools null-safety fix
 set -e
 
 cd "$(dirname "$0")/.."
