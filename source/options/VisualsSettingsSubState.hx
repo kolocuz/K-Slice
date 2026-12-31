@@ -406,12 +406,6 @@ class VisualsSettingsSubState extends BaseOptionsMenu
 			BOOL);
 		addOption(option);
 
-		var option:Option = new Option('Flip Pop-Ups Y',
-			"If checked, makes rating/combo popups mirror their Y offset when Downscroll is enabled. (I don't think anyone uses this..)",
-			'flipPopupY',
-			BOOL);
-		addOption(option);
-
 		var option:Option = new Option('Smooth Health Bar',
 			'If enabled, the health bar will move smoothly.',
 			'vsliceSmoothBar',

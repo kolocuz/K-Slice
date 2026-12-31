@@ -1087,16 +1087,19 @@ class FunkinLua {
 			curGame.ratingPercent = value;
 			curGame.setOnScripts('rating', curGame.ratingPercent);
 		});
-		Lua_helper.add_callback(lua, "setRatingName", function(value:String) {
-			curGame.ratingName = value;
+		Lua_helper.add_callback(lua, "setRatingName", function(value:Dynamic) {
+			var rating:String = value == null ? '?' : Std.string(value);
+			curGame.ratingName = rating;
 			curGame.setOnScripts('ratingName', curGame.ratingName);
 		});
-		Lua_helper.add_callback(lua, "setRatingString", function(value:String) {
-			curGame.ratingName = value;
+		Lua_helper.add_callback(lua, "setRatingString", function(value:Dynamic) {
+			var rating:String = value == null ? '?' : Std.string(value);
+			curGame.ratingName = rating;
 			curGame.setOnScripts('ratingName', curGame.ratingName);
 		});
-		Lua_helper.add_callback(lua, "setRatingFC", function(value:String) {
-			curGame.ratingFC = value;
+		Lua_helper.add_callback(lua, "setRatingFC", function(value:Dynamic) {
+			var rating:String = value == null ? '' : Std.string(value);
+			curGame.ratingFC = rating;
 			curGame.setOnScripts('ratingFC', curGame.ratingFC);
 		});
 		Lua_helper.add_callback(lua, "updateScoreText", function() curGame.updateScoreText());

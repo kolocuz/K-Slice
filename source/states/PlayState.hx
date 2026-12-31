@@ -398,6 +398,17 @@ class PlayState extends MusicBeatState
 	var bulkSkip:Bool = ClientPrefs.data.bulkSkip;
 	var activeBreakTimeLimit:Float = 0;
 	var optimizeSpawnNote:Bool = ClientPrefs.data.optimizeSpawnNote;
+	var adaptiveTargetFrame:Float = 0;
+	var adaptiveBaselineFrame:Float = 0;
+	var adaptiveStartupSum:Float = 0;
+	var adaptiveStartupCount:Int = 0;
+	var adaptiveStartupSkip:Int = 0;
+	var adaptiveCooldown:Float = 0;
+	var adaptiveBacklogHold:Float = 0;
+	var adaptiveStableTime:Float = 0;
+	var lastSpawnTimeUsedMs:Float = 0;
+	var lastSpawnBacklog:Int = 0;
+	var lastSpawnBudgetHit:Bool = false;
 
 	// CoolUtils Shortcut
 	var toBool = CoolUtil.bool;
@@ -1068,7 +1079,7 @@ static function set_loaded(value:Bool):Bool {
 		skipNoteSplash.alpha = 0.00001;
 		currSus.resize(8); prevSus.resize(8);
 		renderDrawLimit = ClientPrefs.data.limitNotes;
-		activeBreakTimeLimit = ClientPrefs.data.breakTimeLimit;
+		resetAdaptiveSpawnTiming(true);
 		chartNotesLoaded = unspawnNotes.length;
 		chartNotesPassed = 0;
 		if (limitNotes == 0) limitNotes = 2147483647;
@@ -1681,6 +1692,8 @@ static function set_loaded(value:Bool):Bool {
 	public dynamic function updateScoreText()
 	{
 		targetHealth = health * 50;
+		if(ratingName == null) ratingName = '?';
+		if(ratingFC == null) ratingFC = '';
 		
 		// OPTIMIZATION: Skip update if nothing relevant changed
 		var healthChanged = Math.abs(_cachedHealth - targetHealth) > 0.0001;
@@ -1767,7 +1780,7 @@ static function set_loaded(value:Bool):Bool {
 			);
 			
 		}
-		scoreTxt.text = tempScoreStr;
+		if(scoreTxt != null) scoreTxt.text = tempScoreStr;
 	}
 
 	public dynamic function fullComboFunction()
@@ -1868,6 +1881,7 @@ static function set_loaded(value:Bool):Bool {
 	function startSong():Void
 	{
 		startingSong = false;
+		resetAdaptiveSpawnTiming(true);
 
 		@:privateAccess
 		if (!ffmpegMode) {
@@ -2421,6 +2435,7 @@ static function set_loaded(value:Bool):Bool {
 
 	override function openSubState(SubState:FlxSubState)
 	{
+		resetAdaptiveSpawnTiming(false);
 		stagesFunc(stage -> stage.openSubState(SubState));
 		if (paused)
 		{
@@ -2458,37 +2473,45 @@ static function set_loaded(value:Bool):Bool {
 			FlxTween.globalManager.forEach(twn -> if (!twn.finished) twn.active = true);
 
 			paused = false;
+			resetAdaptiveSpawnTiming(false);
 			callOnScripts('onResume');
 			resetRPC(startTimer != null && startTimer.finished);
 		}
 	}
 
-	#if DISCORD_ALLOWED
 	override public function onFocus():Void
 	{
+		resetAdaptiveSpawnTiming(false);
+		#if DISCORD_ALLOWED
 		if (health > 0 && !paused)
 			resetRPC(Conductor.songPosition > 0.0);
 		if (FlxG.autoPause && nanoPosition) nanoTime = CoolUtil.getNanoTime();
+		#end
 		super.onFocus();
+		#if DISCORD_ALLOWED
 		if (!paused && health > 0)
 		{
 			resetRPC(Conductor.songPosition > 0.0);
 		}
+		#end
 	}
 
 	override public function onFocusLost():Void
 	{
+		#if DISCORD_ALLOWED
 		if (FlxG.autoPause && nanoPosition) nanoTime = CoolUtil.getNanoTime();
 		// trace(nanoTime);
+		#end
 
 		super.onFocusLost();
+		#if DISCORD_ALLOWED
 		if (!paused && health > 0 && autoUpdateRPC)
 		{
 			songText = '${SONG.song} ($storyDifficultyText)';
 			DiscordClient.changePresence(detailsPausedText, songText, iconP2.getCharacter());
 		}
+		#end
 	}
-	#end
 
 	// Updating Discord Rich Presence.
 	public var autoUpdateRPC:Bool = true; // performance setting for custom RPC things
@@ -3561,7 +3584,9 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 
 	public function noteSpawn()
 	{
-		timeout = nanoPosition ? CoolUtil.getNanoTime() : Timer.stamp();
+		var spawnStartTime:Float = nanoPosition ? CoolUtil.getNanoTime() : Timer.stamp();
+		timeout = spawnStartTime;
+		var spawnBudgetHit:Bool = false;
 
 		resetDistArrays();
 		
@@ -3586,7 +3611,10 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 
 			while (isDisplay && limitCount < limitNotes)
 			{
-				if (activeBreakTimeLimit > 0 && (nanoPosition ? CoolUtil.getNanoTime() : Timer.stamp()) > spawnDeadline) break;
+				if (activeBreakTimeLimit > 0 && (nanoPosition ? CoolUtil.getNanoTime() : Timer.stamp()) > spawnDeadline) {
+					spawnBudgetHit = true;
+					break;
+				}
 				canBeHit = fixedPosition > targetNote.strumTime; // false is before, true is after
 				tooLate = fixedPosition > targetNote.strumTime + noteKillOffset;
 				noteJudge = castHold ? tooLate : canBeHit;
@@ -3625,6 +3653,10 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 				isDisplay = targetNote.strumTime - fixedPosition < shownTime;
 			}
 		}
+		var spawnEndTime:Float = nanoPosition ? CoolUtil.getNanoTime() : Timer.stamp();
+		lastSpawnTimeUsedMs = Math.max(0, (spawnEndTime - spawnStartTime) * 1000.0);
+		lastSpawnBudgetHit = spawnBudgetHit;
+		lastSpawnBacklog = (spawnBudgetHit && unspawnNotes.length > currentId && isDisplay) ? 1 : 0;
 		safeTime = ((nanoPosition ? CoolUtil.getNanoTime() : Timer.stamp()) - timeout) / shownRealTime * 100;
 		
 		if (sortingWay == 1) {
@@ -3667,12 +3699,62 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 	var processedRealTimer:Float = 0;
 	var processedRealElapsed:Float = 0;
 
+	function getDisplayRefreshRate():Int
+	{
+		#if (!html5 && !switch)
+		try {
+			if (FlxG.stage != null && FlxG.stage.application != null && FlxG.stage.application.window != null) {
+				var mode = FlxG.stage.application.window.displayMode;
+				if (mode != null && mode.refreshRate > 0) return mode.refreshRate;
+			}
+		} catch(e:Dynamic) {}
+		#end
+		return 0;
+	}
+
+	function refreshAdaptiveTargetFrame():Void
+	{
+		var prefFrame:Float = 1.0 / Math.max(1, ClientPrefs.data.framerate);
+		var refreshRate:Int = getDisplayRefreshRate();
+		var refreshFrame:Float = refreshRate > 0 ? 1.0 / refreshRate : 0.0;
+		var targetFrame:Float = prefFrame;
+
+		// Before the startup baseline is collected, use the display refresh interval
+		// when V-Sync is on or the configured FPS exceeds the monitor refresh.
+		if (adaptiveBaselineFrame <= 0) {
+			if (refreshFrame > 0 && (ClientPrefs.data.vsync || prefFrame < refreshFrame))
+				targetFrame = Math.max(targetFrame, refreshFrame);
+		} else {
+			var baselineCap:Float = (refreshFrame > 0 ? Math.max(prefFrame, refreshFrame) : prefFrame) * 1.05;
+			var measured:Float = Math.min(adaptiveBaselineFrame, baselineCap);
+			if (measured > targetFrame) targetFrame = measured;
+		}
+		adaptiveTargetFrame = targetFrame > 0.0001 ? targetFrame : prefFrame;
+	}
+
+	function resetAdaptiveSpawnTiming(resetBudget:Bool = false):Void
+	{
+		frameTimeAvg = 0;
+		adaptiveBaselineFrame = 0;
+		adaptiveStartupSum = 0;
+		adaptiveStartupCount = 0;
+		adaptiveStartupSkip = 4;
+		adaptiveCooldown = 0;
+		adaptiveBacklogHold = 0;
+		adaptiveStableTime = 0;
+		lastSpawnTimeUsedMs = 0;
+		lastSpawnBacklog = 0;
+		lastSpawnBudgetHit = false;
+		if (resetBudget) activeBreakTimeLimit = ClientPrefs.data.breakTimeLimit;
+		refreshAdaptiveTargetFrame();
+	}
+
 	function updateNoteTelemetry(elapsed:Float):Void
 	{
 		renderDrawLimit = ClientPrefs.data.limitNotes;
 
-		// Adaptive spawn time budget: smoothly tightens under lag, bounded to
-		// [0.2 ms, breakTimeLimit] and never 0 (0 disables the limit).
+		// Adaptive spawn time budget: soft headroom-based cap with cooldown/hysteresis.
+		// It only tightens when spawning actually hit its deadline and left a backlog.
 		var spawnPref:Float = ClientPrefs.data.breakTimeLimit;
 		if (spawnPref <= 0) {
 			activeBreakTimeLimit = 0;
@@ -3680,15 +3762,63 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 			activeBreakTimeLimit = spawnPref;
 		} else {
 			if (activeBreakTimeLimit <= 0 || activeBreakTimeLimit > spawnPref) activeBreakTimeLimit = spawnPref;
-			frameTimeAvg = frameTimeAvg <= 0 ? elapsed : FlxMath.lerp(frameTimeAvg, elapsed, 0.08);
-			var targetFrame:Float = 1.0 / Math.max(1, ClientPrefs.data.framerate);
-			var minBudget:Float = Math.min(0.2, spawnPref);
-			if (frameTimeAvg > targetFrame * 1.25) {
-				activeBreakTimeLimit = Math.max(minBudget, activeBreakTimeLimit * 0.9);
-			} else if (frameTimeAvg < targetFrame * 1.08) {
-				activeBreakTimeLimit = Math.min(spawnPref, activeBreakTimeLimit + Math.max(0.05, (spawnPref - activeBreakTimeLimit) * 0.05));
+			if (!paused && !startingSong && !endingSong) {
+				if (adaptiveTargetFrame <= 0) refreshAdaptiveTargetFrame();
+
+				// Calibrate a startup baseline from real frame times, skipping warm-up frames.
+				if (adaptiveBaselineFrame <= 0 && elapsed > 0 && elapsed < 0.25) {
+					if (adaptiveStartupSkip > 0) {
+						--adaptiveStartupSkip;
+					} else if (adaptiveStartupCount < 30) {
+						adaptiveStartupSum += elapsed;
+						++adaptiveStartupCount;
+						if (adaptiveStartupCount >= 30) {
+							adaptiveBaselineFrame = adaptiveStartupSum / adaptiveStartupCount;
+							refreshAdaptiveTargetFrame();
+						}
+					}
+				}
+
+				frameTimeAvg = frameTimeAvg <= 0 ? elapsed : FlxMath.lerp(frameTimeAvg, elapsed, 0.08);
+				adaptiveCooldown = Math.max(0, adaptiveCooldown - elapsed);
+				adaptiveBacklogHold = Math.max(0, adaptiveBacklogHold - elapsed);
+
+				var targetFrame:Float = adaptiveTargetFrame > 0 ? adaptiveTargetFrame : (1.0 / Math.max(1, ClientPrefs.data.framerate));
+				var targetMs:Float = targetFrame * 1000.0;
+				var frameMs:Float = frameTimeAvg * 1000.0;
+				var minBudget:Float = Math.min(0.2, spawnPref);
+				var spawnPressure:Bool = lastSpawnBudgetHit && lastSpawnBacklog > 0;
+				var lagging:Bool = frameTimeAvg > targetFrame * 1.25;
+
+				if (spawnPressure) {
+					adaptiveBacklogHold = 0.75;
+					adaptiveStableTime = 0;
+					if (adaptiveCooldown <= 0) {
+						// Spawn time is already inside frameMs; soft cap leaves room for
+						// non-spawn work within the target frame instead of hard x0.9 cuts.
+						var nonSpawnMs:Float = Math.max(0, frameMs - lastSpawnTimeUsedMs);
+						var softLimitMs:Float = targetMs - nonSpawnMs;
+						softLimitMs = Math.min(spawnPref, Math.max(minBudget, softLimitMs));
+						if (softLimitMs < activeBreakTimeLimit) {
+							activeBreakTimeLimit = softLimitMs;
+						} else if (lagging) {
+							activeBreakTimeLimit = Math.max(minBudget, activeBreakTimeLimit * 0.92);
+						}
+						adaptiveCooldown = 0.2;
+					}
+				} else if (!lagging && adaptiveBacklogHold <= 0) {
+					adaptiveStableTime += elapsed;
+					if (adaptiveStableTime >= 0.25 && adaptiveCooldown <= 0) {
+						var recoverStep:Float = Math.max(0.05, (spawnPref - activeBreakTimeLimit) * 0.08);
+						activeBreakTimeLimit = Math.min(spawnPref, activeBreakTimeLimit + recoverStep);
+						adaptiveStableTime = 0;
+						adaptiveCooldown = 0.1;
+					}
+				} else {
+					adaptiveStableTime = 0;
+				}
+				activeBreakTimeLimit = FlxMath.bound(activeBreakTimeLimit, minBudget, spawnPref);
 			}
-			activeBreakTimeLimit = FlxMath.bound(activeBreakTimeLimit, minBudget, spawnPref);
 		}
 
 		noteStatsTimer -= elapsed;
@@ -6757,7 +6887,7 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 
 	public var ratingName:String = '?';
 	public var ratingPercent:Float;
-	public var ratingFC:String;
+	public var ratingFC:String = '';
 	
 	var recalcRate:Dynamic;
 

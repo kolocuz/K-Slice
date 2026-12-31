@@ -49,11 +49,6 @@ class Popup extends FlxSprite {
         screenCenter();
         x = placement - 40;
         var offsetFromCenter = -60 - ClientPrefs.data.comboOffset[1];
-        if (ClientPrefs.data.flipPopupY && ClientPrefs.data.downScroll)
-        {
-            offsetFromCenter *= -1;
-            offsetFromCenter += 50;
-        }
         ay = 550;
         vy -= FlxG.random.int(140, 175);
         vx -= FlxG.random.int(0, 10);
@@ -81,11 +76,6 @@ class Popup extends FlxSprite {
         screenCenter();
         x = placement + 44 * index - 90 + ClientPrefs.data.comboOffset[2] + (delimiter - (comma ? 1 : 0) - (comboDigit + Std.int((comboDigit - 1) / 3) / 2 - 3)) * 22;
         var offsetFromCenter = 75 - ClientPrefs.data.comboOffset[3];
-        if (ClientPrefs.data.flipPopupY && ClientPrefs.data.downScroll)
-        {
-            offsetFromCenter *= -1;
-            offsetFromCenter += 50;
-        }
         y += offsetFromCenter + (comma ? 2 : 0);
 
         setGraphicSize(Std.int(width * (PlayState.isPixelStage ? PlayState.daPixelZoom : 0.5)));
@@ -117,11 +107,6 @@ class Popup extends FlxSprite {
         visible = (!ClientPrefs.data.hideHud && i.showCombo);
         x += 75 + ClientPrefs.data.comboOffset[4];
         var offsetFromCenter = 60 - ClientPrefs.data.comboOffset[5];
-        if (ClientPrefs.data.flipPopupY && ClientPrefs.data.downScroll)
-        {
-            offsetFromCenter *= -1;
-            offsetFromCenter += 50;
-        }
         y += offsetFromCenter;
         antialiasing = i.antialias;
         setGraphicSize(Std.int(width * (PlayState.isPixelStage ? 0.7 * PlayState.daPixelZoom : 0.55)));

@@ -65,6 +65,7 @@ class Language
 	static var phraseStr:String;
 	inline public static function getPhrase(key:String, ?defaultPhrase:String, values:Array<Dynamic> = null):String
 	{
+		if(key == null) key = '';
 		#if TRANSLATIONS_ALLOWED
 		phraseStr = phrases.get(formatKey(key));
 		if(phraseStr == null) phraseStr = defaultPhrase;
@@ -76,7 +77,7 @@ class Language
 		
 		if(values != null)
 			for (num => value in values)
-				phraseStr = phraseStr.replace('{${num+1}}', value);
+				phraseStr = phraseStr.replace('{${num+1}}', value == null ? '' : Std.string(value));
 
 		return phraseStr;
 	}
@@ -84,6 +85,7 @@ class Language
 	// More optimized for file loading
 	inline public static function getFileTranslation(key:String)
 	{
+		if(key == null) return '';
 		#if TRANSLATIONS_ALLOWED
 		// Nothing to look up until a language file provided phrases: avoid the
 		// trim()/toLowerCase() string allocations for the common case.
