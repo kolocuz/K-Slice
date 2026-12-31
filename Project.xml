@@ -55,7 +55,7 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 	<define name="CHECK_FOR_UPDATES" unless="web || hl"/>
 
 	<!-- Do you want to support playing videos in your build? -->
-	<define name="VIDEOS_ALLOWED" if="desktop || mobile" unless="32bits || hl"/> 
+	<define name="VIDEOS_ALLOWED" if="desktop || mobile" unless="hl"/> 
 
 	<!-- Do we want to use ATSC compression?-->
 	<!-- <define name="ATSC_SUPPORT" if="android"/>  -->
@@ -127,7 +127,6 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 	<set name="BUILD_DIR" value="export/debug" if="debug" />
 	<set name="BUILD_DIR" value="export/release" if="HXCPP_TRACY" />
 	<set name="BUILD_DIR" value="export/release" unless="debug || HXCPP_TRACY" />
-	<set name="BUILD_DIR" value="export/32bit" if="32bits" />
 
 	<set name="BUILD_DIR" value="export/release_with_weeks" if="INCLUDE_BASE_WEEKS" unless="debug" />
 	<set name="BUILD_DIR" value="export/debug_with_weeks" if="INCLUDE_BASE_WEEKS &amp;&amp; debug" />
@@ -248,8 +247,6 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 		<!-- <haxelib name="hscript"/> -->
 	</section>
 	
-	<define name="x86_BUILD" if="32bits" />
-	
 	<!-- ______________________________ Haxedefines _____________________________ -->
 
 	<!-- Allow working memory greater than 1 gigabyte -->
@@ -267,7 +264,7 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 	
 	<!--Disable the Flixel core debugger. Automatically gets set whenever you compile in release mode!-->
 	<haxedef name="FLX_NO_DEBUG" unless="PROFILE_BUILD || debug" />
-	<haxedef name="analyzer-optimize" unless="debug" />
+	<haxedef name="analyzer-optimize" if="final" />
 	<!--Enable this for Nape release builds for a serious performance improvement-->
 	<haxedef name="NAPE_RELEASE_BUILD" unless="debug" />
 
@@ -278,12 +275,13 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 	<section if="cpp">
 		<haxedef name="HXCPP_CPP11" unless="final" />
 		<haxedef name="HXCPP_CPP17" if="final" />
+		<haxedef name="HXCPP_M64" if="desktop" />
 
-		<haxedef name="HXCPP_CHECK_POINTER" if="final" />
-		<haxedef name="HXCPP_STACK_LINE" if="final" />
+		<haxedef name="HXCPP_CHECK_POINTER" unless="final" />
+		<haxedef name="HXCPP_STACK_LINE" unless="final" />
 
 		<haxedef name="HXCPP_STACK_TRACE" unless="final" />
-		<haxedef name="HXCPP_CATCH_SEGV" unless="final" />
+		<haxedef name="HXCPP_CATCH_SEGV" />
 
 		<haxedef name="no-debug" if="final" />
 	</section>
@@ -337,7 +335,7 @@ xsi:schemaLocation="http://lime.openfl.org/project/1.0.4 http://lime.openfl.org/
 	<section unless="debug">
 		<haxedef name="HXCPP_FAST_LINK" unless="final" />
 
-		<haxedef name="HXCPP_OPTIMIZE_LINK" if="desktop final" />
+		<haxedef name="HXCPP_OPTIMIZE_LINK" if="desktop &amp;&amp; final" />
 	</section>
 
 

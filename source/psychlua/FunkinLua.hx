@@ -58,6 +58,7 @@ class FunkinLua {
 	#end
 
 	public var callbacks:Map<String, Dynamic> = new Map<String, Dynamic>();
+	public var accessedProps:Map<String, Dynamic> = new Map<String, Dynamic>();
 	public static var customFunctions:Map<String, Dynamic> = new Map<String, Dynamic>();
 
 	public function new(scriptName:String) {
@@ -271,6 +272,166 @@ class FunkinLua {
 						return luaInstance.call(funcName, args);
 
 			return null;
+		});
+
+		// Backwards compatibility with older Psych Engine versions
+		Lua_helper.add_callback(lua, "getGlobalFromScript", function(luaFile:String, global:String) {
+			if(luaFile == null || global == null || curGame == null) return null;
+			var luaPath:String = findScript(luaFile);
+			if(luaPath == null) return null;
+			for (luaInstance in curGame.luaArray)
+			{
+				if(luaInstance == null || luaInstance.lua == null || luaInstance.closed || luaInstance._pendingClose) continue;
+				if(luaInstance.scriptName == luaPath)
+				{
+					var target:State = luaInstance.lua;
+					var top:Int = Lua.gettop(target);
+					var result:Dynamic = null;
+					try {
+						Lua.getglobal(target, global);
+						if(Lua.isnumber(target, -1)) result = Lua.tonumber(target, -1);
+						else if(Lua.isstring(target, -1)) result = Lua.tostring(target, -1);
+						else if(Lua.isboolean(target, -1)) result = Lua.toboolean(target, -1);
+					} catch(_:Dynamic) {}
+					Lua.settop(target, top);
+					return result;
+				}
+			}
+			return null;
+		});
+		Lua_helper.add_callback(lua, "setGlobalFromScript", function(luaFile:String, global:String, value:Dynamic) {
+			if(luaFile == null || global == null || curGame == null) return;
+			var luaPath:String = findScript(luaFile);
+			if(luaPath == null) return;
+			for (luaInstance in curGame.luaArray)
+			{
+				if(luaInstance == null || luaInstance.lua == null || luaInstance.closed || luaInstance._pendingClose) continue;
+				if(luaInstance.scriptName == luaPath)
+					luaInstance.set(global, value);
+			}
+		});
+		Lua_helper.add_callback(lua, "clearUnusedMemory", function() {
+			Paths.clearUnusedMemory();
+			return true;
+		});
+		Lua_helper.add_callback(lua, "getScore", function() { return curGame != null ? curGame.songScore : 0; });
+		Lua_helper.add_callback(lua, "getMisses", function() { return curGame != null ? curGame.songMisses : 0; });
+		Lua_helper.add_callback(lua, "getHits", function() { return curGame != null ? curGame.songHits : 0; });
+		Lua_helper.add_callback(lua, "spawnNoteSplashes", function(x:Float, y:Float, data:Int = 0, type:Int = 0) {
+			if(curGame == null || curGame.grpNoteSplashes == null) return;
+			try {
+				var splash:NoteSplash = curGame.grpNoteSplashes.recycle(NoteSplash);
+				if(splash == null) return;
+				splash.babyArrow = null;
+				splash.setPosition(x - Note.swagWidth * 0.95, y - Note.swagWidth);
+				splash.spawnSplashNote(null, data);
+				splash.setPosition(x - Note.swagWidth * 0.95, y - Note.swagWidth);
+				curGame.grpNoteSplashes.add(splash);
+			} catch(e:Dynamic) {
+				luaTrace('spawnNoteSplashes: ' + e, false, false, FlxColor.RED);
+			}
+		});
+
+		function getLegacyAccessValue(container:Dynamic, index:Int, variable:Dynamic):Dynamic {
+			if(container == null) return null;
+			try {
+				var member:Dynamic = null;
+				if(Std.isOfType(container, flixel.group.FlxGroup.FlxTypedGroup)) {
+					var members:Array<Dynamic> = cast container.members;
+					if(members == null || index < 0 || index >= members.length) return null;
+					member = members[index];
+				} else if(Std.isOfType(container, Array)) {
+					var array:Array<Dynamic> = cast container;
+					if(index < 0 || index >= array.length) return null;
+					member = array[index];
+				} else return null;
+				if(member == null) return null;
+				var prop:String = Std.string(variable);
+				if(Std.isOfType(member, Array) && variable != null && (Std.isOfType(variable, Int) || Std.isOfType(variable, Float))) {
+					var arr:Array<Dynamic> = cast member;
+					var idx:Int = Std.int(variable);
+					return (idx >= 0 && idx < arr.length) ? arr[idx] : null;
+				}
+				return Reflect.getProperty(member, prop);
+			} catch(_:Dynamic) {
+				return null;
+			}
+		}
+		Lua_helper.add_callback(lua, "accessPropertyFirst", function(tag:String, classVar:String, variable:String) {
+			if(tag == null || variable == null) return;
+			try {
+				var target:Dynamic = classVar != null ? Type.resolveClass(classVar) : curGame;
+				if(target == null) target = curGame;
+				if(target != null) accessedProps.set(tag, Reflect.getProperty(target, variable));
+			} catch(_:Dynamic) {}
+		});
+		Lua_helper.add_callback(lua, "accessPropertyFromGroupFirst", function(tag:String, classVar:String, obj:String, index:Int, variable:Dynamic) {
+			if(tag == null || variable == null) return;
+			try {
+				var target:Dynamic = classVar != null ? Type.resolveClass(classVar) : curGame;
+				if(target == null) target = curGame;
+				if(target == null) return;
+				var container:Dynamic = null;
+				try { if(obj != null) container = Reflect.getProperty(target, obj); } catch(_:Dynamic) {}
+				if(!Std.isOfType(container, flixel.group.FlxGroup.FlxTypedGroup) && !Std.isOfType(container, Array)) {
+					try { container = Reflect.getProperty(target, Std.string(variable)); } catch(_:Dynamic) {}
+				}
+				var value:Dynamic = getLegacyAccessValue(container, index, variable);
+				if(value != null || container != null) accessedProps.set(tag, value);
+			} catch(_:Dynamic) {}
+		});
+		Lua_helper.add_callback(lua, "accessProperty", function(tag:String, variable:String) {
+			if(tag == null || variable == null || !accessedProps.exists(tag)) return;
+			try {
+				var current:Dynamic = accessedProps.get(tag);
+				if(current != null) accessedProps.set(tag, Reflect.getProperty(current, variable));
+			} catch(_:Dynamic) {}
+		});
+		Lua_helper.add_callback(lua, "accessPropertyFromGroup", function(tag:String, index:Int, variable:Dynamic) {
+			if(tag == null || variable == null || !accessedProps.exists(tag)) return;
+			try {
+				var value:Dynamic = getLegacyAccessValue(accessedProps.get(tag), index, variable);
+				if(value != null) accessedProps.set(tag, value);
+			} catch(_:Dynamic) {}
+		});
+		Lua_helper.add_callback(lua, "getAccessedPropertyValue", function(tag:String, variable:String) {
+			if(tag == null || variable == null || !accessedProps.exists(tag)) return null;
+			try { return Reflect.getProperty(accessedProps.get(tag), variable); } catch(_:Dynamic) { return null; }
+		});
+		Lua_helper.add_callback(lua, "setAccessedPropertyValue", function(tag:String, variable:String, value:Dynamic) {
+			if(tag == null || variable == null || !accessedProps.exists(tag)) return false;
+			try { Reflect.setProperty(accessedProps.get(tag), variable, value); return true; } catch(_:Dynamic) { return false; }
+		});
+		Lua_helper.add_callback(lua, "getAccessedPropertyValueFromGroup", function(tag:String, index:Int, variable:Dynamic) {
+			if(tag == null || variable == null || !accessedProps.exists(tag)) return null;
+			return getLegacyAccessValue(accessedProps.get(tag), index, variable);
+		});
+		Lua_helper.add_callback(lua, "setAccessedPropertyValueFromGroup", function(tag:String, index:Int, variable:Dynamic, value:Dynamic) {
+			if(tag == null || variable == null || !accessedProps.exists(tag)) return false;
+			try {
+				var container:Dynamic = accessedProps.get(tag);
+				var member:Dynamic = null;
+				if(Std.isOfType(container, flixel.group.FlxGroup.FlxTypedGroup)) {
+					var members:Array<Dynamic> = cast container.members;
+					if(members == null || index < 0 || index >= members.length) return false;
+					member = members[index];
+				} else if(Std.isOfType(container, Array)) {
+					var array:Array<Dynamic> = cast container;
+					if(index < 0 || index >= array.length) return false;
+					member = array[index];
+				}
+				if(member == null) return false;
+				var prop:String = Std.string(variable);
+				if(Std.isOfType(member, Array) && (Std.isOfType(variable, Int) || Std.isOfType(variable, Float))) {
+					var arr:Array<Dynamic> = cast member;
+					var idx:Int = Std.int(variable);
+					if(idx < 0 || idx >= arr.length) return false;
+					arr[idx] = value;
+					return true;
+				}
+				Reflect.setProperty(member, prop, value);
+				return true;
+			} catch(_:Dynamic) { return false; }
 		});
 		Lua_helper.add_callback(lua, "isRunning", function(scriptFile:String) {
 			var luaPath:String = findScript(scriptFile);
@@ -927,6 +1088,10 @@ class FunkinLua {
 			curGame.setOnScripts('rating', curGame.ratingPercent);
 		});
 		Lua_helper.add_callback(lua, "setRatingName", function(value:String) {
+			curGame.ratingName = value;
+			curGame.setOnScripts('ratingName', curGame.ratingName);
+		});
+		Lua_helper.add_callback(lua, "setRatingString", function(value:String) {
 			curGame.ratingName = value;
 			curGame.setOnScripts('ratingName', curGame.ratingName);
 		});
@@ -1743,7 +1908,13 @@ class FunkinLua {
 			}
 
 			for (arg in args) Convert.toLua(lua, arg);
+			Lua_helper.lastCallbackError = null;
 			var status:Int = Lua.pcall(lua, args.length, 1, 0);
+			var callbackError:Null<String> = Lua_helper.lastCallbackError;
+			Lua_helper.lastCallbackError = null;
+
+			if(status == Lua.LUA_OK && callbackError != null)
+				throw callbackError;
 
 			// Checks if it's not successful, then show a error.
 			if (status != Lua.LUA_OK) {
@@ -1826,12 +1997,41 @@ class FunkinLua {
 		Lua.setglobal(lua, variable);
 	}
 
+	public function getMemoryUsageBytes():Float {
+		if(lua == null || closed || _pendingClose) return 0;
+		try { return Lua.getGarbageMemory(lua); } catch(_:Dynamic) { return 0; }
+	}
+
+	public function collectGarbage():Void {
+		if(lua == null || closed || _pendingClose) return;
+		try { Lua.collectGarbage(lua); } catch(_:Dynamic) {}
+	}
+
+	public static function collectAllGarbage():Void {
+		var game:PlayState = PlayState.instance;
+		if(game == null || game.luaArray == null) return;
+		for(script in game.luaArray.copy()) {
+			if(script != null) script.collectGarbage();
+		}
+	}
+
+	public static function getTotalMemoryUsageBytes():Float {
+		var game:PlayState = PlayState.instance;
+		if(game == null || game.luaArray == null) return 0;
+		var total:Float = 0;
+		for(script in game.luaArray.copy()) {
+			if(script != null) total += script.getMemoryUsageBytes();
+		}
+		return total;
+	}
+
 	public function stop() {
 		closed = true;
 		if(curGame != null && curGame.luaArray != null)
 			curGame.luaArray.remove(this);
 		CallbackHandler.scriptListVersion++;
 		if(lastCalledScript == this) lastCalledScript = null;
+		accessedProps.clear();
 
 		if(_inCall > 0) {
 			_pendingClose = true;

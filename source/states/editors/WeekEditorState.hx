@@ -40,6 +40,11 @@ class WeekEditorState extends MusicBeatState implements PsychUIEventHandler.Psyc
 	}
 
 	override function create() {
+		if (WeekData.weeksList == null || WeekData.weeksList.length == 0)
+		{
+			weekFile = WeekData.createWeekFile();
+			weekFileName = 'week1';
+		}
 		txtWeekTitle = new FlxText(FlxG.width * 0.7, 10, 0, "", 32);
 		txtWeekTitle.setFormat(Paths.font("vcr.ttf"), 32, FlxColor.WHITE, RIGHT);
 		txtWeekTitle.alpha = 0.7;

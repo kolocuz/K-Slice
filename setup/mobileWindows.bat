@@ -9,8 +9,8 @@ haxelib git flixel https://github.com/kolocuz/p-slice-1.0-flixel.git kslice --qu
 haxelib git grig.audio https://github.com/kolocuz/grig.audio.git kslice --quiet --skip-dependencies
 haxelib git tink_core https://github.com/kolocuz/tink_core.git kslice-fixes --quiet --skip-dependencies
 haxelib git flxanimate https://github.com/kolocuz/FlxAnimate.git pslice-dev --quiet --skip-dependencies
-haxelib git funkin.vis https://github.com/FunkinCrew/funkVis 22b1ce089dd924f15cdc4632397ef3504d464e90 --quiet --skip-dependencies
-haxelib git hxcpp https://github.com/Psych-Slice/hxcpp.git a6d5f5572dd4f6d8f636c62f5d1fb62045082fa1 --quiet --skip-dependencies
+haxelib git funkin.vis https://github.com/kolocuz/funkVis.git kslice-fixes --quiet --skip-dependencies
+haxelib git hxcpp https://github.com/kolocuz/hxcpp.git funkin --quiet --skip-dependencies
 
 haxelib git flixel-addons https://github.com/kolocuz/flixel-addons.git pslice-dev --quiet --skip-dependencies
 haxelib install flixel-tools 1.5.1 --quiet --skip-dependencies
@@ -29,8 +29,10 @@ haxelib git linc_luajit https://github.com/kolocuz/linc_luajit.git master --quie
 : Extra Libraries
 haxelib git flixel-perspective https://github.com/kolocuz/flixel-perspective.git main --quiet --skip-dependencies
 haxelib git flixel3d https://github.com/kolocuz/flixel3d.git pslice-dev --quiet --skip-dependencies
-haxelib git nape-haxe4 https://github.com/HaxeFlixel/nape-haxe4.git master haxelib --quiet --skip-dependencies
-haxelib git haxeui-core https://github.com/haxeui/haxeui-core.git b7ea9938bd1fed2f7002cba5eb29dba6c88d71bf --quiet --skip-dependencies
+haxelib git nape-haxe4 https://github.com/kolocuz/nape-haxe4.git master --quiet --skip-dependencies
+haxelib git haxeui-core https://github.com/kolocuz/haxeui-core.git master --quiet --skip-dependencies
 haxelib git haxeui-flixel https://github.com/kolocuz/haxeui-flixel.git pslice-dev --quiet --skip-dependencies
+haxelib git hxmath https://github.com/kolocuz/hxmath.git master --quiet --skip-dependencies
+haxelib git hxnoise https://github.com/kolocuz/hxNoise.git master --quiet --skip-dependencies
 echo Finished!
 pause

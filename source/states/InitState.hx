@@ -39,6 +39,9 @@ class InitState extends MusicBeatState
 
 		trace("Loading game settings");
 		ClientPrefs.loadPrefs();
+		#if (desktop || android)
+		backend.FFMpeg.startProbeIfNeeded();
+		#end
 
 		#if CHECK_FOR_UPDATES
 		fetchUpdateData();

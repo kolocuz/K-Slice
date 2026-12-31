@@ -78,6 +78,7 @@ class Main extends Sprite
 		trace("CWD IS " + StorageUtil.getStorageDirectory());
 		#end
 		backend.CrashHandler.init();
+		backend.Native.installCrashHandler();
 		trace("Crash handler is up!");
 
 		// This initialises mods

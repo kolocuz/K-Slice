@@ -30,8 +30,11 @@ import states.InitState;
 	public var quality:Int = 80;
 	public var encodeMode:String = 'VBR';
 	public var bitrate:Float = 8.0;
-	public var constantQuality:Int = 20;
+	public var constantQuality:Float = 20;
 	public var codec:String = 'H.264';
+	public var cachedHWHash:String = '';
+	public var workingCodecs:Array<String> = [];
+	public var lastProbeVersion:Int = 0;
 	public var preshot:Bool = false;
 	public var previewRender:Bool = false;
 
@@ -343,6 +346,17 @@ class ClientPrefs {
 		for (key in Reflect.fields(data))
 			if (key != 'gameplaySettings' && Reflect.hasField(FlxG.save.data, key))
 				Reflect.setField(data, key, Reflect.field(FlxG.save.data, key));
+
+		if (data.cachedHWHash == null) data.cachedHWHash = '';
+		if (data.workingCodecs == null || !Std.isOfType(data.workingCodecs, Array))
+			data.workingCodecs = [];
+		else
+		{
+			var cleanCodecs:Array<String> = [];
+			for (c in cast(data.workingCodecs, Array<Dynamic>))
+				if (Std.isOfType(c, String) && cleanCodecs.indexOf(cast c) < 0) cleanCodecs.push(cast c);
+			data.workingCodecs = cleanCodecs;
+		}
 
 		// Migration: breakTimeLimit used to be a Bool toggle, now it's a ms budget
 		var oldBreakLimit:Dynamic = Reflect.field(FlxG.save.data, 'breakTimeLimit');

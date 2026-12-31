@@ -2,21 +2,27 @@ package options;
 
 import objects.CheckboxThingie;
 import backend.FFMpeg;
+import sys.thread.Thread;
 
 class GameRendererSettingsSubState extends BaseOptionsMenu
 {
 	var fpsOption:Option;
 	var bitOption:Option;
+	var qualityOption:Option;
+	var codecOption:Option;
 	var gcRateOption:Option;
 	var testOption:Option;
-	var testChkbox:CheckboxThingie;
-	
+
 	var messageTextBG:FlxSprite;
 	var messageText:FlxText;
-	
-    var offTimer:FlxTimer = new FlxTimer();
-	
-	public static final codecList:Array<String> = [
+
+	var offTimer:FlxTimer = new FlxTimer();
+
+	var _probeRunning:Bool = false;
+	var _probeDone:Bool = false;
+	var _probeWorking:Array<String> = null;
+
+	public static var codecList:Array<String> = [
 		'H.264',
 		'H.264 QSV',
 		'H.264 NVENC',
@@ -32,58 +38,51 @@ class GameRendererSettingsSubState extends BaseOptionsMenu
 		'VP9',
 		'VP9 VAAPI',
 		'AV1',
-		'AV1 NVENC'
+		'AV1 NVENC',
+		'Raw Mode'
 	];
-	
-    public static final codecMap:Map<String, String> = [
-        'H.264' => 'libx264',
-        'H.264 QSV' => 'h264_qsv',
-        'H.264 NVENC' => 'h264_nvenc',
-        'H.264 AMF' => 'h264_amf',
-        'H.264 VAAPI' => 'h264_vaapi',
-        'H.265' => 'libx265',
-        'H.265 QSV' => 'hevc_qsv',
-        'H.265 NVENC' => 'hevc_nvenc',
-        'H.265 AMF' => 'hevc_amf',
-        'H.265 VAAPI' => 'hevc_vaapi',
-        'VP8' => 'libvpx',
-        'VP8 VAAPI' => 'libvpx_vaapi',
-        'VP9' => 'libvp9',
-        'VP9 VAAPI' => 'libvp9_vaapi',
-        'AV1' => 'libsvtav1',
-        'AV1 NVENC' => 'av1_nvenc'
-    ];
+
+	public static final codecMap:Map<String, String> = [
+		'H.264' => 'libx264',
+		'H.264 QSV' => 'h264_qsv',
+		'H.264 NVENC' => 'h264_nvenc',
+		'H.264 AMF' => 'h264_amf',
+		'H.264 VAAPI' => 'h264_vaapi',
+		'H.265' => 'libx265',
+		'H.265 QSV' => 'hevc_qsv',
+		'H.265 NVENC' => 'hevc_nvenc',
+		'H.265 AMF' => 'hevc_amf',
+		'H.265 VAAPI' => 'hevc_vaapi',
+		'VP8' => 'libvpx',
+		'VP8 VAAPI' => 'vp8_vaapi',
+		'VP9' => 'libvpx-vp9',
+		'VP9 VAAPI' => 'vp9_vaapi',
+		'AV1' => 'libsvtav1',
+		'AV1 NVENC' => 'av1_nvenc'
+	];
 
 	public function new()
 	{
 		#if DISCORD_ALLOWED
 		DiscordClient.changePresence("Game Renderer", null);
 		#end
-		
+
 		title = 'Game Renderer';
-		rpcTitle = 'Game Renderer Settings Menu'; //for Discord Rich Presence
+		rpcTitle = 'Game Renderer Settings Menu';
 
-		// Working in Progress!
-        // var option:Option = new Option('Working in Progress', //Name
-		// 	"Make changes at your own risk.", //Description
-		// 	'openDoor', //Save data variable name
-		// 	STRING,
-		// 	['!']); //Variable type
-		// addOption(option);
-
-        var option:Option = new Option('Use Game Renderer',
+		var option:Option = new Option('Use Game Renderer',
 			"If checked, the game will render videos.\nThis forces turn on Botplay and disables the debug menu keys.",
 			'ffmpegMode',
 			BOOL);
 		option.onChange = resetTimeScale;
 		addOption(option);
 
-        var option:Option = new Option('Garbage Collection Rate',
+		var option:Option = new Option('Garbage Collection Rate',
 			"Have GC run automatically based on this option.\nThis is specified by frame count and it forces on GC.\n0 means disabled. Beware of memory leaks!",
 			'gcRate',
 			INT);
 		addOption(option);
-		
+
 		option.minValue = 0;
 		option.maxValue = 10000;
 		option.scrollSpeed = 60;
@@ -97,7 +96,7 @@ class GameRendererSettingsSubState extends BaseOptionsMenu
 			BOOL);
 		addOption(option);
 
-        var option:Option = new Option('Video Framerate',
+		var option:Option = new Option('Video Framerate',
 			"What framerate should your videos render at?",
 			'targetFPS',
 			INT);
@@ -112,15 +111,20 @@ class GameRendererSettingsSubState extends BaseOptionsMenu
 		fpsOption = option;
 		addOption(option);
 
+		var codecChoices:Array<String> = FFMpeg.getAvailableCodecs();
+		if (codecChoices.indexOf(ClientPrefs.data.codec) < 0)
+			ClientPrefs.data.codec = FFMpeg.selectBestWorking(codecChoices);
+
 		var option:Option = new Option('Video Codec',
-			"Change the video codec here. They all have differences like speed, quality, etc.\nIf you don't know what to choose, leave this on 'H.264'.",
+			"Change the video codec here. They all have differences like speed, quality, etc.\nIf you don't know what to choose, leave this on 'H.264'.\nRaw Mode works without ffmpeg and can be encoded later with encode.bat / encode.sh.",
 			'codec',
 			STRING,
-			codecList);
+			codecChoices);
+		codecOption = option;
 		addOption(option);
 
 		var option:Option = new Option('Encode Mode',
-			"It's advanced Option.\nSelect the encoding mode you want.",
+			"It's advanced Option.\nSelect the encoding mode you want.\nIgnored in Raw Mode.",
 			'encodeMode',
 			STRING,
 			['CRF/CQP', 'VBR', 'CBR']);
@@ -128,7 +132,7 @@ class GameRendererSettingsSubState extends BaseOptionsMenu
 		addOption(option);
 
 		var option:Option = new Option('Video Bitrate',
-			"Set your video bitrate in here.",
+			"Set your video bitrate in here.\nIgnored in Raw Mode.",
 			'bitrate',
 			FLOAT);
 		option.minValue = 0.01;
@@ -139,11 +143,10 @@ class GameRendererSettingsSubState extends BaseOptionsMenu
 		option.displayFormat = '%v Mbps';
 		bitOption = option;
 		option.onChange = onChangeBitrate;
-
 		addOption(option);
 
 		var option:Option = new Option('Video Quality',
-			"The quality set here is a constant.",
+			"The quality set here is a constant.\nIgnored in Raw Mode.",
 			'constantQuality',
 			FLOAT);
 		addOption(option);
@@ -153,50 +156,49 @@ class GameRendererSettingsSubState extends BaseOptionsMenu
 		option.scrollSpeed = 20;
 		option.decimals = 1;
 		option.displayFormat = '%v';
-		bitOption = option;
+		qualityOption = option;
 
-        var option:Option = new Option('Unlock Framerate',
+		var option:Option = new Option('Unlock Framerate',
 			"If checked, the framerate will be uncapped while rendering a song.\nThis does not affect the video framerate!",
 			'unlockFPS',
 			BOOL);
 		addOption(option);
 
-        var option:Option = new Option('Pre Rendering',
-				"If checked, frames will render at the start of the update method.\nIf unchecked, It does after processing everything.",
+		var option:Option = new Option('Pre Rendering',
+			"If checked, frames will render at the start of the update method.\nIf unchecked, It does after processing everything.",
 			'preshot',
 			BOOL);
 		addOption(option);
 
-        var option:Option = new Option('Preview Mode',
-			"If checked, the game will skip rendering.\nIf ffmpeg is not found, this is forced on.\nIt's for a function for debug too.",
+		var option:Option = new Option('Preview Mode',
+			"If checked, the game will skip rendering.\nUse Raw Mode if ffmpeg is not installed.\nIt's for a function for debug too.",
 			'previewRender',
 			BOOL);
 		addOption(option);
 
-        var option:Option = new Option('Test Rendering Each Encoders',
-			"Test every encoder to see which ones your GPU is compatible with!",
+		var option:Option = new Option('Test Rendering Each Encoders',
+			"Test every encoder to see which ones your GPU is compatible with!\nResults are also used for automatic codec selection.",
 			'dummy',
 			BOOL);
 		option.onChange = testRender;
-        option.setValue(false);
+		option.setValue(false);
+		testOption = option;
 		addOption(option);
 
-        super();
-		
+		super();
+
 		messageTextBG = new FlxSprite().makeGraphic(FlxG.width, FlxG.height, FlxColor.BLACK);
 		messageTextBG.alpha = 0.6;
 		messageTextBG.visible = false;
 		add(messageTextBG);
-		
+
 		messageText = new FlxText(50, 0, FlxG.width - 100, '', 24);
 		messageText.setFormat(Paths.font("vcr.ttf"), 24, FlxColor.WHITE, CENTER, FlxTextBorderStyle.OUTLINE, FlxColor.BLACK);
 		messageText.scrollFactor.set();
 		messageText.visible = false;
 		messageText.antialiasing = ClientPrefs.data.antialiasing;
 		add(messageText);
-
-		testChkbox = checkboxGroup.members.filter(o -> o.ID == optionsArray.indexOf(testOption))[0];
-    }
+	}
 
 	function onChangeGCRate()
 	{
@@ -218,93 +220,84 @@ class GameRendererSettingsSubState extends BaseOptionsMenu
 		FlxG.timeScale = 1;
 	}
 
+	function refreshCodecOption()
+	{
+		var choices:Array<String> = FFMpeg.getAvailableCodecs();
+		if (choices.indexOf(ClientPrefs.data.codec) < 0)
+			ClientPrefs.data.codec = FFMpeg.selectBestWorking(choices);
+		if (codecOption != null)
+		{
+			codecOption.options = choices;
+			var idx:Int = choices.indexOf(ClientPrefs.data.codec);
+			codecOption.curOption = idx < 0 ? 0 : idx;
+			if (codecOption.child != null) codecOption.child.text = ClientPrefs.data.codec;
+		}
+	}
+
 	function testRender()
 	{
-		var video:FFMpeg = new FFMpeg();
-		var backupCodec = ClientPrefs.data.codec;
-		var result:Bool = true;
-		var output:String = 'FPS: ${ClientPrefs.data.targetFPS}, Mode: ${ClientPrefs.data.encodeMode}, ${ClientPrefs.data.encodeMode == "CRF/CQP" ? 'Quality: ${ClientPrefs.data.constantQuality}' : 'Bitrate: ${ClientPrefs.data.bitrate} Mbps'}\n';
-		var noFFMpeg:Bool = false;
-		var message:String = "";
-
-		video.target = "render_test";
-		video.init();
-
-		var cnt:Int = 0;
-		var maxLength:Int = 0;
-		var space:String;
-
-		for (codec in codecList) {
-			maxLength = FlxMath.maxInt(codec.length, maxLength);
-		}
-
-		for (codec in codecList) {
-			space = "";
-			ClientPrefs.data.codec = codec;
-			// trace(codec);
-			try {
-				video.setup(true);
-				video.pipeFrame();
-				video.destroy();
-				
-				result = FileSystem.stat(video.fileName + video.fileExts).size != 0;
-			} catch (e) {
-				result = false;
-				trace(e.message);
-				message = e.message;
-				if (message == "not found ffmpeg") {
-					noFFMpeg = true; break;
-				}
-			}
-
-			if (result) {
-				++cnt;
-				FlxG.sound.play(Paths.sound('soundtray/Volup'), ClientPrefs.data.sfxVolume);
-			} else {
-				FlxG.sound.play(Paths.sound('soundtray/Voldown'), ClientPrefs.data.sfxVolume);
-			}
-
-			for (i in 0...(maxLength - codec.length)) {
-				space += " ";
-			}
-
-			output += 'Codec: ${ClientPrefs.data.codec},$space Result: ${result ? "PASS" : "fail"} $message\n';
-		}
-
-		output = output.substring(0, output.length - 1);
+		if (_probeRunning) return;
+		_probeRunning = true;
+		_probeDone = false;
+		_probeWorking = null;
 
 		messageText.visible = true;
 		messageTextBG.visible = true;
-
-		if (noFFMpeg) {
-			messageText.text = "ERROR WHILE TESTING FFMPEG FEATURE:\nYou don't have 'FFMpeg.exe' in same Folder as H-Slice+JS.";
-			
-			FlxG.sound.play(Paths.sound('cancelMenu'), ClientPrefs.data.sfxVolume);
-		} else {
-			messageText.text = 'Test simple result: $cnt/$maxLength codecs passed.\n\n' + output;
-		}
-
+		messageText.text = "Scanning FFmpeg encoders and GPU...\nPlease wait.";
 		messageText.screenCenter(Y);
 
-		CoolUtil.deleteDirectoryWithFiles(video.target);
-		// File.saveContent("avail_codecs.txt", output);
-		FlxG.sound.play(Paths.sound('soundtray/VolMAX'), ClientPrefs.data.sfxVolume);
-		ClientPrefs.data.codec = backupCodec;
-
-		var o = curOption;
-		o.setValue(true);
-		reloadCheckboxes();
-		
-		if (offTimer.active) offTimer.cancel();
-		offTimer.start(t -> {
-			o.setValue(false);
-			reloadCheckboxes();
+		Thread.create(function()
+		{
+			try
+			{
+				_probeWorking = FFMpeg.probeAll();
+			}
+			catch (e:Dynamic)
+			{
+				_probeWorking = ['Raw Mode'];
+			}
+			_probeDone = true;
 		});
+	}
+
+	override function update(elapsed:Float)
+	{
+		super.update(elapsed);
+
+		if (_probeRunning && _probeDone)
+		{
+			_probeRunning = false;
+			var working:Array<String> = _probeWorking != null ? _probeWorking : ['Raw Mode'];
+			var ffmpeg:String = FFMpeg.findFFmpeg();
+			ClientPrefs.data.workingCodecs = working;
+			ClientPrefs.data.cachedHWHash = FFMpeg.buildHardwareHash(ffmpeg);
+			ClientPrefs.data.lastProbeVersion = 2;
+			if (working.indexOf(ClientPrefs.data.codec) < 0)
+				ClientPrefs.data.codec = FFMpeg.selectBestWorking(working);
+			refreshCodecOption();
+
+			var output:String = 'FPS: ${ClientPrefs.data.targetFPS}, Mode: ${ClientPrefs.data.encodeMode}, '
+				+ (ClientPrefs.data.encodeMode == "CRF/CQP" ? 'Quality: ${ClientPrefs.data.constantQuality}' : 'Bitrate: ${ClientPrefs.data.bitrate} Mbps') + '\n'
+				+ (ffmpeg == null ? 'ffmpeg: not found\n' : 'ffmpeg: $ffmpeg\n')
+				+ 'Passed: ${working.length}/${codecList.length}\n'
+				+ working.join('\n');
+			messageText.text = output;
+			messageText.screenCenter(Y);
+
+			try ClientPrefs.saveSettings() catch (e:Dynamic) {}
+			FlxG.sound.play(Paths.sound('soundtray/VolMAX'), ClientPrefs.data.sfxVolume);
+
+			if (testOption != null)
+			{
+				testOption.setValue(false);
+				reloadCheckboxes();
+			}
+		}
 	}
 
 	override function changeSelection(delta:Float, usePrecision:Bool = false) {
 		super.changeSelection(delta, usePrecision);
-		
+
 		if (messageText != null) {
 			if (messageText.visible || messageTextBG.visible) {
 				messageText.visible = false;

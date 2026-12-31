@@ -5,7 +5,7 @@ import options.OptimizeSettingsSubState;
 import backend.StageData;
 import haxe.ds.ArraySort;
 import flixel.animation.FlxAnimation;
-#if desktop import backend.FFMpeg; #end
+#if (desktop || android) import backend.FFMpeg; #end
 import openfl.system.Capabilities;
 import objects.Note.CastNote;
 import objects.Note.SpamNoteData;
@@ -371,7 +371,7 @@ class PlayState extends MusicBeatState
 	var previewRender = ClientPrefs.data.previewRender;
 	var gcRate = ClientPrefs.data.gcRate;
 	var gcMain = ClientPrefs.data.gcMain;
-	#if desktop public static var video:FFMpeg = new FFMpeg(); #end
+	#if (desktop || android) public static var video:FFMpeg = new FFMpeg(); #end
 
 	// Optimizations
 	var processFirst:Bool = ClientPrefs.data.processFirst;
@@ -815,6 +815,9 @@ static function set_loaded(value:Bool):Bool {
 			}
 		}
 		#end
+		#if LUA_ALLOWED
+		FunkinLua.collectAllGarbage();
+		#end
 	}
 
 	/** Initialize camera follow object */
@@ -1004,7 +1007,7 @@ static function set_loaded(value:Bool):Bool {
 	/** FFmpeg and GC settings */
 	private function initFFmpegAndGC():Void
 	{
-		#if desktop
+		#if (desktop || android)
 		if (ffmpegMode) {
 			FlxG.fixedTimestep = true;
 			FlxG.timeScale = ClientPrefs.data.framerate / targetFPS;
@@ -2385,16 +2388,12 @@ static function set_loaded(value:Bool):Bool {
 			skipArrowStartTween = skipArrowStartTween || chochet <= 1000 / ClientPrefs.data.framerate;
 			if (!isStoryMode && !skipArrowStartTween)
 			{
-				babyArrow.y -= 640 / (i+1);
+				// Only fade the receptors in. Positions must stay final from the first frame:
+				// scripts read default*StrumX/Y and cache strum/note coordinates at countdown start.
 				babyArrow.alpha = 0;
-				babyArrow.angle = -2 * Math.PI;
 				FlxTween.tween(
-					babyArrow, 
-					{
-						y: babyArrow.y + 640 / (i+1),
-						alpha: targetAlpha,
-						angle: 0
-					},
+					babyArrow,
+					{alpha: targetAlpha},
 					chochet * (4-i) / 1000,
 					{
 						ease: FlxEase.circOut,
@@ -2739,7 +2738,7 @@ static function set_loaded(value:Bool):Bool {
 				botplayTxt.text = rickRollTxt[botplaySineCnt & 7];
 			}
 			
-			#if desktop
+			#if (desktop || android)
 			if (ffmpegMode) {
 				if (video.wentPreview == null) {
 					botplayTxt.text = botplaySineCnt % 2 == 0 ? "RENDERED" : "BY K-SLICE";
@@ -3209,7 +3208,7 @@ static function set_loaded(value:Bool):Bool {
 	}
 
 	function renderFrame() {
-		#if desktop
+		#if (desktop || android)
 		if (ffmpegMode && !previewRender)
 		{
 			try {
@@ -4792,6 +4791,9 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 		#end
 
 		var ret = callOnScripts('onEndSong', null, true);
+		#if LUA_ALLOWED
+		FunkinLua.collectAllGarbage();
+		#end
 		var accPts = ratingPercent * totalPlayed;
 		if (ret != LuaUtils.Function_Stop && !transitioning)
 		{
@@ -6169,6 +6171,7 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 		#end
 
 		#if LUA_ALLOWED
+		FunkinLua.collectAllGarbage();
 		if (luaArray != null)
 		{
 			for (lua in luaArray.copy())
@@ -6241,7 +6244,7 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 		notes.clear();
 		spamNotes = [];
 		
-		#if desktop
+		#if (desktop || android)
 		if (ffmpegMode) {
 			FlxG.fixedTimestep = false;
 			FlxG.timeScale = 1;
@@ -7013,7 +7016,7 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 	public function luaTouchPadReleased(button:Dynamic):Bool {
 		if(luaTouchPad != null) {
 			if(Std.isOfType(button, String))
-				return luaTouchPad.buttonJustReleased(MobileInputID.fromString(button));
+				return luaTouchPad.buttonReleased(MobileInputID.fromString(button));
 			else if(Std.isOfType(button, Array)){
 				var FUCK:Array<String> = button;
 				var idArray:Array<MobileInputID> = [];

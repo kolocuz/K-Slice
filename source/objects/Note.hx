@@ -645,10 +645,10 @@ class Note extends FlxSprite
 			if (PlayState.isPixelStage) this._lastSustainPixelZoom = PlayState.daPixelZoom;
 		}
 
-		// Sustain tails must stay anchored to the receptor column. Zeroing distance
-		// here stops the horizontal drift (cos term) that otherwise pushes the bar
-		// off the strum as the head note scrolls.
-		this.distance = isSustainNote ? 0 : -distance * multSpeed;
+		// Sustains are tiled per-step pieces: each one must keep its own scroll
+		// offset (distance comes from its own strumTime), otherwise every piece
+		// piles up at the receptor and a long hold collapses into a one-step stub.
+		this.distance = -distance * multSpeed;
 
 		angleDir = strum.direction + (strum.downScroll ? 180 : 0);
 		if (angleDir != lastAngleDir)

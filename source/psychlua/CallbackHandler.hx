@@ -111,15 +111,13 @@ class CallbackHandler
 			} catch(_:Dynamic) {}
 			var fatal:Bool = msg.indexOf('hxSehException') >= 0 || msg.indexOf('SehException') >= 0
 				|| errClass.indexOf('SehException') >= 0;
+			var errMsg:String = 'CALLBACK ERROR ($fname): $msg';
+			Lua_helper.lastCallbackError = errMsg;
 			if(fatal) return 0;
 
 			if(luaTop >= 0 && l != null) Lua.settop(l, luaTop);
-			trace('CALLBACK ERROR ($fname): $msg');
-			if(Lua_helper.sendErrorsToLua && l != null)
-			{
-				LuaL.error(l, 'CALLBACK ERROR! $msg');
-				return 0;
-			}
+			trace(errMsg);
+			return 0;
 		}
 		return 0;
 	}

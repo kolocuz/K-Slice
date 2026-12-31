@@ -137,6 +137,9 @@ class ModsMenuState extends MusicBeatState
 			}
 			updateModDisplayData();
 			checkToggleButtons();
+			#if (HSCRIPT_ALLOWED && MODS_ALLOWED)
+			StateOverrides.clearCache();
+			#end
 			FlxG.sound.play(Paths.sound('scrollMenu'), 0.6 * ClientPrefs.data.sfxVolume);
 		});
 		buttonEnableAll.bg.color = FlxColor.GREEN;
@@ -159,6 +162,9 @@ class ModsMenuState extends MusicBeatState
 			}
 			updateModDisplayData();
 			checkToggleButtons();
+			#if (HSCRIPT_ALLOWED && MODS_ALLOWED)
+			StateOverrides.clearCache();
+			#end
 			FlxG.sound.play(Paths.sound('scrollMenu'), 0.6 * ClientPrefs.data.sfxVolume);
 		});
 		buttonDisableAll.bg.color = 0xFFFF6666;
@@ -301,6 +307,9 @@ class ModsMenuState extends MusicBeatState
 				waitingToRestart = true;
 			updateModDisplayData();
 			checkToggleButtons();
+			#if (HSCRIPT_ALLOWED && MODS_ALLOWED)
+			StateOverrides.clearCache();
+			#end
 			FlxG.sound.play(Paths.sound('scrollMenu'), 0.6 * ClientPrefs.data.sfxVolume);
 		}, 54, 54);
 		button.icon.animation.add('icon', [4]);
@@ -848,6 +857,9 @@ class ModsMenuState extends MusicBeatState
 
 	function reload()
 	{
+		#if (HSCRIPT_ALLOWED && MODS_ALLOWED)
+		StateOverrides.clearCache();
+		#end
 		saveTxt();
 		FlxG.autoPause = ClientPrefs.data.autoPause;
 		FlxTransitionableState.skipNextTransIn = true;

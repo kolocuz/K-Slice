@@ -10,7 +10,8 @@ import mikolka.vslice.StickerSubState;
 import flixel.group.FlxGroup;
 import flixel.graphics.FlxGraphic;
 #if !LEGACY_PSYCH
-import states.editors.MasterEditorMenu;
+import states.FreeplayState;
+import mikolka.vslice.freeplay.FreeplayState as NewFreeplayState;
 import backend.WeekData;
 import backend.Highscore;
 import objects.MenuItem;
@@ -98,8 +99,23 @@ class StoryMenuState extends MusicBeatState
 		{
 			FlxTransitionableState.skipNextTransIn = true;
 			persistentUpdate = false;
-			UserErrorSubstate.makeMessage("NO LEVELS ADDED FOR STORY MODE", "\n\nPress " + accept + " to go to the Week Editor Menu.");
-			subStateClosed.addOnce(s -> FlxG.switchState(new MasterEditorMenu()));
+			UserErrorSubstate.makeMessage("NO LEVELS ADDED FOR STORY MODE", "\n\nPRESS " + accept + " TO GO TO FREEPLAY");
+			subStateClosed.addOnce(s ->
+			{
+				if (ClientPrefs.data.vsliceFreeplay)
+				{
+					persistentDraw = true;
+					persistentUpdate = false;
+					FlxTransitionableState.skipNextTransIn = true;
+					FlxTransitionableState.skipNextTransOut = true;
+					openSubState(new NewFreeplayState());
+					subStateClosed.addOnce(_ -> FlxG.mouse.visible = true);
+				}
+				else
+				{
+					MusicBeatState.switchState(new FreeplayState());
+				}
+			});
 			return;
 		}
 
@@ -258,6 +274,11 @@ class StoryMenuState extends MusicBeatState
 
 	override function closeSubState()
 	{
+		if (WeekData.weeksList.length < 1)
+		{
+			super.closeSubState();
+			return;
+		}
 		persistentUpdate = true;
 		changeWeek();
 		super.closeSubState();

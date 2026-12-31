@@ -31,9 +31,11 @@ import backend.ui.PsychUIRadioGroup;
 import backend.ui.PsychUISlider;
 import backend.ui.PsychUITab;
 
+import crowplexus.hscript.Expr;
 import crowplexus.hscript.Expr.Error as IrisError;
 import crowplexus.hscript.Interp;
 import crowplexus.hscript.Printer;
+import crowplexus.hscript.Tools;
 import crowplexus.iris.Iris;
 import crowplexus.iris.IrisConfig;
 
@@ -181,6 +183,11 @@ class CustomState extends MusicBeatState
 	private var _baseZoom:Float = 1.0;
 
 	var started:Bool = false;
+	private var _errorActive:Bool = false;
+
+	private static var _previousStateClass:Class<Dynamic> = null;
+	private static var _previousStateScriptPath:String = null;
+	private static var _previousStateValid:Bool = false;
 
 	/** Legacy Psych Engine import aliases, shared with psychlua.HScript so both lists stay in sync. */
 	public static final CLASS_REDIRECTS:Map<String, String> = psychlua.HScript.CLASS_REDIRECTS;
@@ -206,6 +213,89 @@ class CustomState extends MusicBeatState
 			return;
 		}
 		MusicBeatState.switchState(new CustomState(scriptPath));
+	}
+
+	/** Remembers only the previous valid state's class/script path, never its instance. */
+	public static function rememberPreviousState(state:FlxState):Void
+	{
+		_previousStateClass = null;
+		_previousStateScriptPath = null;
+		_previousStateValid = false;
+
+		if (state == null)
+			return;
+
+		if (Std.isOfType(state, CustomState))
+		{
+			var custom:CustomState = cast state;
+			if (custom._errorActive || custom.scriptPath == null || custom.scriptPath.length == 0)
+				return;
+			_previousStateScriptPath = custom.scriptPath;
+			_previousStateValid = true;
+			return;
+		}
+
+		var cls:Class<Dynamic> = cast Type.getClass(state);
+		if (cls == null)
+			return;
+		var name:String = Type.getClassName(cls);
+		if (name == null)
+			return;
+		// Transient/startup states are not useful return targets.
+		if (name == 'flixel.FlxState'
+			|| name == 'states.InitState'
+			|| name == 'states.FlashingState'
+			|| name == 'states.LoadingState'
+			|| name == 'states.WarningState'
+			|| name == 'states.OutdatedState')
+			return;
+
+		_previousStateClass = cls;
+		_previousStateValid = true;
+	}
+
+	static function canReturnFromError(scriptPath:String):Bool
+	{
+		if (!_previousStateValid)
+			return false;
+		if (_previousStateScriptPath != null)
+			return _previousStateScriptPath != scriptPath;
+		return _previousStateClass != null;
+	}
+
+	static function restorePreviousState(failedScriptPath:String):Bool
+	{
+		if (!canReturnFromError(failedScriptPath))
+			return false;
+
+		var previousScript:String = _previousStateScriptPath;
+		var previousClass:Class<Dynamic> = _previousStateClass;
+		_previousStateClass = null;
+		_previousStateScriptPath = null;
+		_previousStateValid = false;
+
+		try
+		{
+			if (previousScript != null)
+			{
+				FlxG.switchState(new CustomState(previousScript));
+				return true;
+			}
+			if (previousClass != null)
+			{
+				var obj:Dynamic = Type.createInstance(previousClass, []);
+				if (obj != null && Std.isOfType(obj, FlxState))
+				{
+					FlxG.switchState(cast obj);
+					return true;
+				}
+			}
+		}
+		catch (e:Dynamic)
+		{
+			trace('CustomState: failed to restore previous state: $e');
+		}
+		return false;
 	}
 
 	override function create()
@@ -574,6 +664,8 @@ script.set('HaxeUIScreen', haxe.ui.core.Screen);
 
 	function showError(message:String):Void
 	{
+		_errorActive = true;
+
 		var errText:FlxText = new FlxText(0, 0, FlxG.width, message, 16);
 		errText.setFormat(null, 16, FlxColor.RED, CENTER);
 		errText.screenCenter();
@@ -581,6 +673,36 @@ script.set('HaxeUIScreen', haxe.ui.core.Screen);
 		errText.borderColor = FlxColor.BLACK;
 		errText.borderSize = 2;
 		add(errText);
+
+		var hintText:FlxText = new FlxText(0, 0, FlxG.width, canReturnFromError(scriptPath) ? 'Press BACK to return' : 'Press BACK to exit', 16);
+		hintText.setFormat(null, 16, FlxColor.WHITE, CENTER);
+		hintText.screenCenter();
+		hintText.y = FlxG.height - hintText.height - 28;
+		hintText.borderStyle = FlxTextBorderStyle.OUTLINE;
+		hintText.borderColor = FlxColor.BLACK;
+		hintText.borderSize = 2;
+		add(hintText);
+	}
+
+	function handleErrorInput():Void
+	{
+		var backPressed:Bool = false;
+		if (controls.BACK)
+			backPressed = true;
+		if (FlxG.keys.justPressed.ESCAPE)
+			backPressed = true;
+		#if android
+		if (FlxG.android.justPressed.BACK)
+			backPressed = true;
+		#end
+		if (FlxG.mouse.justPressed)
+			backPressed = true;
+		if (!backPressed)
+			return;
+
+		if (restorePreviousState(scriptPath))
+			return;
+		System.exit(0);
 	}
 
 	function updateAutoCrop():Void
@@ -647,6 +769,13 @@ script.set('HaxeUIScreen', haxe.ui.core.Screen);
 
 	override function update(elapsed:Float)
 	{
+		if (_errorActive)
+		{
+			handleErrorInput();
+			super.update(elapsed);
+			return;
+		}
+
 		if (script != null && started)
 		{
 			if (hasFunction('onUpdate'))
@@ -775,5 +904,50 @@ class CustomStateInterp extends Interp
 
 		error(EUnknownVariable(id));
 		return null;
+	}
+
+	override function assign(e1:Expr, e2:Expr):Dynamic
+	{
+		var v:Dynamic = expr(e2);
+		switch (Tools.expr(e1))
+		{
+			case EIdent(id):
+				var l = locals.get(id);
+				if (l == null && parentInstance != null && _instanceFields.contains(id))
+				{
+					Reflect.setProperty(parentInstance, id, v);
+				}
+				else if (l == null)
+				{
+					setVar(id, v);
+				}
+				else
+				{
+					if (l.const != true)
+						l.r = v;
+					else
+						warn(ECustom("Cannot reassign final, for constant expression -> " + id));
+				}
+			case EField(e, f, s):
+				var obj:Dynamic = expr(e);
+				if (obj == null)
+				{
+					if (!s)
+						error(EInvalidAccess(f));
+					else
+						return null;
+				}
+				v = set(obj, f, v);
+			case EArray(e, index):
+				var arr:Dynamic = expr(e);
+				var idx:Dynamic = expr(index);
+				if (isMap(arr))
+					setMapValue(arr, idx, v);
+				else
+					arr[idx] = v;
+			default:
+				error(EInvalidOp("="));
+		}
+		return v;
 	}
 }

@@ -277,7 +277,14 @@ class MusicBeatState extends FlxState
 		{
 			var overridePath:String = StateOverrides.find(StateOverrides.className(nextState));
 			if(overridePath != null)
+			{
+				states.CustomState.rememberPreviousState(FlxG.state);
 				nextState = new states.CustomState(overridePath);
+			}
+		}
+		else if (nextState != FlxG.state)
+		{
+			states.CustomState.rememberPreviousState(FlxG.state);
 		}
 		#end
 
