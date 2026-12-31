@@ -1,4 +1,5 @@
 #!/bin/sh
+# cache v2: grig.audio flexible tink_core dependency
 set -e
 
 #SETUP FOR MAC AND LINUX SYSTEMS!!!

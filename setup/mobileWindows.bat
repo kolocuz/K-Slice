@@ -1,4 +1,5 @@
 @echo off
+:: cache v2: grig.audio flexible tink_core dependency
 setlocal
 pushd "%~dp0.."
 echo Making the haxelib and setuping folder in same time...

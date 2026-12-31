@@ -1,4 +1,5 @@
 #!/bin/bash
+# cache v2: grig.audio flexible tink_core dependency
 set -e
 
 cd "$(dirname "$0")/.."

@@ -1,4 +1,5 @@
 @echo off
+:: cache v2: grig.audio flexible tink_core dependency
 setlocal
 color 0a
 pushd "%~dp0.."
