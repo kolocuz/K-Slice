@@ -114,7 +114,7 @@ class OptimizeSettingsSubState extends BaseOptionsMenu
 		addOption(option);
 
         var autoOption:Option = new Option('Auto Spawn Limit',
-			"If checked, computes the spawning time limit from the current target frame,\nusing 72% of frame time (12 ms at 60 FPS, 6 ms at 120 FPS, 3 ms at 240 FPS).\nIgnored when Spawning Time Limit is 0.",
+			"If checked, dynamically keeps the spawning time limit at a safe budget:\nstarts at 72% of the target frame (12 ms at 60 FPS) and can rise up to 90%\nwhen notes need more headroom and frame times stay stable. Backs off to 72% if frame times worsen.\nIgnored when Spawning Time Limit is 0.",
 			'autoSpawnLimit',
 			BOOL);
 		autoOption.isLocked = function() return ClientPrefs.data.ffmpegMode;
@@ -122,7 +122,7 @@ class OptimizeSettingsSubState extends BaseOptionsMenu
 		addOption(autoOption);
 
         var limitOption:Option = new Option('Spawning Time Limit:',
-			"Max time per frame spent spawning notes (in ms).\nSet to 0 to disable the limit.\nIgnored when Auto Spawn Limit is checked.",
+			"Max time per frame spent spawning notes (in ms).\nSet to 0 to disable the limit.\nAlso acts as a hard maximum when Auto Spawn Limit is checked.",
 			'breakTimeLimit',
 			FLOAT);
 		limitOption.displayFormat = "%v ms";
@@ -132,11 +132,11 @@ class OptimizeSettingsSubState extends BaseOptionsMenu
 		limitOption.changeValue = 0.5;
 		limitOption.decimals = 1;
 		limitOption.isLocked = function() return ClientPrefs.data.autoSpawnLimit || ClientPrefs.data.ffmpegMode;
-		limitOption.lockedDescription = 'Spawning Time Limit is fixed while Auto Spawn Limit or Game Renderer is enabled.';
+		limitOption.lockedDescription = 'Spawning Time Limit is managed while Auto Spawn Limit or Game Renderer is enabled.';
 		addOption(limitOption);
 
 		var adaptiveOption:Option = new Option('Adaptive Spawn Time',
-			"If checked, smoothly lowers the spawning time limit when lagging,\nnever going below 0.2 ms. Ignored when Spawning Time Limit is 0.",
+			"If checked, lowers the spawning budget during sustained frame lag\n(never below 0.2 ms) and recovers when frame times are stable.\nCan use up to 90% of frame time when there is spare headroom.\nIgnores isolated frame spikes. Ignored when Spawning Time Limit is 0.",
 			'adaptiveSpawnTime',
 			BOOL);
 		adaptiveOption.isLocked = function() return ClientPrefs.data.ffmpegMode;

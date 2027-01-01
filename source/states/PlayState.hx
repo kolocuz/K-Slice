@@ -400,11 +400,12 @@ class PlayState extends MusicBeatState
 	var optimizeSpawnNote:Bool = ClientPrefs.data.optimizeSpawnNote;
 	var adaptiveTargetFrame:Float = 0;
 	var adaptiveBaselineFrame:Float = 0;
+	var adaptiveCeilingLimit:Float = 0;
 	var adaptiveStartupSum:Float = 0;
 	var adaptiveStartupCount:Int = 0;
 	var adaptiveStartupSkip:Int = 0;
 	var adaptiveCooldown:Float = 0;
-	var adaptiveBacklogHold:Float = 0;
+	var adaptiveLagTime:Float = 0;
 	var adaptiveStableTime:Float = 0;
 	var lastSpawnTimeUsedMs:Float = 0;
 	var lastSpawnBacklog:Int = 0;
@@ -3734,8 +3735,16 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 	function getEffectiveSpawnLimit(spawnPref:Float, targetMs:Float):Float
 	{
 		if (spawnPref <= 0 || ClientPrefs.data.ffmpegMode) return 0;
-		if (ClientPrefs.data.autoSpawnLimit) return Math.max(0.5, targetMs * 0.72);
-		if (ClientPrefs.data.adaptiveSpawnTime) return Math.min(spawnPref, Math.max(0.5, targetMs * 0.72));
+		if (ClientPrefs.data.autoSpawnLimit || ClientPrefs.data.adaptiveSpawnTime)
+			return Math.min(spawnPref, Math.max(0.5, targetMs * 0.72));
+		return spawnPref;
+	}
+
+	function getMaxSpawnLimit(spawnPref:Float, targetMs:Float):Float
+	{
+		if (spawnPref <= 0 || ClientPrefs.data.ffmpegMode) return 0;
+		if (ClientPrefs.data.autoSpawnLimit || ClientPrefs.data.adaptiveSpawnTime)
+			return Math.min(spawnPref, Math.max(0.5, targetMs * 0.90));
 		return spawnPref;
 	}
 
@@ -3743,7 +3752,14 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 	{
 		if (adaptiveTargetFrame <= 0) refreshAdaptiveTargetFrame();
 		var targetFrame:Float = adaptiveTargetFrame > 0 ? adaptiveTargetFrame : (1.0 / Math.max(1, ClientPrefs.data.framerate));
-		return getEffectiveSpawnLimit(spawnPref, targetFrame * 1000.0);
+		var targetMs:Float = targetFrame * 1000.0;
+		var baseLimit:Float = getEffectiveSpawnLimit(spawnPref, targetMs);
+		if (baseLimit <= 0) return 0;
+		if (!ClientPrefs.data.autoSpawnLimit && !ClientPrefs.data.adaptiveSpawnTime) return spawnPref;
+		var maxLimit:Float = getMaxSpawnLimit(spawnPref, targetMs);
+		if (adaptiveCeilingLimit <= 0) adaptiveCeilingLimit = baseLimit;
+		adaptiveCeilingLimit = FlxMath.bound(adaptiveCeilingLimit, baseLimit, maxLimit);
+		return adaptiveCeilingLimit;
 	}
 
 	function resetAdaptiveSpawnTiming(resetBudget:Bool = false):Void
@@ -3754,26 +3770,31 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 		adaptiveStartupCount = 0;
 		adaptiveStartupSkip = 4;
 		adaptiveCooldown = 0;
-		adaptiveBacklogHold = 0;
+		adaptiveLagTime = 0;
 		adaptiveStableTime = 0;
 		lastSpawnTimeUsedMs = 0;
 		lastSpawnBacklog = 0;
 		lastSpawnBudgetHit = false;
 		refreshAdaptiveTargetFrame();
-		if (resetBudget) activeBreakTimeLimit = getCurrentEffectiveSpawnLimit(ClientPrefs.data.breakTimeLimit);
+		if (resetBudget) {
+			adaptiveCeilingLimit = 0;
+			activeBreakTimeLimit = getCurrentEffectiveSpawnLimit(ClientPrefs.data.breakTimeLimit);
+		}
 	}
 
 	function updateNoteTelemetry(elapsed:Float):Void
 	{
 		renderDrawLimit = ClientPrefs.data.limitNotes;
 
-		// Adaptive spawn time budget: frame-aware ceiling with cooldown/hysteresis.
-		// Auto uses 72% of the target frame, adaptive lowers from that ceiling.
+		// Auto/adaptive spawn budget: 72% target-frame baseline, up to 90% when
+		// there is real spawn demand and frame times stay stable. Adaptive mode
+		// can additionally lower the active budget on sustained frame lag.
 		var spawnPref:Float = ClientPrefs.data.breakTimeLimit;
 		var adaptiveEnabled:Bool = ClientPrefs.data.adaptiveSpawnTime;
 		var autoLimit:Bool = ClientPrefs.data.autoSpawnLimit;
 		if (ClientPrefs.data.ffmpegMode || spawnPref <= 0) {
 			activeBreakTimeLimit = 0;
+			adaptiveCeilingLimit = 0;
 		} else if (!adaptiveEnabled && !autoLimit) {
 			activeBreakTimeLimit = spawnPref;
 		} else {
@@ -3798,52 +3819,68 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 			}
 
 			var targetMs:Float = targetFrame * 1000.0;
-			var effectiveMax:Float = getEffectiveSpawnLimit(spawnPref, targetMs);
+			var baseLimit:Float = getEffectiveSpawnLimit(spawnPref, targetMs);
+			var maxLimit:Float = getMaxSpawnLimit(spawnPref, targetMs);
+			if (adaptiveCeilingLimit <= 0) adaptiveCeilingLimit = baseLimit;
+			adaptiveCeilingLimit = FlxMath.bound(adaptiveCeilingLimit, baseLimit, maxLimit);
+
 			if (!adaptiveEnabled) {
-				activeBreakTimeLimit = effectiveMax;
-			} else {
-				if (activeBreakTimeLimit <= 0 || activeBreakTimeLimit > effectiveMax) activeBreakTimeLimit = effectiveMax;
-				if (!paused && !startingSong && !endingSong) {
-					frameTimeAvg = frameTimeAvg <= 0 ? elapsed : FlxMath.lerp(frameTimeAvg, elapsed, 0.08);
-					adaptiveCooldown = Math.max(0, adaptiveCooldown - elapsed);
-					adaptiveBacklogHold = Math.max(0, adaptiveBacklogHold - elapsed);
+				activeBreakTimeLimit = adaptiveCeilingLimit;
+			} else if (activeBreakTimeLimit <= 0 || activeBreakTimeLimit > adaptiveCeilingLimit) {
+				activeBreakTimeLimit = adaptiveCeilingLimit;
+			}
 
-					var frameMs:Float = frameTimeAvg * 1000.0;
-					var minBudget:Float = Math.min(0.2, effectiveMax);
-					var spawnPressure:Bool = lastSpawnBudgetHit && lastSpawnBacklog > 0;
-					var liveFrame:Float = Math.max(frameTimeAvg, elapsed);
-					var lagging:Bool = liveFrame > targetFrame * 1.25;
-					var heavySpawnLag:Bool = lagging && lastSpawnTimeUsedMs > targetMs * 0.5;
+			if (!paused && !startingSong && !endingSong) {
+				frameTimeAvg = frameTimeAvg <= 0 ? elapsed : FlxMath.lerp(frameTimeAvg, elapsed, 0.08);
+				adaptiveCooldown = Math.max(0, adaptiveCooldown - elapsed);
 
-					if (spawnPressure || heavySpawnLag) {
-						if (spawnPressure) adaptiveBacklogHold = 0.75;
-						adaptiveStableTime = 0;
-						if (adaptiveCooldown <= 0) {
-							// Spawn time is already inside frameMs; soft cap leaves room for
-							// non-spawn work within the target frame instead of hard x0.9 cuts.
-							var nonSpawnMs:Float = Math.max(0, frameMs - lastSpawnTimeUsedMs);
-							var softLimitMs:Float = targetMs - nonSpawnMs;
-							softLimitMs = Math.min(effectiveMax, Math.max(minBudget, softLimitMs));
-							if (softLimitMs < activeBreakTimeLimit) {
-								activeBreakTimeLimit = softLimitMs;
-							} else if (lagging) {
-								activeBreakTimeLimit = Math.max(minBudget, activeBreakTimeLimit * 0.92);
-							}
-							adaptiveCooldown = 0.2;
-						}
-					} else if (!lagging && adaptiveBacklogHold <= 0) {
-						adaptiveStableTime += elapsed;
-						if (adaptiveStableTime >= 0.25 && adaptiveCooldown <= 0) {
-							var recoverStep:Float = Math.max(0.05, (effectiveMax - activeBreakTimeLimit) * 0.08);
-							activeBreakTimeLimit = Math.min(effectiveMax, activeBreakTimeLimit + recoverStep);
-							adaptiveStableTime = 0;
-							adaptiveCooldown = 0.1;
-						}
-					} else {
-						adaptiveStableTime = 0;
-					}
-					activeBreakTimeLimit = FlxMath.bound(activeBreakTimeLimit, minBudget, effectiveMax);
+				var frameMs:Float = frameTimeAvg * 1000.0;
+				var minBudget:Float = Math.min(0.2, baseLimit);
+				var lagging:Bool = frameMs > targetMs * 1.10;
+				if (lagging) {
+					adaptiveLagTime += elapsed;
+					adaptiveStableTime = 0;
+				} else {
+					adaptiveLagTime = Math.max(0, adaptiveLagTime - elapsed * 0.5);
+					adaptiveStableTime += elapsed;
 				}
+				var sustainedLag:Bool = adaptiveLagTime >= 0.20;
+				var spawnDemand:Bool = lastSpawnBudgetHit && lastSpawnBacklog > 0;
+				var spawnInvolved:Bool = spawnDemand || lastSpawnTimeUsedMs > Math.max(0.75, targetMs * 0.15);
+
+				if (sustainedLag && spawnInvolved && adaptiveCooldown <= 0) {
+					adaptiveLagTime = 0;
+					adaptiveStableTime = 0;
+					var overrunMs:Float = Math.max(0.25, frameMs - targetMs);
+					if (adaptiveEnabled) {
+						// Trim only the part of spawn work that did not fit into the
+						// target frame; cap one step at 15% to avoid cliff drops.
+						var softLimitMs:Float = targetMs - Math.max(0, frameMs - lastSpawnTimeUsedMs);
+						softLimitMs = Math.max(minBudget, softLimitMs);
+						var nextLimit:Float = Math.max(softLimitMs, activeBreakTimeLimit * 0.85);
+						activeBreakTimeLimit = FlxMath.bound(nextLimit, minBudget, adaptiveCeilingLimit);
+					}
+					if (adaptiveCeilingLimit > baseLimit) {
+						adaptiveCeilingLimit = Math.max(baseLimit, adaptiveCeilingLimit - Math.max(0.25, overrunMs * 0.5));
+					}
+					if (!adaptiveEnabled) activeBreakTimeLimit = adaptiveCeilingLimit;
+					adaptiveCooldown = 0.25;
+				} else if (!lagging && adaptiveStableTime >= 0.25 && adaptiveCooldown <= 0) {
+					adaptiveStableTime = 0;
+					if (spawnDemand && adaptiveCeilingLimit < maxLimit) {
+						var ceilingStep:Float = Math.max(0.05, (maxLimit - adaptiveCeilingLimit) * 0.12);
+						adaptiveCeilingLimit = Math.min(maxLimit, adaptiveCeilingLimit + ceilingStep);
+					}
+					if (adaptiveEnabled && activeBreakTimeLimit < adaptiveCeilingLimit) {
+						var gap:Float = adaptiveCeilingLimit - activeBreakTimeLimit;
+						var recoverStep:Float = Math.max(0.05, gap * (spawnDemand ? 0.20 : 0.10));
+						activeBreakTimeLimit = Math.min(adaptiveCeilingLimit, activeBreakTimeLimit + recoverStep);
+					}
+					adaptiveCooldown = spawnDemand ? 0.12 : 0.18;
+				}
+
+				if (!adaptiveEnabled) activeBreakTimeLimit = adaptiveCeilingLimit;
+				else activeBreakTimeLimit = FlxMath.bound(activeBreakTimeLimit, minBudget, adaptiveCeilingLimit);
 			}
 		}
 

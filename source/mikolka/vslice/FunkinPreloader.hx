@@ -178,7 +178,7 @@ class FunkinPreloader extends FlxBasePreloader
 		progressLeftText.width = this._width - BAR_PADDING * 2;
 		progressLeftText.text = backend.Language.getPhrase('downloading_assets', 'Downloading assets...');
 		progressLeftText.x = BAR_PADDING;
-		progressLeftText.y = this._height - BAR_PADDING - BAR_HEIGHT - 330;
+		progressLeftText.y = this._height - BAR_PADDING - BAR_HEIGHT - 290;
 		addChild(progressLeftText);
 
 		progressRightText = new TextField();

@@ -1,5 +1,5 @@
 @echo off
-:: cache v5: extension-androidtools null-safety fix
+:: cache v6: patched openfl fork
 setlocal
 pushd "%~dp0.."
 echo Making the haxelib and setuping folder in same time...
@@ -13,12 +13,11 @@ haxelib git flxanimate https://github.com/kolocuz/FlxAnimate.git pslice-dev --qu
 haxelib git funkin.vis https://github.com/kolocuz/funkVis.git kslice-fixes --quiet --skip-dependencies || goto :fail
 haxelib git hxcpp https://github.com/kolocuz/hxcpp.git funkin --quiet --skip-dependencies || goto :fail
 haxelib git flixel-addons https://github.com/kolocuz/flixel-addons.git dev --quiet --skip-dependencies || goto :fail
-haxelib install flixel-tools 1.5.1 --quiet --skip-dependencies || goto :fail
 haxelib git hscript-iris https://github.com/kolocuz/hscript-iris.git kslice-fixes --quiet --skip-dependencies || goto :fail
 haxelib git tjson https://github.com/kolocuz/TJSON.git kslice-fixes --quiet --skip-dependencies || goto :fail
 :: Specific
 haxelib git lime https://github.com/kolocuz/lime.git main --quiet --skip-dependencies || goto :fail
-haxelib install openfl 9.4.1 --quiet --skip-dependencies || goto :fail
+haxelib git openfl https://github.com/kolocuz/openfl.git kslice-fixes --quiet --skip-dependencies || goto :fail
 haxelib git hxdiscord_rpc https://github.com/kolocuz/hxdiscord_rpc.git main --quiet --skip-dependencies || goto :fail
 haxelib git hxvlc https://github.com/kolocuz/hxvlc.git main --quiet --skip-dependencies || goto :fail
 haxelib install extension-haptics 1.0.4 --quiet --skip-dependencies || goto :fail
