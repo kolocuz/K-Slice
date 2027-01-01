@@ -97,9 +97,11 @@ class Language
 	}
 	
 	#if TRANSLATIONS_ALLOWED
+	// Compiled once: a regex literal inside the inlined hot path created a new EReg
+	// (and its native pcre2 match_data heap frames) on every getPhrase call.
+	static final hideChars:EReg = ~/[~&\\\/;:<>#.,'"%?!]/g;
 	inline static private function formatKey(key:String)
 	{
-		final hideChars = ~/[~&\\\/;:<>#.,'"%?!]/g;
 		return hideChars.replace(key.replace(' ', '_'), '').toLowerCase().trim();
 	}
 	#end

@@ -314,14 +314,14 @@ class VisualsSettingsSubState extends BaseOptionsMenu
 		option.onChange = onChangeFPSCounter;
 		
 		var option:Option = new Option('- Memory Usage',
-			'If checked, shows Memory Usage, From Left to Right:\nOverall usage, Garbage Collector Usage, Maximum usage.',
+			'If checked, shows Memory Usage, From Left to Right:\nOverall usage, Garbage Collector Usage, Current GC Heap (including uncollected garbage).',
 			'showMemory',
 			BOOL);
 		addOption(option);
 		option.onChange = onChangeFPSCounterHeight;
 		
-		var option:Option = new Option('- Maximum Memory Usage',
-			'If checked, shows Maximum Memory Usage.',
+		var option:Option = new Option('- Current GC Heap',
+			'If checked, shows current Haxe GC heap usage including uncollected garbage.',
 			'showPeakMemory',
 			BOOL);
 		addOption(option);

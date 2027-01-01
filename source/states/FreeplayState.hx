@@ -46,6 +46,10 @@ class FreeplayState extends MusicBeatState
 	var searchBG:FlxSprite;
 	var searchBorder:FlxSprite;
 	var searchText:FlxText;
+	var searchAlpha:Float = 1;
+	var searchPosX:Float = 0;
+	var searchPosY:Float = 0;
+	var searchLayoutInit:Bool = false;
 
 	public static var fromResultState:Bool = false;
 
@@ -306,6 +310,8 @@ class FreeplayState extends MusicBeatState
 
 		searchButton = new FlxButton(songSearchText.x, songSearchText.y + songSearchText.height - 10, "", function()
 		{
+			if (player.playingMusic || searchAlpha <= 0.01)
+				return;
 			regenerateSongs(songSearchText.text);
 		});
 
@@ -321,6 +327,62 @@ class FreeplayState extends MusicBeatState
 		searchText.y = searchButton.y + 10;
 
 		add(searchText);
+	}
+
+	function updateSearchUI(elapsed:Float):Void
+	{
+		if (songSearchText == null || searchBorder == null || searchBG == null || searchButton == null || searchText == null)
+			return;
+
+		var targetAlpha:Float = player.playingMusic ? 0 : 1;
+		if (targetAlpha == 0 && FlxG.stage.focus == songSearchText)
+			FlxG.stage.focus = null;
+
+		var smooth:Float = 1 - Math.exp(-elapsed * 14);
+
+		searchAlpha = FlxMath.lerp(searchAlpha, targetAlpha, smooth);
+		if (Math.abs(searchAlpha - targetAlpha) < 0.01)
+			searchAlpha = targetAlpha;
+
+		var targetX:Float;
+		var targetY:Float;
+		if (FlxG.fullscreen)
+		{
+			targetX = Lib.current.stage.stageWidth - songSearchText.width - 250;
+			targetY = scoreBG.y + scoreBG.height + 48;
+		}
+		else
+		{
+			targetX = FlxG.width - 500;
+			targetY = scoreBG.y + scoreBG.height + 2;
+		}
+
+		if (!searchLayoutInit)
+		{
+			searchLayoutInit = true;
+			searchPosX = targetX;
+			searchPosY = targetY;
+		}
+		searchPosX = FlxMath.lerp(searchPosX, targetX, smooth);
+		searchPosY = FlxMath.lerp(searchPosY, targetY, smooth);
+		if (Math.abs(searchPosX - targetX) < 0.5) searchPosX = targetX;
+		if (Math.abs(searchPosY - targetY) < 0.5) searchPosY = targetY;
+
+		var sx:Float = Math.round(searchPosX);
+		var sy:Float = Math.round(searchPosY);
+
+		songSearchText.x = sx;
+		songSearchText.y = sy;
+		searchBorder.setPosition(sx - 1, sy);
+		searchBG.setPosition(sx, sy + 1);
+		searchButton.setPosition(sx, sy + songSearchText.height - 10);
+		searchText.setPosition(searchButton.x + (searchButton.width - searchText.width) / 2, searchButton.y + 10);
+
+		var shown:Bool = searchAlpha > 0.001;
+		songSearchText.alpha = searchAlpha;
+		songSearchText.visible = shown;
+		searchBorder.alpha = searchBG.alpha = searchButton.alpha = searchText.alpha = searchAlpha;
+		searchBorder.visible = searchBG.visible = searchButton.visible = searchText.visible = shown;
 	}
 
 	override function closeSubState()
@@ -691,18 +753,10 @@ class FreeplayState extends MusicBeatState
 		updateTexts(elapsed);
 		super.update(elapsed);
 
-		if (FlxG.fullscreen)
-		{
-			songSearchText.x = Lib.current.stage.stageWidth - songSearchText.width - 250;
-			songSearchText.y = scoreBG.y + scoreBG.height + 48;
-		}
-		else
-		{
-			songSearchText.x = FlxG.width - 500;
-			songSearchText.y = scoreBG.y + scoreBG.height + 2;
-		}
+		if (songSearchText != null)
+			updateSearchUI(elapsed);
 
-		if (FlxG.keys.justPressed.SLASH)
+		if (FlxG.keys.justPressed.SLASH && !player.playingMusic && searchAlpha > 0.5)
 		{
 			FlxG.stage.focus = songSearchText;
 		}
@@ -890,6 +944,8 @@ class FreeplayState extends MusicBeatState
 		FlxG.mouse.visible = false;
 		if(songSearchText != null)
 		{
+			if(FlxG.stage.focus == songSearchText)
+				FlxG.stage.focus = null;
 			if(songSearchText.parent != null)
 				songSearchText.parent.removeChild(songSearchText);
 		}

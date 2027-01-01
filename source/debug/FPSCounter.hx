@@ -147,7 +147,13 @@ fpsStr += 'RAM: ${CoolUtil.formatBytes(Memory.getCurrentUsage(), 1, true)} / ${C
 #else
 fpsStr += 'RAM: ${CoolUtil.formatBytes(Memory.getCurrentUsage(), 1, true)}';
 #end
-			if (ClientPrefs.data.showPeakMemory) fpsStr += ' / ${CoolUtil.formatBytes(Memory.getPeakUsage(), 1, true)}';
+			if (ClientPrefs.data.showPeakMemory) {
+				#if cpp
+				fpsStr += ' / ${CoolUtil.formatBytes(Gc.memInfo64(Gc.MEM_INFO_CURRENT), 1, true)}';
+				#else
+				fpsStr += ' / ${CoolUtil.formatBytes(Memory.getPeakUsage(), 1, true)}';
+				#end
+			}
 			fpsStr += '\n';
 		}
 

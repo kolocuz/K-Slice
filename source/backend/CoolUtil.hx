@@ -53,10 +53,10 @@ class CoolUtil
 		return daList != null ? listFromString(daList) : [];
 	}
 
+	static final colorHideChars:EReg = ~/[\t\n\r]/;
 	inline public static function colorFromString(color:String):FlxColor
 	{
-		var hideChars = ~/[\t\n\r]/;
-		var color:String = hideChars.split(color).join('').trim();
+		var color:String = colorHideChars.split(color).join('').trim();
 		if(color.startsWith('0x')) color = color.substring(color.length - 6);
 
 		var colorNum:Null<FlxColor> = FlxColor.fromString(color);

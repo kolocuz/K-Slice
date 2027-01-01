@@ -423,6 +423,7 @@ class PlayState extends MusicBeatState
 
 	// Debug Informations
 	var showInfoType = ClientPrefs.data.showInfoType;
+	var _lastInfoText:String = null;
 
 	// songTime but it's based in nano second lmfao.
 	public static var nanoTime:Float = 0;
@@ -3165,9 +3166,14 @@ static function set_loaded(value:Bool):Bool {
 							info = info.substring(0, info.length - 2);
 					}
 			}
-			infoTxt.text = info;
+			if (_lastInfoText != info)
+			{
+				_lastInfoText = info;
+				infoTxt.text = info;
+			}
 		} else {
 			if (infoTxt.text.length > 0) infoTxt.text = "";
+			_lastInfoText = "";
 		}
 		
 		// upScroll only
@@ -6460,10 +6466,11 @@ var dist:Array<Float> = [0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0];
 		LuaUtils._noteOverrides.clear();
 		inPlayState = false;
 
+		super.destroy();
+
 		// No GC mode: one full collection on exit, then GC stays disabled for the session
 		if (ClientPrefs.data.disableGC)
 			MemoryUtil.collect(true);
-		super.destroy();
 	}
 
 
